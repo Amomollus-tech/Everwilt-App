@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homeTab, onBack, tabLabel, tabs } from '../src/navigation.ts';
-import { colors, contrast, luminance, minTouch, textPairs } from '../src/theme.ts';
+import { colors, contrast, luminance, minTouch, navMinHeight, textPairs, uiPairs } from '../src/theme.ts';
 
 test('tabs are unique, labelled and include the home tab', () => {
   const ids = tabs.map(t => t.id);
@@ -31,6 +31,22 @@ test('every text colour pair meets its WCAG minimum', () => {
   }
 });
 
-test('touch target minimum follows Android guidance', () => {
+test('state-bearing UI boundaries meet 3:1', () => {
+  for (const { fg, bg, min } of uiPairs) {
+    const ratio = contrast(colors[fg], colors[bg]);
+    assert.ok(ratio >= min, `${fg} on ${bg} is ${ratio.toFixed(2)}:1, needs ${min}:1`);
+  }
+});
+
+test('C1 spec contrast values reproduce', () => {
+  const r = (a: string, b: string) => Math.round(contrast(a, b) * 100) / 100;
+  assert.equal(r(colors.text, colors.bg), 14.97);
+  assert.equal(r(colors.accent2, colors.panel), 7.33);
+  assert.equal(r(colors.borderInteractive, colors.panel), 3.98);
+  assert.equal(r(colors.danger, colors.bg), 9.41);
+});
+
+test('touch and navigation sizes follow spec', () => {
   assert.ok(minTouch >= 48);
+  assert.ok(navMinHeight >= 64);
 });

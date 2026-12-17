@@ -13,7 +13,7 @@ export function SettingsScreen({ prefs, busy, update }: { prefs: Preferences; bu
         const hidden = prefs.hidden.includes(id);
         return (
           <Card key={id}>
-            <Text style={styles.text}>{title}{hidden ? ' (hidden)' : ''}</Text>
+            <Text style={styles.heading}>{title}{hidden ? ' (hidden)' : ''}</Text>
             <View style={styles.actions}>
               <Action label={hidden ? 'Show' : 'Hide'} a11yLabel={`${hidden ? 'Show' : 'Hide'} ${title}`} disabled={busy} onPress={() => update(toggle(prefs, id))} />
               <Action label="Move up" a11yLabel={`Move ${title} up`} disabled={busy || i === 0} onPress={() => update(move(prefs, id, -1))} />

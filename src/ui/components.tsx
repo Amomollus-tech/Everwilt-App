@@ -22,13 +22,14 @@ export function Card({ children }: { children: ReactNode }) {
 }
 
 export const styles = StyleSheet.create({
-  muted: { color: colors.muted, fontSize: font.body, lineHeight: 21 },
-  text: { color: colors.text, fontSize: font.bodyLarge, lineHeight: 24, fontWeight: '600' },
-  value: { color: colors.accent, fontSize: font.value, fontWeight: '700' },
-  card: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: 18, gap: space.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  button: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, justifyContent: 'center' },
-  pressed: { backgroundColor: colors.bg },
+  muted: { color: colors.muted, ...font.secondary },
+  text: { color: colors.text, ...font.body, fontWeight: '600' },
+  heading: { color: colors.text, ...font.cardHeading },
+  value: { color: colors.accent, ...font.stat },
+  card: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  button: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, paddingVertical: 10, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, justifyContent: 'center' },
+  pressed: { backgroundColor: colors.elevated },
   disabled: { opacity: 0.4 },
-  buttonText: { color: colors.text, fontSize: font.body, fontWeight: '600', textAlign: 'center' },
+  buttonText: { color: colors.text, ...font.button, textAlign: 'center' },
 });

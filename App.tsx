@@ -9,7 +9,7 @@ import { DashboardScreen } from './src/screens/DashboardScreen';
 import { PlaceholderScreen } from './src/screens/PlaceholderScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { loadPreferences, savePreferences } from './src/storage';
-import { colors, font, minTouch, radius, space } from './src/theme';
+import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
 
 function Screen() {
@@ -108,9 +108,10 @@ function Screen() {
             accessibilityLabel={t.label}
             accessibilityState={{ selected: tab === t.id }}
             onPress={() => setTab(t.id)}
-            style={[styles.tab, tab === t.id && styles.selected]}
+            style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
           >
-            <Text numberOfLines={1} style={[styles.tabText, tab === t.id && styles.tabTextSelected]}>{t.label}</Text>
+            <View style={[styles.indicator, tab === t.id && styles.indicatorOn]} />
+            <Text style={[styles.tabText, tab === t.id && styles.tabTextSelected]}>{t.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -124,14 +125,17 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: space.lg, paddingVertical: 16, gap: 5 },
-  eyebrow: { color: colors.accent, letterSpacing: 2, fontSize: font.caption, fontWeight: '700' },
-  heading: { color: colors.text, fontSize: font.title, fontWeight: '700' },
+  header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs, gap: space.xxs },
+  eyebrow: { color: colors.accent, ...font.eyebrow },
+  heading: { color: colors.text, ...font.title },
   scroll: { flex: 1 },
-  content: { padding: space.lg, gap: space.md },
-  nav: { flexDirection: 'row', gap: 6, paddingHorizontal: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderColor: colors.border },
-  tab: { flex: 1, minHeight: minTouch, justifyContent: 'center', paddingHorizontal: 4, borderRadius: radius.sm, borderWidth: 1, borderColor: 'transparent' },
-  selected: { backgroundColor: colors.panel, borderColor: colors.accent },
-  tabText: { color: colors.muted, fontSize: 13, fontWeight: '600', textAlign: 'center' },
-  tabTextSelected: { color: colors.text },
+  content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },
+  nav: { flexDirection: 'row', minHeight: navMinHeight, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.panel },
+  tab: { flex: 1, minHeight: Math.max(minTouch, navMinHeight), alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxs, paddingVertical: space.xs },
+  tabPressed: { backgroundColor: colors.elevated },
+  // Selected state is shown by a gold bar and heavier, brighter label, not colour alone.
+  indicator: { position: 'absolute', top: 0, left: space.sm, right: space.sm, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: 'transparent' },
+  indicatorOn: { backgroundColor: colors.accent },
+  tabText: { color: colors.muted, ...font.nav, textAlign: 'center' },
+  tabTextSelected: { color: colors.text, fontWeight: '800' },
 });
