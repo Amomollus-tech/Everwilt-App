@@ -58,6 +58,23 @@ def wait_for(timeout=30, **kw):
     raise AssertionError(f"Timed out waiting for {kw}")
 
 
+def screen_size():
+    m = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size"))
+    return (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
+
+
+def scroll_to(max_swipes=6, **kw):
+    """Scroll the content area down until a node matching kw is visible."""
+    w, h = screen_size()
+    for _ in range(max_swipes + 1):
+        n = find(nodes(), **kw)
+        if n is not None:
+            return n
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.3)), "300")
+        time.sleep(1)
+    raise AssertionError(f"Could not scroll to {kw}")
+
+
 def absent(**kw):
     n = find(nodes(), **kw)
     if n is not None:
@@ -147,7 +164,7 @@ def main():
     wait_for(desc="Show Agenda")
 
     step("restore defaults and verify after another relaunch")
-    tap(wait_for(desc="Restore default layout"))
+    tap(scroll_to(desc="Restore default layout"))
     wait_for(desc="Hide Agenda")
     adb("shell", "am", "force-stop", PKG)
     launch()
