@@ -80,6 +80,9 @@ jobs:
             for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE; do
               if "$bt/aapt" dump permissions "$apk" | grep -q "android.permission.$p'"; then echo "::error::Blocked permission $p present"; exit 1; fi
             done
+            echo "--- generated launcher/splash resources"
+            ls android/app/src/main/res/mipmap-anydpi-v26/ 2>/dev/null || true
+            grep -rhoE 'name="(iconBackground|splashscreen_background|colorPrimaryDark)"[^<]*<' android/app/src/main/res/values/ || true
             echo "--- signing"
             "$bt/apksigner" verify --print-certs "$apk" 2>&1 | grep -E "certificate (DN|SHA-256)|ERROR|WARNING" || echo "apksigner produced no signer lines"
             echo '```'
