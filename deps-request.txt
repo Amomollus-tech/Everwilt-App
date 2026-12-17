@@ -5,5 +5,6 @@ expo-crypto
 expo-file-system
 expo-document-picker
 @expo/vector-icons
+expo-font
 @noble/ciphers@~1.3.0
 @noble/hashes@~1.8.0
