@@ -1,0 +1,47 @@
+import type { SqlDatabase, SqlValue } from './db.ts';
+
+/** The subset of expo-sqlite's SQLiteDatabase this app uses. */
+export interface RawAsyncDb {
+  getFirstAsync<T>(sql: string, ...params: SqlValue[]): Promise<T | null>;
+  runAsync(sql: string, ...params: SqlValue[]): Promise<unknown>;
+  execAsync(sql: string): Promise<void>;
+  closeAsync(): Promise<void>;
+}
+
+/**
+ * Wraps one connection so every operation runs strictly in order, and
+ * transactions are BEGIN IMMEDIATE / COMMIT / ROLLBACK on that same
+ * connection. Deliberately avoids expo-sqlite's withExclusiveTransactionAsync,
+ * which opens a second connection that would not carry the SQLCipher key.
+ */
+export function serialAdapter(db: RawAsyncDb): SqlDatabase {
+  const direct: SqlDatabase = {
+    getFirst: <T>(sql: string, ...params: SqlValue[]) => db.getFirstAsync<T>(sql, ...params),
+    run: async (sql, ...params) => { await db.runAsync(sql, ...params); },
+    exec: sql => db.execAsync(sql),
+    transaction: () => Promise.reject(new Error('Nested transactions are not supported')),
+    close: () => Promise.reject(new Error('Cannot close inside a transaction')),
+  };
+  let tail: Promise<unknown> = Promise.resolve();
+  function enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const result = tail.then(job, job);
+    tail = result.catch(() => undefined);
+    return result;
+  }
+  return {
+    getFirst: <T>(sql: string, ...params: SqlValue[]) => enqueue(() => direct.getFirst<T>(sql, ...params)),
+    run: (sql, ...params) => enqueue(() => direct.run(sql, ...params)),
+    exec: sql => enqueue(() => direct.exec(sql)),
+    transaction: fn => enqueue(async () => {
+      await db.execAsync('BEGIN IMMEDIATE');
+      try {
+        await fn(direct);
+        await db.execAsync('COMMIT');
+      } catch (e) {
+        try { await db.execAsync('ROLLBACK'); } catch { /* original error wins */ }
+        throw e;
+      }
+    }),
+    close: () => enqueue(() => db.closeAsync()),
+  };
+}

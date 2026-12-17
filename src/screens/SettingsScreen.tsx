@@ -4,7 +4,7 @@ import { defaults, move, toggle, type Preferences } from '../preferences';
 import { widgetInfo } from '../widgets';
 import { Action, Card, styles } from '../ui/components';
 
-export function SettingsScreen({ prefs, busy, update }: { prefs: Preferences; busy: boolean; update: (next: Preferences) => void }) {
+export function SettingsScreen({ prefs, busy, storageLine, update }: { prefs: Preferences; busy: boolean; storageLine: string; update: (next: Preferences) => void }) {
   return (
     <>
       <Text style={styles.muted}>Edit your dashboard. Changes are stored on this device.</Text>
@@ -23,7 +23,8 @@ export function SettingsScreen({ prefs, busy, update }: { prefs: Preferences; bu
         );
       })}
       <Action label="Restore default layout" disabled={busy} onPress={() => update(defaults())} />
-      <Text style={styles.muted}>Preview storage is not encrypted. Do not enter sensitive information. External integrations are not connected.</Text>
+      {storageLine ? <Text style={styles.text}>{storageLine}</Text> : null}
+      <Text style={styles.muted}>Demonstration data only. Backups are not available yet, so do not enter real records. External integrations are not connected.</Text>
     </>
   );
 }

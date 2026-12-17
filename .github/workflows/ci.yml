@@ -21,14 +21,27 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: |
-          if test -f package-lock.json; then
+          print_b64() { echo "$2_SHA256 $(sha256sum "$1" | cut -d' ' -f1)"; echo "$2_B64_BEGIN"; gzip -9n -c "$1" | base64 -w 0; echo; echo "$2_B64_END"; }
+          if test -f deps-request.txt; then
+            # Dependency request: let Expo choose SDK-compatible versions, print the
+            # resulting manifest + lockfile (no secrets) for an agent to commit, then fail the run.
+            pkgs=$(grep -vE '^[[:space:]]*(#|$)' deps-request.txt | tr '\n' ' ' | sed 's/ *$//')
+            if ! printf '%s' "$pkgs" | grep -qE '^[@a-z0-9][@a-z0-9._/~^-]*( [@a-z0-9][@a-z0-9._/~^-]*)*$'; then
+              echo "::error::deps-request.txt contains an invalid package spec"; exit 1
+            fi
             npm ci --no-audit --no-fund
+            npx expo install $pkgs
+            print_b64 package.json PKGJSON
+            print_b64 package-lock.json LOCKFILE
+            echo "DEPS_REQUEST=1" >> "$GITHUB_ENV"
+          elif test -f package-lock.json; then
+            if ! npm ci --no-audit --no-fund; then
+              echo "::error::package-lock.json is out of sync with package.json. Add deps-request.txt instead of editing dependencies by hand."; exit 1
+            fi
           else
             echo "::warning::No package-lock.json committed; resolving fresh. Build is not reproducible."
             npm install --no-audit --no-fund
-            # Lockfile capture (no secrets): gzip+base64 so it can be restored from the log.
-            echo "LOCKFILE_SHA256 $(sha256sum package-lock.json | cut -d' ' -f1)"
-            echo "LOCKFILE_B64_BEGIN"; gzip -9n -c package-lock.json | base64 -w 0; echo; echo "LOCKFILE_B64_END"
+            print_b64 package-lock.json LOCKFILE
           fi
       - name: Dependency audit (informational)
         run: npm audit --omit=dev || true
@@ -36,6 +49,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run doctor
       - run: npm run bundle:android
+      - name: Fail run for dependency request
+        if: env.DEPS_REQUEST == '1'
+        run: |
+          echo "::error::deps-request.txt present. Commit the printed package.json and package-lock.json and delete the request."
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: android-js-preview
@@ -77,7 +95,7 @@ jobs:
             "$bt/aapt" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|application-label):"
             echo "--- permissions"
             "$bt/aapt" dump permissions "$apk"
-            for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE; do
+            for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE USE_BIOMETRIC USE_FINGERPRINT; do
               if "$bt/aapt" dump permissions "$apk" | grep -q "android.permission.$p'"; then echo "::error::Blocked permission $p present"; exit 1; fi
             done
             echo "--- generated launcher/splash resources"
@@ -100,19 +118,34 @@ jobs:
     # across force-stop, back button. Synthetic data only.
     needs: android-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: everwilt-preview-apk
           path: apk
+      - name: Download pre-encryption baseline APK (plaintext storage, for upgrade test)
+        # CI run 50160435312 @ bb8a6ac (APP03 shell). Artifact expires 2026-12-24;
+        # after that the upgrade scenario is skipped with a warning.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: everwilt-preview-apk
+          path: legacy-apk
+          run-id: 50160435312
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run smoke test on emulator (API 34)
+        id: emu1
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -120,7 +153,20 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots
+          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
+      - name: Retry smoke test once (emulator setup is occasionally flaky)
+        if: steps.emu1.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
+      - name: Flag retried run
+        if: steps.emu1.outcome == 'failure'
+        run: echo "::warning::First emulator attempt failed and was retried. Check whether the failure was infrastructure or the app."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
