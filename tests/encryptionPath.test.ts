@@ -9,7 +9,7 @@ import { importLegacyPreferences } from '../src/legacyImport.ts';
 import { CorruptPreferencesError, readPreferences, writePreferences } from '../src/preferencesStore.ts';
 import { migrate, UnsupportedSchemaError } from '../src/schema.ts';
 import { serialAdapter } from '../src/sqlAdapter.ts';
-import { isValidKeyHex, toHex } from '../src/storageErrors.ts';
+import { isNotADatabaseError, isValidKeyHex, toHex } from '../src/storageErrors.ts';
 import { openTestDatabase, rawNodeDb } from './support/nodeSqlite.ts';
 
 function withDir(fn: (dir: string) => Promise<void>) {
@@ -123,3 +123,26 @@ test('key helpers', () => {
   assert.ok(isValidKeyHex('a'.repeat(64)));
   for (const bad of [null, '', 'A'.repeat(64), 'a'.repeat(63), `${'a'.repeat(63)}'`]) assert.equal(isValidKeyHex(bad), false);
 });
+
+test('only "not a database" counts as proof of encryption', () => {
+  for (const yes of [new Error('file is not a database'), new Error('Call to function NativeStatement.finalizeAsync has been rejected. Caused by: Error code 26: file is not a database'), 'SQLITE_NOTADB']) assert.ok(isNotADatabaseError(yes));
+  for (const no of ['readable', new Error('database is locked'), new Error('unable to open database file'), new Error('disk I/O error'), null, undefined, 42]) assert.equal(isNotADatabaseError(no), false);
+});
+
+test('a real plaintext file is readable, so it would fail the probe', withDir(async dir => {
+  const path = join(dir, 'plain.db');
+  legacyDb(path, V1);
+  const db = rawNodeDb(path);
+  let outcome: unknown = 'readable';
+  try { await db.getFirstAsync('SELECT count(*) AS n FROM sqlite_master'); } catch (e) { outcome = e; }
+  assert.equal(isNotADatabaseError(outcome), false);
+}));
+
+test('garbage bytes (stand-in for ciphertext) give SQLite "not a database"', withDir(async dir => {
+  const { writeFileSync } = await import('node:fs');
+  const path = join(dir, 'cipher.db');
+  writeFileSync(path, Buffer.alloc(4096, 0xa5));
+  let outcome: unknown = 'readable';
+  try { const db = rawNodeDb(path); await db.getFirstAsync('SELECT count(*) AS n FROM sqlite_master'); } catch (e) { outcome = e; }
+  assert.ok(isNotADatabaseError(outcome), String(outcome));
+}));

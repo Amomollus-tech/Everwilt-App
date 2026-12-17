@@ -11,6 +11,7 @@ import { serialAdapter } from './sqlAdapter.ts';
 import {
   EncryptedDatabaseUnreadableError,
   EncryptionUnavailableError,
+  isNotADatabaseError,
   isValidKeyHex,
   MissingDatabaseKeyError,
   toHex,
@@ -53,16 +54,17 @@ async function databaseKey(): Promise<string> {
  */
 async function assertUnreadableWithoutKey(): Promise<void> {
   const probe = await openDatabaseAsync(DB_NAME, { useNewConnection: true });
-  let readable = false;
+  let outcome: unknown = 'readable';
   try {
     await probe.getFirstAsync('SELECT count(*) AS n FROM sqlite_master');
-    readable = true;
-  } catch {
-    readable = false;
+  } catch (e) {
+    outcome = e;
   } finally {
     await probe.closeAsync().catch(() => undefined);
   }
-  if (readable) throw new EncryptionUnavailableError();
+  // Only SQLITE_NOTADB ("file is not a database") proves the file is ciphertext.
+  // Any other failure (lock, path, I/O) proves nothing, so fail closed (Grok G3).
+  if (!isNotADatabaseError(outcome)) throw new EncryptionUnavailableError();
 }
 
 let connection: Promise<{ db: SqlDatabase; status: StorageStatus }> | undefined;

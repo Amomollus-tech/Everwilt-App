@@ -29,3 +29,9 @@ export function toHex(bytes: Uint8Array): string {
 export function isValidKeyHex(hex: string | null): hex is string {
   return hex !== null && /^[0-9a-f]{64}$/.test(hex);
 }
+
+/** True only for SQLite's "file is not a database" (SQLITE_NOTADB, code 26). */
+export function isNotADatabaseError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  return /file is not a database|SQLITE_NOTADB|\(code 26\b|code=26\b/i.test(msg);
+}
