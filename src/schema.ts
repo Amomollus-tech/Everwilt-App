@@ -8,6 +8,11 @@ export const migrations: readonly Migration[] = [
     version: 1,
     up: tx => tx.exec('CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL)'),
   },
+  {
+    // Device-local app facts (e.g. last successful backup). Not part of backups.
+    version: 2,
+    up: tx => tx.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)'),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

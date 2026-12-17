@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { defaults, encodePreferences, toggle } from '../src/preferences.ts';
 import { importLegacyPreferences } from '../src/legacyImport.ts';
 import { CorruptPreferencesError, readPreferences, writePreferences } from '../src/preferencesStore.ts';
-import { migrate, UnsupportedSchemaError } from '../src/schema.ts';
+import { migrate, migrations, UnsupportedSchemaError } from '../src/schema.ts';
 import { serialAdapter } from '../src/sqlAdapter.ts';
 import { isNotADatabaseError, isValidKeyHex, toHex } from '../src/storageErrors.ts';
 import { openTestDatabase, rawNodeDb } from './support/nodeSqlite.ts';
@@ -115,7 +115,7 @@ test('a failed transaction rolls back and does not jam the queue', async () => {
 
 test('serialAdapter accepts a raw async db directly', async () => {
   const db = serialAdapter(rawNodeDb());
-  assert.equal(await migrate(db), 1);
+  assert.equal(await migrate(db), migrations.length);
 });
 
 test('key helpers', () => {
