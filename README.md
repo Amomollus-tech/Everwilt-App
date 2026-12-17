@@ -12,7 +12,7 @@ Node 22 and npm; Expo SDK 54 (expo 54.0.38, React Native 0.81.5). The lockfile i
 
 Storage tests run real SQLite through Node's built-in `node:sqlite` against the same schema/migration code the app uses (`src/schema.ts`, `src/preferencesStore.ts`); only the thin expo-sqlite adapter (`src/storage.ts`) is device-only.
 
-CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-doctor, Android JS export, then a native `assembleRelease` (arm64-v8a) that reports SDK levels, permissions and signer and uploads the APK as a 7-day artifact. The APK is signed with the auto-generated Android debug key: fine for sideloading on the owner's own device, not for distribution.
+CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-doctor, Android JS export, then a native `assembleRelease` (arm64-v8a + x86_64) that reports SDK levels, permissions and signer and uploads `everwilt-preview-apk` (7 days), then an Android 14 emulator run of `scripts/emulator_smoke.py` (fresh-install migration, persistence across force-stop, back button, screenshots). Owner phone checks: [docs/DEVICE_TEST.md](docs/DEVICE_TEST.md). The APK is signed with the auto-generated Android debug key: fine for sideloading on the owner's own device, not for distribution.
 
 - [Engineering charter](AGENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)

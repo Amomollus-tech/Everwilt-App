@@ -63,9 +63,9 @@ jobs:
         run: if test -f package-lock.json; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --clean
-      - name: Compile release APK (arm64-v8a)
+      - name: Compile release APK (arm64-v8a phones + x86_64 emulator)
         working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --stacktrace
       - name: Report permissions, SDK levels and signing
         run: |
           apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
@@ -80,13 +80,51 @@ jobs:
             for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE; do
               if "$bt/aapt" dump permissions "$apk" | grep -q "android.permission.$p'"; then echo "::error::Blocked permission $p present"; exit 1; fi
             done
+            echo "--- generated launcher/splash resources"
+            ls android/app/src/main/res/mipmap-anydpi-v26/ 2>/dev/null || true
+            grep -rhoE 'name="(iconBackground|splashscreen_background|colorPrimaryDark)"[^<]*<' android/app/src/main/res/values/ || true
             echo "--- signing"
             "$bt/apksigner" verify --print-certs "$apk" 2>&1 | grep -E "certificate (DN|SHA-256)|ERROR|WARNING" || echo "apksigner produced no signer lines"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: everwilt-preview-apk-arm64
+          name: everwilt-preview-apk
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 7
+
+  android-emulator:
+    # Installs the CI APK on an x86_64 emulator and drives it with
+    # scripts/emulator_smoke.py: real expo-sqlite migration, persistence
+    # across force-stop, back button. Synthetic data only.
+    needs: android-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: everwilt-preview-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run smoke test on emulator (API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: emulator-shots
+          if-no-files-found: ignore
           retention-days: 7
