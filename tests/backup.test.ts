@@ -73,11 +73,14 @@ test('B03 any modified ciphertext byte fails authentication', async () => {
 
 test('B04 modified header fields are detected', async () => {
   const { bytes } = await createBackupFile(await seeded(), PASS, meta(), deps);
-  const text = new TextDecoder().decode(bytes.subarray(0, parseContainer(bytes, TEST_POLICY).aad.length));
+  // Edit only the JSON header (after MAGIC + 4-byte length), keeping its length.
+  const text = new TextDecoder().decode(bytes.subarray(12, parseContainer(bytes, TEST_POLICY).aad.length));
   const swapped = text.replace('"t":1', '"t":2'); // same length, still within policy
   assert.notEqual(swapped, text);
+  assert.equal(swapped.length, text.length);
   const bad = bytes.slice();
-  bad.set(new TextEncoder().encode(swapped), 0);
+  bad.set(new TextEncoder().encode(swapped), 12);
+  assert.equal(parseContainer(bad, TEST_POLICY).header.kdf.t, 2); // parses fine; only authentication can catch it
   assert.equal(await code(openBackupFile(bad, PASS, deps)), 'wrong-passphrase-or-damaged');
 });
 
