@@ -12,7 +12,7 @@ Node 22 and npm; Expo SDK 54 (expo 54.0.38, React Native 0.81.5). The lockfile i
 
 Storage tests run real SQLite through Node's built-in `node:sqlite` against the same schema/migration code the app uses (`src/schema.ts`, `src/preferencesStore.ts`); only the thin expo-sqlite adapter (`src/storage.ts`) is device-only.
 
-CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-doctor, Android JS export, then a native `assembleRelease` (arm64-v8a + x86_64) that reports SDK levels, permissions and signer and uploads `everwilt-preview-apk` (7 days), then an Android 14 emulator run of `scripts/emulator_smoke.py` (fresh-install migration, persistence across force-stop, back button, screenshots). Owner phone checks: [docs/DEVICE_TEST.md](docs/DEVICE_TEST.md). The APK is signed with the auto-generated Android debug key: fine for sideloading on the owner's own device, not for distribution.
+CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-doctor, Android JS export, then a native `assembleRelease` (arm64-v8a + x86_64) that reports SDK levels, permissions and signer and uploads `everwilt-preview-apk` (7 days), then an Android 14 emulator run of `scripts/emulator_smoke.py` (plaintext→encrypted upgrade, fresh-install migration, persistence across force-stop, back button, encrypted backup to Documents and restore including a wrong-passphrase attempt, screenshots). Owner phone checks: [docs/DEVICE_TEST.md](docs/DEVICE_TEST.md). The APK is signed with the auto-generated Android debug key: fine for sideloading on the owner's own device, not for distribution.
 
 - [Engineering charter](AGENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -20,3 +20,8 @@ CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-do
 - [Release gates](docs/RELEASE.md)
 
 The owner controls repository access, release credentials and distribution. No real records or tokens belong in Git.
+
+## Data protection (APP05)
+
+- Working database: SQLCipher, 256-bit random key held by Android Keystore via expo-secure-store. The app refuses to run if the file is readable without the key.
+- Backups: `.everwiltbackup` files, Argon2id + XChaCha20-Poly1305 (`@noble`), format in `src/backupFormat.ts`. The passphrase is owner-managed with no reset (`docs/DECISIONS.md`). Restore replaces data all-or-nothing, and also works when the current data can't be opened: the old files and key are moved aside, never deleted.
