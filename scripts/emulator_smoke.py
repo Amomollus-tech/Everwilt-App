@@ -63,14 +63,15 @@ def screen_size():
     return (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
 
 
-def scroll_to(max_swipes=6, **kw):
-    """Scroll the content area down until a node matching kw is visible."""
+def scroll_to(max_swipes=6, up=False, **kw):
+    """Scroll the content area (down, or up) until a node matching kw is visible."""
     w, h = screen_size()
+    y1, y2 = (int(h * 0.3), int(h * 0.7)) if up else (int(h * 0.7), int(h * 0.3))
     for _ in range(max_swipes + 1):
         n = find(nodes(), **kw)
         if n is not None:
             return n
-        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.3)), "300")
+        adb("shell", "input", "swipe", str(w // 2), str(y1), str(w // 2), str(y2), "300")
         time.sleep(1)
     raise AssertionError(f"Could not scroll to {kw}")
 
@@ -165,7 +166,8 @@ def main():
 
     step("restore defaults and verify after another relaunch")
     tap(scroll_to(desc="Restore default layout"))
-    wait_for(desc="Hide Agenda")
+    time.sleep(1)
+    scroll_to(up=True, desc="Hide Agenda")
     adb("shell", "am", "force-stop", PKG)
     launch()
     wait_for(text="Agenda", timeout=60)
