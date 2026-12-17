@@ -24,7 +24,14 @@
       }
     },
     "plugins": [
-      "expo-sqlite"
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-font"
     ],
     "icon": "./assets/icon.png",
     "splash": {
