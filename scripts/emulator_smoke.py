@@ -85,8 +85,11 @@ def shot(name):
     with open(path, "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
     small = os.path.join(SHOTS, f"{name}.jpg")
-    if subprocess.run(["convert", path, "-resize", "40%", "-quality", "70", small], capture_output=True).returncode == 0:
-        path = small
+    try:
+        if subprocess.run(["convert", path, "-resize", "40%", "-quality", "70", small], capture_output=True).returncode == 0:
+            path = small
+    except OSError:
+        pass  # ImageMagick not installed: emit the full-size PNG
     with open(path, "rb") as f:
         data = base64.b64encode(f.read()).decode()
     print(f"SCREENSHOT_BEGIN {name} {os.path.basename(path)}")
