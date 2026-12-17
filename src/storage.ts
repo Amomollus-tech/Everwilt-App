@@ -1,41 +1,94 @@
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
-import type { SqlDatabase, SqlValue } from './db.ts';
+import * as Crypto from 'expo-crypto';
+import { File } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
+import { defaultDatabaseDirectory, deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
+import type { SqlDatabase } from './db.ts';
+import { importLegacyPreferences, type LegacyImportResult } from './legacyImport.ts';
 import type { Preferences } from './preferences.ts';
 import { readPreferences, writePreferences } from './preferencesStore.ts';
 import { migrate } from './schema.ts';
+import { serialAdapter } from './sqlAdapter.ts';
+import {
+  EncryptedDatabaseUnreadableError,
+  EncryptionUnavailableError,
+  isValidKeyHex,
+  MissingDatabaseKeyError,
+  toHex,
+} from './storageErrors.ts';
 
-function adapt(db: SQLiteDatabase): SqlDatabase {
-  return {
-    getFirst: <T>(sql: string, ...params: SqlValue[]) => db.getFirstAsync<T>(sql, ...params),
-    run: async (sql, ...params) => { await db.runAsync(sql, ...params); },
-    exec: sql => db.execAsync(sql),
-    transaction: fn => db.withExclusiveTransactionAsync(tx => fn(adapt(tx))),
-    close: () => db.closeAsync(),
-  };
+const DB_NAME = 'everwilt.db';
+/** Plaintext database written by builds before APP05. */
+const LEGACY_DB_NAME = 'everwilt-preview.db';
+/** Android Keystore-protected (via SecureStore). Never logged, exported or backed up. */
+const KEY_ID = 'everwilt.db.key.v1';
+
+export type StorageStatus = { cipherVersion: string; legacy: LegacyImportResult | 'none' };
+
+function dbPath(name: string): string {
+  const dir = defaultDatabaseDirectory.replace(/^file:\/\//, '').replace(/\/$/, '');
+  return `${dir}/${name}`;
 }
 
-let connection: Promise<SqlDatabase> | undefined;
+function exists(name: string): boolean {
+  return new File(`file://${dbPath(name)}`).exists;
+}
 
-async function initialize(): Promise<SqlDatabase> {
-  const db = adapt(await openDatabaseAsync('everwilt-preview.db'));
+async function databaseKey(): Promise<string> {
+  const stored = await SecureStore.getItemAsync(KEY_ID);
+  if (stored !== null) {
+    if (!isValidKeyHex(stored)) throw new EncryptedDatabaseUnreadableError(new Error('Stored key is malformed'));
+    return stored;
+  }
+  // Never mint a new key for data that already exists: that would make it unreadable forever.
+  if (exists(DB_NAME)) throw new MissingDatabaseKeyError();
+  const fresh = toHex(await Crypto.getRandomBytesAsync(32));
+  await SecureStore.setItemAsync(KEY_ID, fresh);
+  if ((await SecureStore.getItemAsync(KEY_ID)) !== fresh) throw new Error('Could not store the database key');
+  return fresh;
+}
+
+let connection: Promise<{ db: SqlDatabase; status: StorageStatus }> | undefined;
+
+async function initialize(): Promise<{ db: SqlDatabase; status: StorageStatus }> {
+  const key = await databaseKey();
+  const native = await openDatabaseAsync(DB_NAME);
+  const db = serialAdapter(native);
   try {
+    await db.exec(`PRAGMA key = "x'${key}'"`); // key is validated hex; never interpolate anything else
+    const cipher = await db.getFirst<{ cipher_version: string }>('PRAGMA cipher_version');
+    if (!cipher?.cipher_version) throw new EncryptionUnavailableError();
+    try {
+      await db.getFirst('SELECT count(*) AS n FROM sqlite_master');
+    } catch (e) {
+      throw new EncryptedDatabaseUnreadableError(e);
+    }
     await migrate(db);
-    return db;
+    let legacy: StorageStatus['legacy'] = 'none';
+    if (exists(LEGACY_DB_NAME)) {
+      legacy = await importLegacyPreferences(db, dbPath(LEGACY_DB_NAME), " KEY ''");
+      // Plaintext retired only after the copy was verified (or found nothing to copy).
+      await deleteDatabaseAsync(LEGACY_DB_NAME);
+    }
+    return { db, status: { cipherVersion: cipher.cipher_version, legacy } };
   } catch (e) {
     await db.close().catch(() => undefined);
     throw e;
   }
 }
 
-function database(): Promise<SqlDatabase> {
+function database() {
   if (!connection) connection = initialize().catch(e => { connection = undefined; throw e; });
   return connection;
 }
 
+export async function storageStatus(): Promise<StorageStatus> {
+  return (await database()).status;
+}
+
 export async function loadPreferences(): Promise<Preferences> {
-  return readPreferences(await database());
+  return readPreferences((await database()).db);
 }
 
 export async function savePreferences(p: Preferences): Promise<void> {
-  await writePreferences(await database(), p);
+  await writePreferences((await database()).db, p);
 }

@@ -8,7 +8,8 @@ import { UnsupportedSchemaError } from './src/schema';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { PlaceholderScreen } from './src/screens/PlaceholderScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
-import { loadPreferences, savePreferences } from './src/storage';
+import { loadPreferences, savePreferences, storageStatus } from './src/storage';
+import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
 
@@ -17,6 +18,7 @@ function Screen() {
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
   const [corrupt, setCorrupt] = useState(false);
+  const [storageLine, setStorageLine] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const alive = useRef(true);
@@ -26,12 +28,19 @@ function Screen() {
     lock.current = true; setBusy(true); setError(''); setCorrupt(false);
     try {
       const p = await loadPreferences();
-      if (alive.current) setPrefs(p);
+      const st = await storageStatus();
+      if (alive.current) { setPrefs(p); setStorageLine(`Storage: encrypted on this device (SQLCipher ${st.cipherVersion})`); }
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof CorruptPreferencesError) {
         setCorrupt(true);
         setError('Your saved dashboard layout could not be read. It has not been changed. You can retry, or reset the layout to defaults.');
+      } else if (e instanceof MissingDatabaseKeyError) {
+        setError('Your saved data is encrypted, but its key is missing on this device. Nothing has been deleted.');
+      } else if (e instanceof EncryptedDatabaseUnreadableError) {
+        setError('Your encrypted data could not be opened on this device. Nothing has been deleted.');
+      } else if (e instanceof EncryptionUnavailableError) {
+        setError('This build cannot encrypt data, so nothing was stored. Install an official build.');
       } else if (e instanceof UnsupportedSchemaError) {
         setError('This data was saved by a newer version of Everwilt. Install the newer version; nothing was changed.');
       } else {
@@ -78,7 +87,7 @@ function Screen() {
   else if (tab === 'library') body = <PlaceholderScreen title="Library" plan="Planned: neutral reference entries you can add and edit (APP05)." />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
   else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} />;
-  else body = <SettingsScreen prefs={prefs} busy={busy} update={next => void update(next)} />;
+  else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} update={next => void update(next)} />;
 
   return (
     <SafeAreaView style={styles.screen}>

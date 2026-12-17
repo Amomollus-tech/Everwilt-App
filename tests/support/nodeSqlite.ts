@@ -1,33 +1,26 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { SqlDatabase, SqlValue } from '../../src/db.ts';
+import { serialAdapter, type RawAsyncDb } from '../../src/sqlAdapter.ts';
 
-/** Test-only adapter: real SQLite engine (Node built-in), in memory by default. */
-export function openTestDatabase(path = ':memory:'): SqlDatabase & { raw: DatabaseSync } {
+/** Async facade over Node's built-in SQLite, shaped like expo-sqlite's SQLiteDatabase. */
+export function rawNodeDb(path = ':memory:'): RawAsyncDb & { raw: DatabaseSync } {
   const raw = new DatabaseSync(path);
-  let inTransaction = false;
-  const api: SqlDatabase & { raw: DatabaseSync } = {
+  const tick = () => new Promise<void>(r => setImmediate(r)); // real async boundary, like the native bridge
+  return {
     raw,
-    getFirst: async <T>(sql: string, ...params: SqlValue[]) => {
+    getFirstAsync: async <T>(sql: string, ...params: SqlValue[]) => {
+      await tick();
       const row = raw.prepare(sql).get(...params);
       return row === undefined ? null : ({ ...row } as T);
     },
-    run: async (sql, ...params) => { raw.prepare(sql).run(...params); },
-    exec: async sql => { raw.exec(sql); },
-    transaction: async fn => {
-      if (inTransaction) throw new Error('Nested transactions are not supported');
-      inTransaction = true;
-      raw.exec('BEGIN EXCLUSIVE');
-      try {
-        await fn(api);
-        raw.exec('COMMIT');
-      } catch (e) {
-        raw.exec('ROLLBACK');
-        throw e;
-      } finally {
-        inTransaction = false;
-      }
-    },
-    close: async () => { raw.close(); },
+    runAsync: async (sql: string, ...params: SqlValue[]) => { await tick(); return raw.prepare(sql).run(...params); },
+    execAsync: async (sql: string) => { await tick(); raw.exec(sql); },
+    closeAsync: async () => { await tick(); raw.close(); },
   };
-  return api;
+}
+
+/** Test database using the production serialAdapter over a real SQLite engine. */
+export function openTestDatabase(path = ':memory:'): SqlDatabase & { raw: DatabaseSync } {
+  const r = rawNodeDb(path);
+  return Object.assign(serialAdapter(r), { raw: r.raw });
 }

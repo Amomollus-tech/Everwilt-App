@@ -6,7 +6,10 @@ real expo-sqlite path: fresh-install migration (exclusive transaction), a
 preference write, force-stop and relaunch, and the Android back behaviour.
 Fails on any assertion or on a fatal exception from the app process.
 
-Usage: emulator_smoke.py APK [SCREENSHOT_DIR]
+With LEGACY_APK (a pre-encryption build), first checks an in-place upgrade:
+data saved by the plaintext build must survive into the encrypted database.
+
+Usage: emulator_smoke.py APK [SCREENSHOT_DIR] [LEGACY_APK]
 """
 import base64
 import os
@@ -19,6 +22,7 @@ import xml.etree.ElementTree as ET
 PKG = "com.amomollustech.everwilt"
 APK = sys.argv[1]
 SHOTS = sys.argv[2] if len(sys.argv) > 2 else "emulator-shots"
+LEGACY = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
 
 
 def adb(*args, check=True, capture=True):
@@ -39,9 +43,11 @@ def nodes():
     raise RuntimeError("uiautomator dump failed")
 
 
-def find(ns, *, text=None, desc=None):
+def find(ns, *, text=None, desc=None, prefix=None):
     for n in ns:
         if text is not None and n.get("text") == text:
+            return n
+        if prefix is not None and (n.get("text") or "").startswith(prefix):
             return n
         if desc is not None and n.get("content-desc") == desc:
             return n
@@ -126,8 +132,43 @@ def step(msg):
     print(f"--- {msg}", flush=True)
 
 
+def upgrade_from_legacy():
+    step("upgrade: install pre-encryption (plaintext) build")
+    adb("uninstall", PKG, check=False)
+    adb("install", LEGACY)
+    launch()
+    wait_for(text="Dashboard", timeout=60)
+    tap(wait_for(desc="Settings"))
+    tap(wait_for(desc="Hide Reference library"))
+    wait_for(text="Reference library (hidden)")
+    adb("shell", "am", "force-stop", PKG)
+
+    step("upgrade: install encrypted build over it (data kept)")
+    adb("install", "-r", APK)
+    launch()
+    wait_for(text="Dashboard", timeout=60)
+    wait_for(text="Agenda")
+    absent(text="Reference library")
+    tap(wait_for(desc="Settings"))
+    wait_for(text="Reference library (hidden)")
+    status = scroll_to(prefix="Storage: encrypted on this device (SQLCipher ")
+    print("storage status:", status.get("text"))
+    shot("00-upgraded-settings")
+    check_no_crash()
+
+    step("upgrade: relaunch reads the encrypted database again")
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    wait_for(text="Agenda", timeout=60)
+    absent(text="Reference library")
+
+
 def main():
     adb("logcat", "-c", check=False)
+    if LEGACY:
+        upgrade_from_legacy()
+    else:
+        print("::warning::No legacy APK supplied; plaintext-to-encrypted upgrade not tested")
     step("install (fresh)")
     adb("uninstall", PKG, check=False)
     adb("install", "-r", APK)
@@ -146,6 +187,7 @@ def main():
     wait_for(desc="Show Agenda")
     wait_for(text="Agenda (hidden)")
     shot("02-settings-agenda-hidden")
+    scroll_to(prefix="Storage: encrypted on this device (SQLCipher ")
 
     step("back button: Settings -> Dashboard")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

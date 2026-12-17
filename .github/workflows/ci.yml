@@ -118,13 +118,26 @@ jobs:
     # across force-stop, back button. Synthetic data only.
     needs: android-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: everwilt-preview-apk
           path: apk
+      - name: Download pre-encryption baseline APK (plaintext storage, for upgrade test)
+        # CI run 50160435312 @ bb8a6ac (APP03 shell). Artifact expires 2026-12-24;
+        # after that the upgrade scenario is skipped with a warning.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: everwilt-preview-apk
+          path: legacy-apk
+          run-id: 50160435312
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -140,7 +153,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots
+          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
       - name: Retry smoke test once (emulator setup is occasionally flaky)
         if: steps.emu1.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
@@ -150,7 +163,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots
+          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
       - name: Flag retried run
         if: steps.emu1.outcome == 'failure'
         run: echo "::warning::First emulator attempt failed and was retried. Check whether the failure was infrastructure or the app."
