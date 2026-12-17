@@ -53,6 +53,8 @@ test('touch and navigation sizes follow spec', () => {
 
 test('APP_VERSION matches app.json', async () => {
   const { readFileSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
   const { APP_VERSION } = await import('../src/version.ts');
-  assert.equal(APP_VERSION, JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo.version);
+  const appJson = fileURLToPath(new URL('../app.json', import.meta.url));
+  assert.equal(APP_VERSION, JSON.parse(readFileSync(appJson, 'utf8')).expo.version);
 });
