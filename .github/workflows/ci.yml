@@ -95,7 +95,7 @@ jobs:
             "$bt/aapt" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|application-label):"
             echo "--- permissions"
             "$bt/aapt" dump permissions "$apk"
-            for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE; do
+            for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE USE_BIOMETRIC USE_FINGERPRINT; do
               if "$bt/aapt" dump permissions "$apk" | grep -q "android.permission.$p'"; then echo "::error::Blocked permission $p present"; exit 1; fi
             done
             echo "--- generated launcher/splash resources"

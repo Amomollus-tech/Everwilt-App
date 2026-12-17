@@ -153,6 +153,8 @@ def upgrade_from_legacy():
     wait_for(text="Reference library (hidden)")
     status = scroll_to(prefix="Storage: encrypted on this device (SQLCipher ")
     print("storage status:", status.get("text"))
+    if "verified unreadable without key" not in (status.get("text") or ""):
+        raise AssertionError("Encryption-at-rest self-check not reported")
     shot("00-upgraded-settings")
     check_no_crash()
 
@@ -173,7 +175,7 @@ def main():
     adb("uninstall", PKG, check=False)
     adb("install", "-r", APK)
 
-    step("cold start: migration v0->v1 runs in an exclusive transaction")
+    step("cold start: key minted, SQLCipher DB created, migration v0->v1 on the keyed connection")
     launch()
     wait_for(text="Dashboard", timeout=60)
     wait_for(text="Agenda")

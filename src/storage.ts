@@ -22,7 +22,7 @@ const LEGACY_DB_NAME = 'everwilt-preview.db';
 /** Android Keystore-protected (via SecureStore). Never logged, exported or backed up. */
 const KEY_ID = 'everwilt.db.key.v1';
 
-export type StorageStatus = { cipherVersion: string; legacy: LegacyImportResult | 'none' };
+export type StorageStatus = { cipherVersion: string; verifiedUnreadableWithoutKey: true; legacy: LegacyImportResult | 'none' };
 
 function dbPath(name: string): string {
   const dir = defaultDatabaseDirectory.replace(/^file:\/\//, '').replace(/\/$/, '');
@@ -47,6 +47,24 @@ async function databaseKey(): Promise<string> {
   return fresh;
 }
 
+/**
+ * Proves encryption at rest on this device: a second connection without the key
+ * must fail to read the schema. If it can read it, refuse to continue.
+ */
+async function assertUnreadableWithoutKey(): Promise<void> {
+  const probe = await openDatabaseAsync(DB_NAME, { useNewConnection: true });
+  let readable = false;
+  try {
+    await probe.getFirstAsync('SELECT count(*) AS n FROM sqlite_master');
+    readable = true;
+  } catch {
+    readable = false;
+  } finally {
+    await probe.closeAsync().catch(() => undefined);
+  }
+  if (readable) throw new EncryptionUnavailableError();
+}
+
 let connection: Promise<{ db: SqlDatabase; status: StorageStatus }> | undefined;
 
 async function initialize(): Promise<{ db: SqlDatabase; status: StorageStatus }> {
@@ -63,13 +81,14 @@ async function initialize(): Promise<{ db: SqlDatabase; status: StorageStatus }>
       throw new EncryptedDatabaseUnreadableError(e);
     }
     await migrate(db);
+    await assertUnreadableWithoutKey();
     let legacy: StorageStatus['legacy'] = 'none';
     if (exists(LEGACY_DB_NAME)) {
       legacy = await importLegacyPreferences(db, dbPath(LEGACY_DB_NAME), " KEY ''");
       // Plaintext retired only after the copy was verified (or found nothing to copy).
       await deleteDatabaseAsync(LEGACY_DB_NAME);
     }
-    return { db, status: { cipherVersion: cipher.cipher_version, legacy } };
+    return { db, status: { cipherVersion: cipher.cipher_version, verifiedUnreadableWithoutKey: true, legacy } };
   } catch (e) {
     await db.close().catch(() => undefined);
     throw e;

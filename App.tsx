@@ -29,7 +29,7 @@ function Screen() {
     try {
       const p = await loadPreferences();
       const st = await storageStatus();
-      if (alive.current) { setPrefs(p); setStorageLine(`Storage: encrypted on this device (SQLCipher ${st.cipherVersion})`); }
+      if (alive.current) { setPrefs(p); setStorageLine(`Storage: encrypted on this device (SQLCipher ${st.cipherVersion}; verified unreadable without key)`); }
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof CorruptPreferencesError) {
