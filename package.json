@@ -1,0 +1,29 @@
+{
+  "name": "everwilt-app",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/preferences.test.ts",
+    "doctor": "npx expo-doctor",
+    "bundle:android": "expo export --platform android --output-dir dist"
+  },
+  "dependencies": {
+    "expo": "~54.0.33",
+    "expo-sqlite": "~16.0.10",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-safe-area-context": "~5.6.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.10",
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.2"
+  },
+  "engines": {
+    "node": ">=22.13.0 <23"
+  }
+}

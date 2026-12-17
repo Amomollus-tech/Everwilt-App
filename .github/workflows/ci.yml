@@ -1,0 +1,32 @@
+name: Android preview checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'app/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if test -f package-lock.json; then npm ci; else npm install; fi
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run doctor
+      - run: npm run bundle:android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-js-preview
+          path: dist
+          if-no-files-found: error

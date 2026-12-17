@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Everwilt",
+    "slug": "everwilt-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": [
+      "android"
+    ],
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.amomollustech.everwilt",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
+  }
+}
