@@ -1,0 +1,9 @@
+# APP05 data protection + APP03 tab icons. Versions chosen by `npx expo install` for SDK 54
+# (noble pinned to the 1.x line: audited, CommonJS+ESM, pure JS).
+expo-secure-store
+expo-crypto
+expo-file-system
+expo-document-picker
+@expo/vector-icons
+@noble/ciphers@~1.3.0
+@noble/hashes@~1.8.0
