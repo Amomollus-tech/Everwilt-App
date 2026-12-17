@@ -1,0 +1,50 @@
+import type { SqlDatabase } from './db.ts';
+
+export type Migration = { version: number; up: (tx: SqlDatabase) => Promise<void> };
+
+/** Append-only. Never edit or reorder a released migration; add a new one. */
+export const migrations: readonly Migration[] = [
+  {
+    version: 1,
+    up: tx => tx.exec('CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL)'),
+  },
+];
+
+export class UnsupportedSchemaError extends Error {
+  readonly found: number;
+  readonly supported: number;
+  constructor(found: number, supported: number) {
+    super(`Database schema version ${found} is newer than this app supports (${supported})`);
+    this.name = 'UnsupportedSchemaError';
+    this.found = found;
+    this.supported = supported;
+  }
+}
+
+export async function schemaVersion(db: SqlDatabase): Promise<number> {
+  const row = await db.getFirst<{ user_version: number }>('PRAGMA user_version');
+  if (!row || !Number.isInteger(row.user_version) || row.user_version < 0) throw new Error('Unreadable schema version');
+  return row.user_version;
+}
+
+/**
+ * Brings the database up to the latest schema. Each migration and its version
+ * bump commit together, so a failure leaves the previous version intact. A
+ * database written by a newer app version is refused, never modified.
+ */
+export async function migrate(db: SqlDatabase, list: readonly Migration[] = migrations): Promise<number> {
+  const latest = list.length ? list[list.length - 1].version : 0;
+  list.forEach((m, i) => {
+    if (m.version !== i + 1) throw new Error('Migrations must be numbered consecutively from 1');
+  });
+  let current = await schemaVersion(db);
+  if (current > latest) throw new UnsupportedSchemaError(current, latest);
+  for (const m of list.slice(current)) {
+    await db.transaction(async tx => {
+      await m.up(tx);
+      await tx.exec(`PRAGMA user_version = ${m.version}`);
+    });
+    current = m.version;
+  }
+  return current;
+}

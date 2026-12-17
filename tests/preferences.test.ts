@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaults, decodePreferences, move, toggle } from '../src/preferences.ts';
+import { defaults, decodePreferences, encodePreferences, move, toggle } from '../src/preferences.ts';
 test('defaults are independent and roundtrip', () => {
   const a = defaults(), b = defaults();
   a.order.reverse();
@@ -21,7 +21,17 @@ test('moves preserve membership and clamp at edges', () => {
   assert.deepEqual(p.order, ['agenda', 'library', 'overview']);
 });
 test('malformed configuration fails closed', () => {
-  for (const raw of ['null', '[]', '{}', '{', '{"order":["agenda","agenda","library"],"hidden":[]}', '{"order":["agenda","library","overview"],"hidden":["unknown"]}', '{"order":["agenda","library","overview"],"hidden":["agenda","agenda"]}']) {
+  for (const raw of ['null', '[]', '{}', '{', '{"order":["agenda","agenda","library"],"hidden":[]}', '{"order":"agenda","hidden":[]}', '{"order":["agenda","library","overview"]}', '{"order":["agenda","library","overview"],"hidden":["unknown"]}', '{"order":["agenda","library","overview"],"hidden":["agenda","agenda"]}']) {
     assert.throws(() => decodePreferences(raw));
   }
+});
+
+test('widgets added in a later version are appended to an older saved order', () => {
+  const older = '{"order":["overview","agenda"],"hidden":["agenda"]}';
+  assert.deepEqual(decodePreferences(older), { order: ['overview', 'agenda', 'library'], hidden: ['agenda'] });
+});
+test('encode rejects an incomplete order and ignores extra fields', () => {
+  assert.throws(() => encodePreferences({ order: ['agenda'], hidden: [] }));
+  const extra = { ...defaults(), secret: 'x' } as ReturnType<typeof defaults>;
+  assert.equal(encodePreferences(extra), JSON.stringify(defaults()));
 });
