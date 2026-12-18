@@ -47,7 +47,7 @@ function Screen() {
   const lockSettings = useRef({ on: false, timeoutS: DEFAULT_TIMEOUT as LockTimeout });
   lockSettings.current = { on: lockOn, timeoutS: lockTimeout };
   const firstLockCheck = useRef(true);
-  const restoredWhileLocked = useRef(false);
+  const clearing = useRef<Promise<boolean> | null>(null);
   const everUnlocked = useRef(false);
   const setSubBusy = (b: boolean) => { subBusy.current = b; };
   const [busy, setBusy] = useState(false);
@@ -122,7 +122,8 @@ function Screen() {
     let awayAt: number | null = null;
     const now = () => globalThis.performance?.now?.() ?? Date.now();
     const sub = AppState.addEventListener('change', st => {
-      if (st === 'background') awayAt = now();
+      // 'inactive' counts as leaving too, so "Right away" can't be skipped (G12 #4).
+      if ((st === 'background' || st === 'inactive') && awayAt === null) awayAt = now();
       else if (st === 'active' && awayAt !== null) {
         const { on, timeoutS } = lockSettings.current;
         if (shouldRelock(on, timeoutS, now() - awayAt)) setLocked(true);
@@ -221,11 +222,17 @@ function Screen() {
               : forgot === 'explain' ? <ForgotLock onRestore={() => setForgot('restore')} onBack={() => setForgot(null)} />
               : forgot === 'restore' ? (
                 <RestoreScreen recovery={false} setBusy={() => undefined}
-                  onRestored={() => { restoredWhileLocked.current = true; void (async () => { try { await clearLockAfterRestore(await getDatabase()); setLockOn(false); } catch { restoredWhileLocked.current = false; } })(); }}
-                  onClose={() => {
-                    if (restoredWhileLocked.current) { restoredWhileLocked.current = false; setForgot(null); setLocked(false); void load(); }
+                  onRestored={() => { clearing.current = clearLockAfterRestore(getDatabase()).then(() => { setLockOn(false); return true; }, () => false); }}
+                  onClose={() => void (async () => {
+                    // Unlock only once the lock is actually cleared (G12 #3); retry the clear once if it failed.
+                    const pending = clearing.current;
+                    if (!pending) { setForgot('explain'); return; }
+                    let ok = await pending;
+                    if (!ok) ok = await clearLockAfterRestore(getDatabase()).then(() => { setLockOn(false); return true; }, () => false);
+                    clearing.current = null;
+                    if (ok) { setForgot(null); setLocked(false); void load(); }
                     else setForgot('explain');
-                  }} />
+                  })()} />
               ) : <LockScreen onUnlocked={() => setLocked(false)} onForgot={() => setForgot('explain')} />}
           </ScrollView>
         </View>

@@ -6,6 +6,9 @@ import { getDatabase } from '../storage';
 import { Action, Card, styles as ui } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
 
+/** Monotonic: changing the device clock can't shorten a wait shown on this screen (G12 #2). */
+const mono = () => globalThis.performance?.now?.() ?? Date.now();
+
 /** Shown instead of the whole app while locked. Nothing behind it is rendered. */
 export function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; onForgot: () => void }) {
   const [pass, setPass] = useState('');
@@ -16,12 +19,12 @@ export function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; o
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   useEffect(() => {
-    if (waitUntil <= Date.now()) return;
-    const id = setInterval(() => { setTick(t => t + 1); if (Date.now() >= waitUntil) clearInterval(id); }, 1000);
+    if (waitUntil <= mono()) return;
+    const id = setInterval(() => { setTick(t => t + 1); if (mono() >= waitUntil) clearInterval(id); }, 1000);
     return () => clearInterval(id);
   }, [waitUntil]);
 
-  const remaining = Math.max(0, waitUntil - Date.now());
+  const remaining = Math.max(0, waitUntil - mono());
 
   const unlock = async () => {
     if (busy || !pass || remaining > 0) return;
@@ -35,7 +38,7 @@ export function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; o
       if (!alive.current) return;
       setPass('');
       if (e instanceof LockWaitError || (e instanceof LockWrongError && e.waitMs > 0)) {
-        setWaitUntil(Date.now() + e.waitMs);
+        setWaitUntil(mono() + e.waitMs);
         setMessage(e instanceof LockWaitError ? 'Too many wrong tries.' : 'That passphrase is not right.');
       } else if (e instanceof LockWrongError) {
         setMessage('That passphrase is not right.');

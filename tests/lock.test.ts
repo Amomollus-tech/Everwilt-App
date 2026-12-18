@@ -58,19 +58,19 @@ test('wrong entries: five free tries, then a growing wait that survives restarts
   const db = await fresh();
   await enableLock(db, 'garden-gate', 'garden-gate', deps);
   let now = 1_000_000;
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= 5; i++) {
     const e = await verifyLock(db, 'wrong', now, deps).catch(x => x);
     assert.ok(e instanceof LockWrongError && e.waitMs === 0, `try ${i}`);
   }
-  const fifth = await verifyLock(db, 'wrong', now, deps).catch(x => x);
-  assert.ok(fifth instanceof LockWrongError && fifth.waitMs === 30_000);
+  const sixth0 = await verifyLock(db, 'wrong', now, deps).catch(x => x);
+  assert.ok(sixth0 instanceof LockWrongError && sixth0.waitMs === 30_000, 'wait starts after five free tries');
   const before = derivations;
   const waiting = await verifyLock(db, 'garden-gate', now + 1_000, deps).catch(x => x);
   assert.ok(waiting instanceof LockWaitError && waiting.waitMs === 29_000);
   assert.equal(derivations, before, 'no derivation while waiting');
   now += 30_000;
-  const sixth = await verifyLock(db, 'wrong', now, deps).catch(x => x);
-  assert.equal((sixth as LockWrongError).waitMs, 60_000);
+  const seventh = await verifyLock(db, 'wrong', now, deps).catch(x => x);
+  assert.equal((seventh as LockWrongError).waitMs, 60_000);
   now += 60_000;
   await verifyLock(db, 'garden-gate', now, deps); // right passphrase after the wait
   assert.deepEqual(JSON.parse((await getMeta(db, FAILURES_KEY))!), { count: 0, untilMs: 0 });
@@ -89,8 +89,8 @@ test('an unreadable failure counter fails safe', async () => {
   const db = await fresh();
   await enableLock(db, 'garden-gate', 'garden-gate', deps);
   await db.run('UPDATE app_meta SET value = ? WHERE key = ?', 'garbage', FAILURES_KEY);
-  const e = await verifyLock(db, 'wrong', 0, deps).catch(x => x);
-  assert.ok(e instanceof LockWrongError && e.waitMs > 0);
+  const e = await verifyLock(db, 'garden-gate', 1000, deps).catch(x => x);
+  assert.ok(e instanceof LockWaitError && e.waitMs === 30_000, 'a corrupt counter means an active wait (G12 #1)');
 });
 
 test('change and turn off both need the current passphrase', async () => {

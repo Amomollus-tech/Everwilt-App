@@ -40,8 +40,11 @@ counted before the check runs. No reset service: a forgotten passphrase can only
 be cleared by restoring a backup (which needs the backup passphrase) and that
 replaces the current data. No biometric unlock yet: it needs the USE_BIOMETRIC
 permission, which CI blocks, and a new dependency; that needs an owner decision.
-Known limits: the wait uses the wall clock, so changing the device time can
-shorten it; the lock does not protect against someone with root/ADB access.
+Known limits: on the lock screen the wait runs on a monotonic clock, but across
+an app restart it is stored as wall-clock time, so moving the device clock
+forward and restarting can shorten it (G12 #2). An unreadable try counter means
+an active wait (G12 #1). The lock does not protect against someone with
+root/ADB access.
 
 ## D-REM-1 Backup reminder (C2 decision 3)
 

@@ -59,10 +59,10 @@ function encode(pass: string): Uint8Array {
   return new TextEncoder().encode(pass.normalize('NFC'));
 }
 
-/** Wait after `count` consecutive wrong entries: none for the first five, then 30 s doubling to 1 h. */
+/** Wait after `count` consecutive wrong entries: none for the first five, then 30 s doubling to 1 h (G12 #5). */
 export function waitAfter(count: number): number {
-  if (count < FREE_ATTEMPTS) return 0;
-  return Math.min(MAX_WAIT_MS, FIRST_WAIT_MS * 2 ** (count - FREE_ATTEMPTS));
+  if (count <= FREE_ATTEMPTS) return 0;
+  return Math.min(MAX_WAIT_MS, FIRST_WAIT_MS * 2 ** (count - FREE_ATTEMPTS - 1));
 }
 
 export function validateNewPassphrase(pass: string, confirm: string): void {
@@ -80,14 +80,14 @@ function parseRecord(raw: string | null): LockRecord | null {
   return r;
 }
 
-function parseFailures(raw: string | null): Failures {
+function parseFailures(raw: string | null, nowMs: number): Failures {
   if (raw === null) return { count: 0, untilMs: 0 };
   try {
     const f = JSON.parse(raw) as Failures;
     if (Number.isInteger(f.count) && f.count >= 0 && Number.isFinite(f.untilMs)) return f;
   } catch { /* fall through */ }
-  // Unreadable counter: fail safe (assume the attacker's best case is not granted).
-  return { count: FREE_ATTEMPTS, untilMs: 0 };
+  // Unreadable counter: fail safe with an active wait, not just a high count (G12 #1).
+  return { count: FREE_ATTEMPTS + 1, untilMs: nowMs + FIRST_WAIT_MS };
 }
 
 export async function lockStatus(db: SqlDatabase): Promise<{ enabled: boolean; timeoutS: LockTimeout }> {
@@ -123,7 +123,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 export async function verifyLock(db: SqlDatabase, pass: string, nowMs: number, deps: LockDeps): Promise<void> {
   const rec = parseRecord(await getMeta(db, LOCK_KEY));
   if (!rec) return; // no lock set
-  const f = parseFailures(await getMeta(db, FAILURES_KEY));
+  const f = parseFailures(await getMeta(db, FAILURES_KEY), nowMs);
   if (nowMs < f.untilMs) throw new LockWaitError(f.untilMs - nowMs);
   // Record the attempt before deriving, so killing the app mid-check still counts it.
   const pending = { count: f.count + 1, untilMs: nowMs + waitAfter(f.count + 1) };
@@ -158,7 +158,8 @@ export async function disableLock(db: SqlDatabase, current: string, nowMs: numbe
 }
 
 /** Only after a verified restore from the lock screen's "forgot passphrase" path. */
-export async function clearLockAfterRestore(db: SqlDatabase): Promise<void> {
+export async function clearLockAfterRestore(dbOrPromise: SqlDatabase | Promise<SqlDatabase>): Promise<void> {
+  const db = await dbOrPromise;
   await db.run('DELETE FROM app_meta WHERE key IN (?, ?)', LOCK_KEY, FAILURES_KEY);
 }
 
