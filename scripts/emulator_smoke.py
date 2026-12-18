@@ -78,7 +78,18 @@ def scroll_to(max_swipes=6, up=False, **kw):
     for _ in range(max_swipes + 1):
         n = find(nodes(), **kw)
         if n is not None:
-            return n
+            cy = center(n)[1]
+            if h * 0.2 <= cy <= h * 0.75:
+                return n
+            # Visible but near the header or the tab bar: nudge it toward the middle
+            # so a tap can't land on another control.
+            a, b = (int(h * 0.6), int(h * 0.4)) if cy > h * 0.75 else (int(h * 0.4), int(h * 0.6))
+            adb("shell", "input", "swipe", str(w // 2), str(a), str(w // 2), str(b), "400")
+            time.sleep(1)
+            n2 = find(nodes(), **kw)
+            if n2 is not None:
+                return n2
+            continue
         adb("shell", "input", "swipe", str(w // 2), str(y1), str(w // 2), str(y2), "300")
         time.sleep(1)
     raise AssertionError(f"Could not scroll to {kw}")
@@ -90,9 +101,14 @@ def absent(**kw):
         raise AssertionError(f"Expected {kw} to be absent")
 
 
-def tap(node):
+def center(node):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def tap(node):
+    x, y = center(node)
+    adb("shell", "input", "tap", str(x), str(y))
 
 
 def launch():
