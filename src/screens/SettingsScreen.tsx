@@ -1,3 +1,4 @@
+import { ReminderSetting } from './BackupReminder';
 import type { LockTimeout } from '../lock/lock';
 import { AppLockCard } from './AppLockCard';
 import React from 'react';
@@ -36,6 +37,7 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
           <Action label="Create encrypted backup" disabled={busy} onPress={openBackup} />
           <Action label="Restore from backup" disabled={busy} onPress={openRestore} />
         </View>
+        <ReminderSetting />
       </Card>
       <AppLockCard onChanged={lockChanged} />
       <Text style={styles.muted}>Preview build: demonstration data only. External integrations are not connected.</Text>

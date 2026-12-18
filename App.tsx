@@ -163,7 +163,7 @@ function Screen() {
   else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <LibraryScreen />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
-  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} />;
+  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} lastBackup={lastBackup} openBackup={() => setSub('backup')} />;
   else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} lockChanged={(on, t) => { setLockOn(on); setLockTimeoutState(t); }} />;
 
   return (

@@ -1,3 +1,4 @@
+import { BackupReminderBanner } from './BackupReminder';
 import React from 'react';
 import { Text } from 'react-native';
 import type { Preferences } from '../preferences';
@@ -7,10 +8,11 @@ import { WiltglassWidget } from './WiltglassWidget';
 import { AgendaWidget } from './AgendaWidget';
 import { LibraryWidget } from './LibraryWidget';
 
-export function DashboardScreen({ prefs, openWiltglass, refreshKey = 0 }: { prefs: Preferences; openWiltglass: () => void; refreshKey?: number }) {
+export function DashboardScreen({ prefs, openWiltglass, refreshKey = 0, lastBackup = null, openBackup }: { prefs: Preferences; openWiltglass: () => void; refreshKey?: number; lastBackup?: string | null; openBackup?: () => void }) {
   const visible = prefs.order.filter(id => !prefs.hidden.includes(id));
   return (
     <>
+      {openBackup ? <BackupReminderBanner lastBackup={lastBackup} refreshKey={refreshKey} onBackup={openBackup} /> : null}
       {visible.map(id => id === 'wiltglass' ? <WiltglassWidget key={id} onOpen={openWiltglass} /> : id === 'agenda' ? <AgendaWidget key={id} refreshKey={refreshKey} /> : id === 'library' ? <LibraryWidget key={id} refreshKey={refreshKey} /> : (
         <Card key={id}>
           <Text style={styles.muted}>{widgetInfo[id].title}</Text>

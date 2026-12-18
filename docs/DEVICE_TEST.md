@@ -30,6 +30,7 @@ The CI emulator job (`scripts/emulator_smoke.py`) already automates steps 2–4 
 | 11i | Unlock, set "Lock again… Right away", press Home, reopen | Locked again; anything you were typing is still there after unlocking | ☐ |
 | 11j | Enter a wrong passphrase 5 times | A wait appears ("try again in 30 seconds"); it is still there after reopening the app | ☐ |
 | 11k | Settings → Turn off app lock with the current passphrase | "App lock is off."; reopening goes straight to the dashboard | ☐ |
+| 11l | Settings → Data & backups → Backup reminder | Weekly is ticked; choosing Off/Monthly sticks after reopening | ☐ |
 | 12 | Uninstall | Removes cleanly | ☐ |
 
 If you see "Your saved dashboard layout could not be read", use **Reset layout**; nothing resets on its own. Report the step number, what you saw, and a screenshot if you can.

@@ -42,3 +42,12 @@ replaces the current data. No biometric unlock yet: it needs the USE_BIOMETRIC
 permission, which CI blocks, and a new dependency; that needs an owner decision.
 Known limits: the wait uses the wall clock, so changing the device time can
 shorten it; the lock does not protect against someone with root/ADB access.
+
+## D-REM-1 Backup reminder (C2 decision 3)
+
+In-app dashboard banner only (no notification permission, nothing leaves the
+device). On by default at weekly; Settings → Data & backups offers weekly, every
+2 weeks, monthly or off. Shows when the last successful backup is older than the
+interval; with no backup yet, it counts from first use, so a fresh install isn't
+nagged on day one. "Not now" hides it for one interval. A system notification
+would need POST_NOTIFICATIONS and a new dependency; that needs an owner decision.
