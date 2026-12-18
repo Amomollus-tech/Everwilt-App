@@ -53,11 +53,12 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
 
   // Visual phase comes from the native audio clock, polled once per frame while running.
   useEffect(() => {
-    if (!engine) return;
+    const eng = engine;
+    if (!eng) return;
     let raf = 0;
     let last = '';
     const tick = () => {
-      const st = engine.getState();
+      const st = eng.getState();
       const lit = traceIndex(st.beat, st.phase);
       const key = `${st.running}|${st.paused}|${st.beat}|${lit}|${Math.floor(st.activeMs / 1000)}|${st.endReason}`;
       if (key !== last) {
