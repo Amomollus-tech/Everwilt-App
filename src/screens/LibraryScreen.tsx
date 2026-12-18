@@ -64,7 +64,7 @@ export function LibraryScreen() {
 
   useEffect(() => { if (view.kind === 'list') void load(); }, [load, view.kind]);
 
-  if (view.kind === 'detail') return <Detail id={view.id} tags={tags} onBack={() => setView({ kind: 'list' })} onEdit={e => setView({ kind: 'edit', entry: e })} onDeleted={() => { setNotice('Entry deleted.'); setView({ kind: 'list' }); }} />;
+  if (view.kind === 'detail') return <Detail id={view.id} notice={notice} onBack={() => { setNotice(''); setView({ kind: 'list' }); }} onEdit={e => setView({ kind: 'edit', entry: e })} onDeleted={() => { setNotice('Entry deleted.'); setView({ kind: 'list' }); }} />;
   if (view.kind === 'edit') return <Editor entry={view.entry} onDone={(msg, id) => { setNotice(msg); setView(id ? { kind: 'detail', id } : { kind: 'list' }); }} onCancel={() => setView(view.entry ? { kind: 'detail', id: view.entry.id } : { kind: 'list' })} />;
   if (view.kind === 'tags') return <ManageTags onBack={() => setView({ kind: 'list' })} />;
 
@@ -107,11 +107,15 @@ export function LibraryScreen() {
   );
 }
 
-function Detail({ id, tags, onBack, onEdit, onDeleted }: { id: string; tags: Tag[]; onBack: () => void; onEdit: (e: Entry) => void; onDeleted: () => void }) {
+function Detail({ id, notice, onBack, onEdit, onDeleted }: { id: string; notice: string; onBack: () => void; onEdit: (e: Entry) => void; onDeleted: () => void }) {
   const [e, setE] = useState<Entry | null | undefined>(undefined);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [confirm, setConfirm] = useState<'delete' | 'link' | null>(null);
   const [problem, setProblem] = useState('');
-  useEffect(() => { void (async () => { try { setE(await getEntry(await getDatabase(), id)); } catch { setE(null); setProblem('This entry could not be loaded.'); } })(); }, [id]);
+  useEffect(() => { void (async () => {
+    try { const db = await getDatabase(); const [entry, tg] = await Promise.all([getEntry(db, id), listTags(db)]); setTags(tg); setE(entry); }
+    catch { setE(null); setProblem('This entry could not be loaded.'); }
+  })(); }, [id]);
   if (e === undefined) return <Text style={ui.muted}>Loading…</Text>;
   if (e === null) return <Card><Text style={ui.text}>{problem || 'This entry no longer exists.'}</Text><Action label="Back to library" onPress={onBack} /></Card>;
   if (confirm === 'delete') {
@@ -144,6 +148,7 @@ function Detail({ id, tags, onBack, onEdit, onDeleted }: { id: string; tags: Tag
   const labels = e.tagIds.map(t => tags.find(x => x.id === t)?.label).filter(Boolean) as string[];
   return (
     <>
+      {notice ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{notice}</Text> : null}
       <Card>
         <Text accessibilityRole="header" style={ui.heading}>{e.title}</Text>
         {e.summary ? <Text style={ui.text}>{e.summary}</Text> : null}

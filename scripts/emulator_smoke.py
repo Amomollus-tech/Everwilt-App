@@ -305,6 +305,7 @@ def library_create():
     tap(scroll_to(desc="Add tag"))
     tap(scroll_to(desc="Save"))
     wait_for(text="Entry saved.", timeout=20)
+    wait_for(text="Seeds")  # the new tag shows on the entry
     tap(scroll_to(desc="Back to library"))
     scroll_to(text="Zinnia")
 
