@@ -58,9 +58,17 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last = '';
     let samples = 0, total = 0;
+    let reported = false;
     const tick = () => {
       const t0 = Date.now();
-      const st = eng.getState();
+      let st: EngineState;
+      try {
+        st = eng.getState();
+      } catch (e) {
+        if (!reported) { reported = true; console.info(`[everwilt] wiltglass getState failed: ${e instanceof Error ? e.message : String(e)}`); }
+        timer = setTimeout(safeTick, 500);
+        return;
+      }
       if (samples < 60) { total += Date.now() - t0; if (++samples === 60) console.info(`[everwilt] wiltglass getState avg ${(total / 60).toFixed(2)} ms`); }
       const lit = traceIndex(st.beat, st.phase);
       const key = `${st.running}|${st.paused}|${st.beat}|${lit}|${Math.floor(st.activeMs / 1000)}|${st.endReason}`;
@@ -68,9 +76,11 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
         last = key;
         setState({ running: st.running, paused: st.paused, beat: st.beat, activeMs: st.activeMs, primaryCount: st.primaryCount, underruns: st.underruns, endReason: st.endReason, lit });
       }
-      timer = setTimeout(tick, st.running && !st.paused ? 33 : 500);
+      timer = setTimeout(safeTick, st.running && !st.paused ? 33 : 500);
     };
-    tick();
+    // A render error must never stop the polling chain.
+    const safeTick = () => { try { tick(); } catch (e) { console.info(`[everwilt] wiltglass tick failed: ${e instanceof Error ? e.message : String(e)}`); timer = setTimeout(safeTick, 500); } };
+    safeTick();
     return () => { if (timer) clearTimeout(timer); };
   }, []);
 

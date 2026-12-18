@@ -13,7 +13,8 @@ export function WiltglassWidget({ onOpen }: { onOpen: () => void }) {
     const eng = engine;
     if (!eng) return;
     const id = setInterval(() => {
-      const s = eng.getState();
+      let s: ReturnType<typeof eng.getState>;
+      try { s = eng.getState(); } catch { return; }
       setSt(prev => (prev.running === s.running && prev.paused === s.paused && prev.bpm === (s.bpm ?? 0) && Math.floor(prev.activeMs / 1000) === Math.floor(s.activeMs / 1000))
         ? prev : { running: s.running, paused: s.paused, bpm: s.bpm ?? 0, activeMs: s.activeMs });
     }, 250);
