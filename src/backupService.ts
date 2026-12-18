@@ -1,3 +1,4 @@
+import { instrumentActive, InstrumentPlayingError } from './wiltglass/engine.ts';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as LegacyFS from 'expo-file-system/legacy';
@@ -143,6 +144,7 @@ export type RestoreOutcome = 'restored' | 'failed-unchanged' | 'uncertain';
  * digest of ALL records matches the one taken before; a failed rollback is uncertain.
  */
 export async function restoreSnapshot(snapshot: Snapshot): Promise<RestoreOutcome> {
+  if (instrumentActive()) throw new InstrumentPlayingError();
   const db = await getDatabase();
   const before = await currentDigest(db);
   try {
@@ -156,6 +158,7 @@ export async function restoreSnapshot(snapshot: Snapshot): Promise<RestoreOutcom
 
 /** Recovery restore when current data cannot be opened: set old data aside, then restore into a fresh DB. */
 export async function restoreIntoFreshDatabase(snapshot: Snapshot): Promise<RestoreOutcome> {
+  if (instrumentActive()) throw new InstrumentPlayingError();
   try {
     const ok = await recoverInto(async db => {
       try { await applySnapshot(db, snapshot); } catch { return false; }

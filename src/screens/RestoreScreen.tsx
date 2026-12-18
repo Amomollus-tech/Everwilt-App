@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { compatibilityWarnings, containsSummary, copy, openErrorMessage, replacesWiltglass, stopInstrumentFirst, wiltglassResetAfterRestore } from '../backupCopy';
-import { engine } from '../wiltglass/engine';
+import { engine, instrumentActive, InstrumentPlayingError } from '../wiltglass/engine';
 import type { Snapshot } from '../backupData';
 import { openBackup, pickBackupFile, restoreIntoFreshDatabase, restoreSnapshot } from '../backupService';
 import { Action, Card, styles } from '../ui/components';
@@ -23,9 +23,12 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
   const [pass, setPass] = useState('');
   const [problem, setProblem] = useState('');
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [blockedByInstrument, setBlockedByInstrument] = useState(false);
+  const working = useRef(false); // synchronous double-tap guard for open/replace (C4 §6)
 
   const choose = async () => {
     setProblem('');
+    setPass(''); setSnap(null); // a new file never reuses an earlier passphrase or result
     try {
       const bytes = await pickBackupFile();
       if (!bytes) { setProblem(copy.noFile); return; }
@@ -37,27 +40,32 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
   };
 
   const open = async () => {
-    if (!file) return;
+    if (!file || working.current) return;
+    working.current = true;
     setProblem('');
     setStage('checking');
     setBusy(true);
     try {
       const s = await openBackup(file, pass);
+      setPass(''); // not kept in memory past decryption
       setSnap(s);
       setStage('confirm');
     } catch (e) {
       setProblem(openErrorMessage(e));
       setStage('pass');
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
 
   const replace = async () => {
-    if (!snap) return;
-    // Restore never happens under a playing instrument, and never starts one (C9 §7).
-    try { if (engine?.getState().running) { setProblem(stopInstrumentFirst); return; } } catch { /* engine unavailable: nothing playing */ }
-    setProblem('');
+    if (!snap || working.current) return;
+    // Restore never happens under a playing or paused instrument, and never starts one (C9 §7).
+    // Checked here for the message and again in the service (fails closed, G13 #3).
+    if (instrumentActive()) { setProblem(stopInstrumentFirst); setBlockedByInstrument(true); return; }
+    working.current = true;
+    setProblem(''); setBlockedByInstrument(false);
     setStage('restoring');
     setBusy(true);
     try {
@@ -65,9 +73,11 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
       setPass('');
       setStage(r === 'restored' ? 'done' : r === 'failed-unchanged' ? 'failed' : 'uncertain');
       if (r === 'restored') onRestored();
-    } catch {
-      setStage('uncertain');
+    } catch (e) {
+      if (e instanceof InstrumentPlayingError) { setProblem(stopInstrumentFirst); setBlockedByInstrument(true); setStage('confirm'); }
+      else setStage('uncertain');
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
@@ -79,7 +89,8 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
     const [title, body] = {
       done: ['Restore complete', snap && snap.recordSchemaVersion < 4 ? `${copy.restored} ${wiltglassResetAfterRestore}` : copy.restored],
       cancelled: ['Restore cancelled', copy.cancelled],
-      failed: ['Restore not completed', 'The restore could not be completed. Your existing records have not changed.'],
+      // In recovery the old data can't be read, so don't claim it is unchanged (C4 §1).
+      failed: ['Restore not completed', recovery ? 'The restore could not be completed. Your unreadable data was kept aside and nothing was deleted.' : 'The restore could not be completed. Your existing records have not changed.'],
       uncertain: ['Restore needs attention', copy.uncertain],
     }[stage];
     return (
@@ -108,6 +119,7 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
           <Text accessibilityRole="header" style={styles.heading}>{recovery ? copy.recoveryTitle : copy.replaceTitle}</Text>
           <Text style={styles.muted}>{recovery ? copy.recoveryBody : copy.replaceBody}</Text>
           {problem ? <Text accessibilityRole="alert" style={styles.text}>{problem}</Text> : null}
+          {blockedByInstrument ? <Action label="Stop the instrument" onPress={() => { try { engine?.stop(); } catch { /* reported by the next check */ } setBlockedByInstrument(instrumentActive()); setProblem(instrumentActive() ? stopInstrumentFirst : ''); }} /> : null}
           <View style={styles.actions}>
             {!recovery && onBackupFirst ? <Action label="Back up current data" onPress={onBackupFirst} /> : null}
             <Action label="Replace records" onPress={() => void replace()} />

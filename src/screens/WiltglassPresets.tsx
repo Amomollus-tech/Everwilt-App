@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { RecordsBudgetError } from '../budget';
 import { getDatabase } from '../storage';
@@ -38,15 +38,18 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
   const [problem, setProblem] = useState('');
   const [status, setStatus] = useState('');
 
-  const reload = useCallback(async () => {
+  const inFlight = useRef(false);
+  const reload = useCallback(async (): Promise<Preset[] | null> => {
     setLoadError(false);
-    try { setPresets(await listPresets(await getDatabase())); } catch { setLoadError(true); }
+    try { const list = await listPresets(await getDatabase()); setPresets(list); return list; } catch { setLoadError(true); return null; }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
 
   const open = (f: Form | null) => { setForm(f); setProblem(''); setStatus(''); setName(f && (f.kind === 'rename') ? f.p.name : ''); };
 
   const run = async (fn: () => Promise<string>, failure: string) => {
+    if (inFlight.current) return; // synchronous double-tap guard (G13 #7)
+    inFlight.current = true;
     setBusy(true); setProblem('');
     try {
       const msg = await fn();
@@ -54,9 +57,22 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
       setStatus(msg);
       await reload();
     } catch (e) {
-      setProblem(errorText(e, failure));
-      if (e instanceof PresetStaleError || e instanceof PresetMissingError) await reload();
+      if (e instanceof PresetStaleError || e instanceof PresetMissingError) {
+        // G13 #1: pick up the current version (keeping a typed name), or go back to the list if it's gone.
+        const list = await reload();
+        const fresh = form && form.kind !== 'save' ? list?.find(p => p.id === form.p.id) : undefined;
+        if (fresh && form && form.kind !== 'save') {
+          setForm({ ...form, p: fresh });
+          setProblem('This preset changed since you opened it. Check it, then try again.');
+        } else {
+          setForm(null);
+          setProblem('This preset is no longer available.');
+        }
+      } else {
+        setProblem(errorText(e, failure));
+      }
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };

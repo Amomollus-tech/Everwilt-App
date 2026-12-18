@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, font, minTouch, radius, space } from '../theme';
 
 /** Masked by default; reveal is explicit and per field. No autofill or auto-copy. */
 export function PassphraseField({ label, value, onChange, editable = true, onSubmit }: { label: string; value: string; onChange: (v: string) => void; editable?: boolean; onSubmit?: () => void }) {
   const [shown, setShown] = useState(false);
+  // Re-mask whenever the app leaves the screen (C4 §1).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => { if (s !== 'active') setShown(false); });
+    return () => sub.remove();
+  }, []);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>

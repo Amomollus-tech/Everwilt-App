@@ -21,3 +21,13 @@ type Native = {
 /** One shared native instrument engine (never a JS timer as the audio clock). */
 export const engine = requireOptionalNativeModule<Native>('EverwiltWiltglass');
 export const engineAvailable = engine != null;
+
+export class InstrumentPlayingError extends Error {
+  constructor() { super('Stop the instrument before restoring a backup.'); this.name = 'InstrumentPlayingError'; }
+}
+
+/** True while playing or paused. Fails closed: if the engine exists but can't report, assume it's playing (G13 #3). */
+export function instrumentActive(): boolean {
+  if (!engine) return false;
+  try { return engine.getState().running; } catch { return true; }
+}

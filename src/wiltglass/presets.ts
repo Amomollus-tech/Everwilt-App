@@ -6,7 +6,7 @@
 import { getMeta, setMeta } from '../appMeta.ts';
 import { assertWithinBudget } from '../budget.ts';
 import type { SqlDatabase } from '../db.ts';
-import { DEFAULT_SETTINGS, migrateSavedSettings, validateSettings, type InstrumentSettings } from './model.ts';
+import { DEFAULT_SETTINGS, validateSettings, workingSettingsOrNull, type InstrumentSettings } from './model.ts';
 
 export const MAX_PRESETS = 100;
 export const MAX_NAME_CHARS = 60;
@@ -25,6 +25,7 @@ export class PresetMissingError extends Error { constructor() { super('This pres
 export class WiltglassDataError extends Error { constructor(m: string) { super(m); this.name = 'WiltglassDataError'; } }
 
 const CONTROL = /[\u0000-\u001F\u007F]/;
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 /** Same documented key as the library: NFC + toLowerCase (not full Unicode casefold). */
 export const nameKey = (s: string) => s.normalize('NFC').toLowerCase();
@@ -118,17 +119,17 @@ export async function updatePresetSettings(db: SqlDatabase, id: string, rev: num
 export async function deletePreset(db: SqlDatabase, id: string, rev: number): Promise<void> {
   await db.transaction(async tx => {
     await current(tx, id, rev);
-    await tx.run('DELETE FROM wiltglass_presets WHERE id = ?', id);
+    await tx.run('DELETE FROM wiltglass_presets WHERE id = ? AND revision = ?', id, rev);
   });
 }
 
 // ---- backup -----------------------------------------------------------------
 
-/** Last-used settings for export: valid ones, or stage-1 ones mapped by onsets; anything else is left out (null). */
+/** Last-used settings for export: exactly what the screen would load; unusable values are left out (null). */
 async function exportSettings(tx: SqlDatabase): Promise<InstrumentSettings | null> {
   const raw = await getMeta(tx, SETTINGS_KEY);
   if (raw === null) return null;
-  try { return migrateSavedSettings(JSON.parse(raw)); } catch { return null; }
+  try { return workingSettingsOrNull(JSON.parse(raw)); } catch { return null; }
 }
 
 export async function exportWiltglass(tx: SqlDatabase): Promise<WiltglassExport> {
@@ -156,12 +157,14 @@ export function validateWiltglassExport(raw: unknown): WiltglassExport {
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw new WiltglassDataError('Invalid preset');
     const r = p as Record<string, unknown>;
     if (Object.keys(r).length !== PRESET_KEYS.length || !PRESET_KEYS.every(k => k in r)) throw new WiltglassDataError('Preset has unexpected fields');
-    if (typeof r.id !== 'string' || !r.id || r.id.length > 100 || /[\u0000-\u001F\s]/.test(r.id) || ids.has(r.id)) throw new WiltglassDataError('Duplicate or invalid preset id');
+    if (typeof r.id !== 'string' || !r.id || r.id.length > 100 || /[\u0000-\u001F\u007F\s]/.test(r.id) || LONE_SURROGATE.test(r.id) || ids.has(r.id)) throw new WiltglassDataError('Duplicate or invalid preset id');
     let name: string;
     try { name = cleanName(r.name); } catch { throw new WiltglassDataError('Invalid preset name'); }
     if (name !== r.name) throw new WiltglassDataError('Preset name is not canonical');
     if (keys.has(nameKey(name))) throw new WiltglassDataError('Duplicate preset name');
-    for (const k of ['created_at', 'updated_at'] as const) if (typeof r[k] !== 'string' || Number.isNaN(Date.parse(r[k] as string))) throw new WiltglassDataError('Invalid preset timestamp');
+    // Canonical UTC ISO timestamps only, and never updated before created (G13 #4).
+    for (const k of ['created_at', 'updated_at'] as const) if (typeof r[k] !== 'string' || !ISO_UTC.test(r[k] as string) || Number.isNaN(Date.parse(r[k] as string))) throw new WiltglassDataError('Invalid preset timestamp');
+    if (Date.parse(r.updated_at as string) < Date.parse(r.created_at as string)) throw new WiltglassDataError('Preset updated before it was created');
     if (!Number.isInteger(r.revision) || (r.revision as number) < 1 || (r.revision as number) > 1_000_000) throw new WiltglassDataError('Invalid preset revision');
     ids.add(r.id); keys.add(nameKey(name));
     presets.push({ id: r.id, name, settings: strictSettings(r.settings), created_at: r.created_at as string, updated_at: r.updated_at as string, revision: r.revision as number });

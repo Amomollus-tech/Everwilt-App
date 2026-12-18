@@ -96,3 +96,37 @@ test('export/validate/replace round-trip, strict validation, settings migration'
   await dst.transaction(async tx => { await replaceWiltglass(tx, { settings: null, presets: [] }); });
   assert.deepEqual(await exportWiltglass(dst), { settings: null, presets: [] });
 });
+
+test('G13 #2: saving instrument settings respects the records budget', async () => {
+  const { saveInstrumentSettings } = await import('../src/wiltglass/store.ts');
+  const { RECORDS_BUDGET_BYTES, recordsBytes, RecordsBudgetError } = await import('../src/budget.ts');
+  const db = await fresh();
+  // Fill to just under the budget with one large preferences value (counted ×2 + allowance).
+  const used = await recordsBytes(db);
+  const room = RECORDS_BUDGET_BYTES - used - 256 - 40;
+  await db.run('INSERT INTO preferences (id, value) VALUES (1, ?)', 'x'.repeat(Math.floor(room / 2)));
+  await assert.rejects(saveInstrumentSettings(db, DEFAULT_SETTINGS), RecordsBudgetError);
+  assert.equal(await (await import('../src/appMeta.ts')).getMeta(db, SETTINGS_KEY), null, 'nothing written');
+});
+
+test('G13 #4: preset timestamps must be canonical UTC and ordered; ids reject DEL and lone surrogates', () => {
+  const ok = { id: 'p1', name: 'Valid', settings: DEFAULT_SETTINGS, created_at: NOW, updated_at: LATER, revision: 2 };
+  validateWiltglassExport({ settings: null, presets: [ok] });
+  for (const bad of [
+    { ...ok, created_at: 'Dec 18, 2026' },
+    { ...ok, updated_at: '1' },
+    { ...ok, created_at: LATER, updated_at: NOW },
+    { ...ok, id: 'ok\u007Fid' },
+    { ...ok, id: 'bad\uD800' },
+  ]) assert.throws(() => validateWiltglassExport({ settings: null, presets: [bad] }), WiltglassDataError);
+});
+
+test('G13 #5: export carries what the screen loads for an unknown stage-1 rhythm', async () => {
+  const { loadInstrumentSettings } = await import('../src/wiltglass/store.ts');
+  const db = await fresh();
+  await setMeta(db, SETTINGS_KEY, JSON.stringify({ bpm: 110, beatsPerBar: 4, rhythm: 'waltz', tone: 'bell', volume: 0.5, traceOrientation: 'vertical' }));
+  const shown = await loadInstrumentSettings(db);
+  assert.deepEqual((await exportWiltglass(db)).settings, shown);
+  assert.equal(shown.rhythm, 'R0');
+  assert.equal(shown.bpm, 110);
+});

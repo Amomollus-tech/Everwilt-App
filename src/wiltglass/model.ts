@@ -73,14 +73,23 @@ export function migrateSavedSettings(raw: unknown): InstrumentSettings | null {
   return null;
 }
 
-/** For the working screen: like migrateSavedSettings, but an unknown stage-1 rhythm becomes R0 and anything else unusable becomes defaults. */
-export function decodeSavedSettings(raw: unknown): InstrumentSettings {
+/**
+ * What the app actually uses from saved settings: valid ones, stage-1 ones mapped
+ * by onsets, or a stage-1 one with an unknown rhythm kept with R0. Null if unusable.
+ * The screen and backup export both use this, so a backup carries what you see (G13 #5).
+ */
+export function workingSettingsOrNull(raw: unknown): InstrumentSettings | null {
   const m = migrateSavedSettings(raw);
   if (m) return m;
   if (raw && typeof raw === 'object') {
-    try { return validateSettings({ ...(raw as Record<string, unknown>), rhythm: 'R0' }); } catch { /* defaults */ }
+    try { return validateSettings({ ...(raw as Record<string, unknown>), rhythm: 'R0' }); } catch { /* unusable */ }
   }
-  return { ...DEFAULT_SETTINGS };
+  return null;
+}
+
+/** For the working screen: workingSettingsOrNull, or app defaults. */
+export function decodeSavedSettings(raw: unknown): InstrumentSettings {
+  return workingSettingsOrNull(raw) ?? { ...DEFAULT_SETTINGS };
 }
 
 /**

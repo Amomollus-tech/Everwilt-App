@@ -1,3 +1,4 @@
+import { assertWithinBudget } from '../budget.ts';
 import { getMeta, setMeta } from '../appMeta.ts';
 import type { SqlDatabase } from '../db.ts';
 import { decodeSavedSettings, DEFAULT_SETTINGS, validateSettings, type InstrumentSettings } from './model.ts';
@@ -11,6 +12,11 @@ export async function loadInstrumentSettings(db: SqlDatabase): Promise<Instrumen
   try { return decodeSavedSettings(JSON.parse(raw)); } catch { return { ...DEFAULT_SETTINGS }; }
 }
 
+/** Budget-checked like every other write that backups carry (Grok G13 #2). */
 export async function saveInstrumentSettings(db: SqlDatabase, s: InstrumentSettings): Promise<void> {
-  await setMeta(db, KEY, JSON.stringify(validateSettings(s)));
+  const json = JSON.stringify(validateSettings(s));
+  await db.transaction(async tx => {
+    await setMeta(tx, KEY, json);
+    await assertWithinBudget(tx);
+  });
 }
