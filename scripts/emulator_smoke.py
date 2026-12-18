@@ -261,7 +261,7 @@ def backup_and_restore():
     type_into("Backup passphrase", PASSPHRASE)
     tap(scroll_to(desc="Open backup"))
     wait_any([{"text": "Backup ready to restore"}], timeout=900, report_every=30)
-    wait_for(text="Contains: Dashboard layout")
+    wait_any([{"prefix": "Contains: dashboard layout, 1 calendar event, 1 library entry, 1 tag"}], timeout=10)
     report_kdf()
     tap(scroll_to(desc="Replace records"))
     wait_for(text="Restore complete", timeout=60)
@@ -292,6 +292,27 @@ def calendar_create():
     tap(scroll_to(desc="Save"))
     wait_for(text="Event saved.", timeout=20)
     scroll_to(prefix="Dentist")
+
+
+def library_create():
+    step("library: empty state, add an entry with a new tag")
+    tap(wait_for(desc="Library"))
+    wait_for(text="Your library is empty")
+    tap(scroll_to(desc="Add entry"))
+    wait_for(text="New entry")
+    type_into("Title", "Zinnia")
+    type_into("New tag", "Seeds")
+    tap(scroll_to(desc="Add tag"))
+    tap(scroll_to(desc="Save"))
+    wait_for(text="Entry saved.", timeout=20)
+    tap(scroll_to(desc="Back to library"))
+    scroll_to(text="Zinnia")
+
+
+def library_check_restored():
+    step("library: entry is back after restore")
+    tap(wait_for(desc="Library"))
+    scroll_to(text="Zinnia")
 
 
 def calendar_delete():
@@ -452,8 +473,10 @@ def main():
     wait_for(text="Agenda", timeout=60)
 
     calendar_create()
+    library_create()
     backup_and_restore()
     calendar_check_restored()
+    library_check_restored()
     wiltglass()
 
     step("back button on Dashboard leaves the app")

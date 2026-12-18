@@ -72,3 +72,27 @@ test('invalid calendar contents are refused before anything changes', async () =
   for (const b of bad) assert.equal(await code(() => parseSnapshot(enc(b))), 'invalid-contents');
   assert.deepEqual(await dst.getAll('SELECT * FROM calendar_events ORDER BY id'), before);
 });
+
+test('library round-trips in backups; v2 (pre-library) backups restore an empty library', async () => {
+  const { createEntry, createTag, exportLibrary } = await import('../src/library/store.ts');
+  const src = await populated();
+  const t = await createTag(src, 'Seeds', 't1');
+  await createEntry(src, { title: 'Zinnia', notes: 'sow after frost', tagIds: [t.id] }, { id: 'z', now: NOW });
+  const { bytes } = await createBackupFile(src, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  assert.deepEqual([snap.counts.libraryEntries, snap.counts.libraryTags, snap.counts.libraryLinks], [1, 1, 1]);
+  const dst = openTestDatabase();
+  await migrate(dst);
+  await applySnapshot(dst, snap);
+  assert.deepEqual(await exportLibrary(dst), await exportLibrary(src));
+  const v2 = structuredClone(snap) as unknown as Record<string, any>;
+  v2.recordSchemaVersion = 2; delete v2.data.library;
+  for (const k of ['libraryEntries', 'libraryTags', 'libraryLinks']) delete v2.counts[k];
+  const old = parseSnapshot(enc(v2));
+  assert.equal(old.counts.libraryEntries, 0);
+  await applySnapshot(dst, old);
+  assert.deepEqual(await exportLibrary(dst), { entries: [], tags: [], links: [] });
+  const bad = structuredClone(snap) as unknown as Record<string, any>;
+  bad.data.library.links.push({ entry_id: 'ghost', tag_id: 't1' }); bad.counts.libraryLinks++;
+  assert.equal(await code(() => parseSnapshot(enc(bad))), 'invalid-contents');
+});

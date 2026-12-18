@@ -88,13 +88,17 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
   }
   if (stage === 'confirm' && snap) {
     const created = new Date(snap.exportedAt).toLocaleString();
-    const contains = snap.counts.preferences ? 'Dashboard layout' : 'No saved records';
+    const c = snap.counts;
+    const parts = [c.preferences ? 'dashboard layout' : null, `${c.calendarEvents} calendar event${c.calendarEvents === 1 ? '' : 's'}`, `${c.libraryEntries} library entr${c.libraryEntries === 1 ? 'y' : 'ies'}`, `${c.libraryTags} tag${c.libraryTags === 1 ? '' : 's'}`].filter(Boolean);
+    const contains = parts.join(', ');
+    const older = snap.recordSchemaVersion < 3 ? 'This backup was made before the Library was added. Restoring it will replace your current library with an empty library.' : null;
     return (
       <>
         <Card>
           <Text accessibilityRole="header" style={styles.heading}>Backup ready to restore</Text>
           <Text style={styles.text}>{`Created: ${created}`}</Text>
           <Text style={styles.text}>{`Contains: ${contains}`}</Text>
+          {older ? <Text style={styles.text}>{older}</Text> : null}
         </Card>
         <Card>
           <Text accessibilityRole="header" style={styles.heading}>{recovery ? copy.recoveryTitle : copy.replaceTitle}</Text>

@@ -1,12 +1,13 @@
 import type { SqlDatabase } from './db.ts';
 import { BackupError, decryptBackup, encryptBackup, type DeriveKey, type KdfPolicy } from './backupFormat.ts';
 import { exportCalendar, fromRow, MAX_EVENTS, type CalendarExceptionRow, type CalendarRow } from './calendar/store.ts';
+import { exportLibrary, LibraryDataError, replaceLibrary, validateLibraryExport, type LibraryExport } from './library/store.ts';
 import { decodePreferences } from './preferences.ts';
 import { schemaVersion } from './schema.ts';
 
 /** Version of the logical record layout inside a backup (independent of SQLite schema). */
-/** 1: preferences only. 2: + calendar events and exceptions. */
-export const RECORD_SCHEMA_VERSION = 2;
+/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). */
+export const RECORD_SCHEMA_VERSION = 3;
 
 export type Snapshot = {
   kind: 'everwilt-logical-backup';
@@ -15,8 +16,8 @@ export type Snapshot = {
   appVersion: string;
   exportId: string;
   exportedAt: string;
-  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] } };
-  counts: { preferences: number; calendarEvents: number; calendarExceptions: number };
+  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] }; library: LibraryExport };
+  counts: { preferences: number; calendarEvents: number; calendarExceptions: number; libraryEntries: number; libraryTags: number; libraryLinks: number };
 };
 
 export type BackupMeta = { appVersion: string; exportId: string; exportedAt: string };
@@ -28,13 +29,17 @@ export async function buildSnapshot(db: SqlDatabase, meta: BackupMeta): Promise<
     const dbSchemaVersion = await schemaVersion(tx);
     const row = await tx.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
     const calendar = await exportCalendar(tx);
+    const library = await exportLibrary(tx);
     snap = {
       kind: 'everwilt-logical-backup',
       recordSchemaVersion: RECORD_SCHEMA_VERSION,
       dbSchemaVersion,
       ...meta,
-      data: { preferences: row?.value ?? null, calendar },
-      counts: { preferences: row ? 1 : 0, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length },
+      data: { preferences: row?.value ?? null, calendar, library },
+      counts: {
+        preferences: row ? 1 : 0, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length,
+        libraryEntries: library.entries.length, libraryTags: library.tags.length, libraryLinks: library.links.length,
+      },
     };
   });
   if (!snap) throw new Error('Snapshot was not produced');
@@ -67,6 +72,11 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     try { decodePreferences(prefs); } catch { invalid('Saved layout in the backup is invalid'); }
   }
   const calendar = s.recordSchemaVersion >= 2 ? parseCalendar(data.calendar, counts) : { events: [], exceptions: [] };
+  let library: LibraryExport = { entries: [], tags: [], links: [] };
+  if (s.recordSchemaVersion >= 3) {
+    try { library = validateLibraryExport(data.library); } catch (e) { if (e instanceof LibraryDataError) invalid('Library records in the backup are invalid'); throw e; }
+    if (counts.libraryEntries !== library.entries.length || counts.libraryTags !== library.tags.length || counts.libraryLinks !== library.links.length) invalid('Library record count does not match');
+  }
   return {
     kind: 'everwilt-logical-backup',
     recordSchemaVersion: s.recordSchemaVersion,
@@ -74,8 +84,11 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     appVersion: s.appVersion as string,
     exportId: s.exportId as string,
     exportedAt: s.exportedAt as string,
-    data: { preferences: prefs, calendar },
-    counts: { preferences: prefs === null ? 0 : 1, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length },
+    data: { preferences: prefs, calendar, library },
+    counts: {
+      preferences: prefs === null ? 0 : 1, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length,
+      libraryEntries: library.entries.length, libraryTags: library.tags.length, libraryLinks: library.links.length,
+    },
   };
 }
 
@@ -139,8 +152,11 @@ export async function applySnapshot(db: SqlDatabase, snap: Snapshot): Promise<vo
     for (const x of snap.data.calendar.exceptions) {
       await tx.run('INSERT INTO calendar_exceptions (series_id, original_key, kind, replacement_id) VALUES (?, ?, ?, ?)', x.series_id, x.original_key, x.kind, x.replacement_id);
     }
-    const check = await tx.getFirst<{ p: number; e: number; x: number }>('SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x');
-    if (check?.p !== snap.counts.preferences || check.e !== snap.counts.calendarEvents || check.x !== snap.counts.calendarExceptions) throw new Error('Restore verification failed');
+    await replaceLibrary(tx, snap.data.library);
+    const check = await tx.getFirst<{ p: number; e: number; x: number; le: number; lt: number; ll: number }>(
+      'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll');
+    const c = snap.counts;
+    if (check?.p !== c.preferences || check.e !== c.calendarEvents || check.x !== c.calendarExceptions || check.le !== c.libraryEntries || check.lt !== c.libraryTags || check.ll !== c.libraryLinks) throw new Error('Restore verification failed');
   });
 }
 

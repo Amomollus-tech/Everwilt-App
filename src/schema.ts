@@ -45,6 +45,37 @@ export const migrations: readonly Migration[] = [
         PRIMARY KEY (series_id, original_key)
       );`),
   },
+  {
+    // Library (C5). search_key and name_key are derived (rebuildable), never exported.
+    version: 4,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS library_entries (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        title_key TEXT NOT NULL,
+        summary TEXT,
+        notes TEXT,
+        source_label TEXT,
+        source_url TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1),
+        search_key TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS library_entries_updated ON library_entries (updated_at DESC, id);
+      CREATE INDEX IF NOT EXISTS library_entries_title ON library_entries (title_key, id);
+      CREATE TABLE IF NOT EXISTS library_tags (
+        id TEXT PRIMARY KEY NOT NULL,
+        label TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE
+      );
+      CREATE TABLE IF NOT EXISTS library_entry_tags (
+        entry_id TEXT NOT NULL,
+        tag_id TEXT NOT NULL,
+        PRIMARY KEY (entry_id, tag_id)
+      );
+      CREATE INDEX IF NOT EXISTS library_entry_tags_tag ON library_entry_tags (tag_id);`),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

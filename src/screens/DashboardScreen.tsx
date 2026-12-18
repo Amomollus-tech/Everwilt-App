@@ -5,12 +5,13 @@ import { widgetInfo } from '../widgets';
 import { Card, styles } from '../ui/components';
 import { WiltglassWidget } from './WiltglassWidget';
 import { AgendaWidget } from './AgendaWidget';
+import { LibraryWidget } from './LibraryWidget';
 
 export function DashboardScreen({ prefs, openWiltglass, refreshKey = 0 }: { prefs: Preferences; openWiltglass: () => void; refreshKey?: number }) {
   const visible = prefs.order.filter(id => !prefs.hidden.includes(id));
   return (
     <>
-      {visible.map(id => id === 'wiltglass' ? <WiltglassWidget key={id} onOpen={openWiltglass} /> : id === 'agenda' ? <AgendaWidget key={id} refreshKey={refreshKey} /> : (
+      {visible.map(id => id === 'wiltglass' ? <WiltglassWidget key={id} onOpen={openWiltglass} /> : id === 'agenda' ? <AgendaWidget key={id} refreshKey={refreshKey} /> : id === 'library' ? <LibraryWidget key={id} refreshKey={refreshKey} /> : (
         <Card key={id}>
           <Text style={styles.muted}>{widgetInfo[id].title}</Text>
           <Text style={styles.value}>{widgetInfo[id].value}</Text>
