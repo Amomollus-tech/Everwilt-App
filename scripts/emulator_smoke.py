@@ -314,6 +314,7 @@ def calendar_check_restored():
 
 def wiltglass():
     step("wiltglass: open from dashboard widget, start, beats advance")
+    tap(wait_for(desc="Dashboard"))
     tap(scroll_to(desc="Open Wiltglass"))
     wait_for(text="Digital Wiltglass")
     # While the trace animates the UI is never idle, so uiautomator can't dump it.
