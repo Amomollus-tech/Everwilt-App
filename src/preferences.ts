@@ -1,4 +1,4 @@
-export const widgetIds = ['agenda', 'library', 'overview'] as const;
+export const widgetIds = ['agenda', 'library', 'overview', 'wiltglass'] as const;
 export type WidgetId = (typeof widgetIds)[number];
 export type Preferences = { order: WidgetId[]; hidden: WidgetId[] };
 

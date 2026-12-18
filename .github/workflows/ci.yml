@@ -86,13 +86,15 @@ jobs:
       - name: Compile release APK (arm64-v8a phones + x86_64 emulator)
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --stacktrace
+      - name: Native unit tests (Wiltglass scheduler and voices)
+        working-directory: android
+        run: ./gradlew :everwilt-wiltglass:testReleaseUnitTest --no-daemon
       - name: Verify local native module is linked
         run: |
-          if grep -rlq "expo.modules.everwiltargon2.EverwiltArgon2Module" android node_modules/expo/android 2>/dev/null; then
-            echo "EverwiltArgon2Module is in the generated module list"
-          else
-            echo "::error::EverwiltArgon2 local module was not autolinked"; exit 1
-          fi
+          for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule; do
+            if grep -rlq "$m" android node_modules/expo/android 2>/dev/null; then echo "linked: $m"
+            else echo "::error::$m was not autolinked"; exit 1; fi
+          done
       - name: Report permissions, SDK levels and signing
         run: |
           apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
@@ -161,7 +163,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
       - name: Retry smoke test once (emulator setup is occasionally flaky)
         if: steps.emu1.outcome == 'failure'
@@ -171,7 +173,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
       - name: Flag retried run
         if: steps.emu1.outcome == 'failure'

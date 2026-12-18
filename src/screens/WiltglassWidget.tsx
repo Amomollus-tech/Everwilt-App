@@ -1,0 +1,47 @@
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { getDatabase } from '../storage';
+import { engine, engineAvailable } from '../wiltglass/engine';
+import { formatElapsed, rhythmPattern } from '../wiltglass/model';
+import { loadInstrumentSettings } from '../wiltglass/store';
+import { Action, Card, styles as ui } from '../ui/components';
+
+/** Compact dashboard surface for the one shared instrument engine. */
+export function WiltglassWidget({ onOpen }: { onOpen: () => void }) {
+  const [st, setSt] = useState({ running: false, paused: false, bpm: 0, activeMs: 0 });
+  useEffect(() => {
+    if (!engine) return;
+    const id = setInterval(() => {
+      const s = engine.getState();
+      setSt(prev => (prev.running === s.running && prev.paused === s.paused && prev.bpm === (s.bpm ?? 0) && Math.floor(prev.activeMs / 1000) === Math.floor(s.activeMs / 1000))
+        ? prev : { running: s.running, paused: s.paused, bpm: s.bpm ?? 0, activeMs: s.activeMs });
+    }, 250);
+    return () => clearInterval(id);
+  }, []);
+
+  const start = async () => {
+    try {
+      const c = await loadInstrumentSettings(await getDatabase());
+      await engine!.start({ bpm: c.bpm, beatsPerBar: c.beatsPerBar, pattern: rhythmPattern(c.rhythm), tone: c.tone, volume: c.volume });
+    } catch { /* full screen shows details */ }
+  };
+
+  return (
+    <Card>
+      <Text style={ui.muted}>Digital Wiltglass</Text>
+      {!engineAvailable ? <Text style={ui.text}>Instrument unavailable in this build</Text> : (
+        <>
+          <Text style={ui.value}>{st.running ? `${st.bpm} BPM` : 'Stopped'}</Text>
+          <Text style={ui.muted}>{st.running ? `${st.paused ? 'Paused' : 'Playing'} · ${formatElapsed(st.activeMs)}` : 'Metronome and timing instrument'}</Text>
+          <View style={ui.actions}>
+            {!st.running ? <Action label="Start" a11yLabel="Start Wiltglass" onPress={() => void start()} />
+              : st.paused ? <Action label="Resume" a11yLabel="Resume Wiltglass" onPress={() => engine!.resume()} />
+              : <Action label="Pause" a11yLabel="Pause Wiltglass" onPress={() => engine!.pause()} />}
+            {st.running ? <Action label="Stop" a11yLabel="Stop Wiltglass" onPress={() => engine!.stop()} /> : null}
+            <Action label="Open" a11yLabel="Open Wiltglass" onPress={onOpen} />
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}

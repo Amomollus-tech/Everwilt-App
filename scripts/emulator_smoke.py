@@ -272,6 +272,34 @@ def backup_and_restore():
     check_no_crash()
 
 
+def wiltglass():
+    step("wiltglass: open from dashboard widget, start, beats advance")
+    tap(scroll_to(desc="Open Wiltglass"))
+    wait_for(text="Digital Wiltglass")
+    tap(scroll_to(desc="Start"))
+    time.sleep(5)
+    n = scroll_to(prefix="Beats this session: ")
+    text = n.get("text")
+    print("  ", text)
+    beats = int(re.search(r"Beats this session: (\d+)", text).group(1))
+    if beats < 5:
+        raise AssertionError(f"Expected beats to advance at 120 BPM, got {beats}")
+    step("wiltglass: pause, resume, stop")
+    tap(scroll_to(up=True, desc="Pause"))
+    scroll_to(prefix="Elapsed ")
+    wait_any([{"prefix": "Elapsed "}], timeout=5)
+    paused = find(nodes(), prefix="Elapsed ")
+    if "(paused)" not in (paused.get("text") or ""):
+        raise AssertionError(f"Expected paused state, saw {paused.get('text')!r}")
+    tap(wait_for(desc="Resume"))
+    time.sleep(1)
+    tap(wait_for(desc="Stop"))
+    wait_for(desc="Start")
+    check_no_crash()
+    tap(scroll_to(desc="Back to dashboard"))
+    wait_for(text="Dashboard")
+
+
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in log and "FATAL EXCEPTION" in log:
@@ -368,6 +396,7 @@ def main():
     wait_for(text="Agenda", timeout=60)
 
     backup_and_restore()
+    wiltglass()
 
     step("back button on Dashboard leaves the app")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

@@ -1,0 +1,45 @@
+package expo.modules.everwiltwiltglass
+
+import android.content.Context
+import android.media.AudioManager
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
+
+class StartConfig : Record {
+  @Field val bpm: Double = 120.0
+  @Field val beatsPerBar: Int = 4
+  @Field val pattern: List<Double> = listOf(0.0)
+  @Field val tone: String = "click"
+  @Field val volume: Double = 0.8
+}
+
+class EverwiltWiltglassModule : Module() {
+  private var engine: WiltglassEngine? = null
+
+  private fun engine(): WiltglassEngine {
+    engine?.let { return it }
+    val am = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    return WiltglassEngine(am).also { engine = it }
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("EverwiltWiltglass")
+
+    AsyncFunction("start") { c: StartConfig ->
+      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.tone, c.volume.toFloat()))
+    }
+    Function("pause") { engine().pause() }
+    Function("resume") { engine().resume() }
+    Function("stop") { engine?.stop("stopped") ?: Unit }
+    Function("setTempo") { bpm: Double -> engine().setTempo(bpm) }
+    Function("setBeatsPerBar") { n: Int -> engine().setBeatsPerBar(n) }
+    Function("setPattern") { p: List<Double> -> engine().setPattern(p.toDoubleArray()) }
+    Function("setTone") { t: String -> engine().setTone(t) }
+    Function("setVolume") { v: Double -> engine().setVolume(v.toFloat()) }
+    Function("getState") { engine().state() }
+
+    OnDestroy { engine?.stop("app-closed") }
+  }
+}

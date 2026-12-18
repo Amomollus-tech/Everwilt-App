@@ -16,9 +16,9 @@ test('toggle is reversible without mutating input', () => {
 test('moves preserve membership and clamp at edges', () => {
   const p = defaults();
   assert.deepEqual(move(p, 'agenda', -1), p);
-  assert.deepEqual(move(p, 'overview', 1), p);
-  assert.deepEqual(move(p, 'agenda', 1).order, ['library', 'agenda', 'overview']);
-  assert.deepEqual(p.order, ['agenda', 'library', 'overview']);
+  assert.deepEqual(move(p, 'wiltglass', 1), p);
+  assert.deepEqual(move(p, 'agenda', 1).order, ['library', 'agenda', 'overview', 'wiltglass']);
+  assert.deepEqual(p.order, ['agenda', 'library', 'overview', 'wiltglass']);
 });
 test('malformed configuration fails closed', () => {
   for (const raw of ['null', '[]', '{}', '{', '{"order":["agenda","agenda","library"],"hidden":[]}', '{"order":"agenda","hidden":[]}', '{"order":["agenda","library","overview"]}', '{"order":["agenda","library","overview"],"hidden":["unknown"]}', '{"order":["agenda","library","overview"],"hidden":["agenda","agenda"]}']) {
@@ -28,7 +28,7 @@ test('malformed configuration fails closed', () => {
 
 test('widgets added in a later version are appended to an older saved order', () => {
   const older = '{"order":["overview","agenda"],"hidden":["agenda"]}';
-  assert.deepEqual(decodePreferences(older), { order: ['overview', 'agenda', 'library'], hidden: ['agenda'] });
+  assert.deepEqual(decodePreferences(older), { order: ['overview', 'agenda', 'library', 'wiltglass'], hidden: ['agenda'] });
 });
 test('encode rejects an incomplete order and ignores extra fields', () => {
   assert.throws(() => encodePreferences({ order: ['agenda'], hidden: [] }));

@@ -12,6 +12,7 @@ import { loadPreferences, savePreferences, storageStatus } from './src/storage';
 import { lastBackupAt } from './src/backupService';
 import { BackupScreen } from './src/screens/BackupScreen';
 import { RestoreScreen } from './src/screens/RestoreScreen';
+import { WiltglassScreen } from './src/screens/WiltglassScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
@@ -24,7 +25,7 @@ function Screen() {
   const [storageLine, setStorageLine] = useState('');
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [recoverable, setRecoverable] = useState(false);
-  const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery'>(null);
+  const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery' | 'wiltglass'>(null);
   const subBusy = useRef(false);
   const setSubBusy = (b: boolean) => { subBusy.current = b; };
   const [busy, setBusy] = useState(false);
@@ -99,12 +100,13 @@ function Screen() {
   const needsPrefs = tab === 'dashboard' || tab === 'settings';
   const closeSub = () => { if (!subBusy.current) setSub(null); };
   let body: React.ReactNode;
-  if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
+  if (sub === 'wiltglass') body = <WiltglassScreen onClose={closeSub} />;
+  else if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
   else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
   else if (tab === 'calendar') body = <PlaceholderScreen title="Calendar" plan="Planned: local agenda and month views (APP06)." />;
   else if (tab === 'library') body = <PlaceholderScreen title="Library" plan="Planned: neutral reference entries you can add and edit (APP05)." />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
-  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} />;
+  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} />;
   else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} />;
 
   return (
@@ -112,7 +114,7 @@ function Screen() {
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
-        <Text accessibilityRole="header" style={styles.heading}>{sub ? 'Data & backups' : tabLabel(tab)}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
         <Text style={ui.muted}>Demonstration data only</Text>
       </View>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
