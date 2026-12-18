@@ -3,10 +3,13 @@ import { Text, View } from 'react-native';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedFolder, type SeedPlayerState, type SeedScan } from '../seed/seed';
 import { Action, Card, styles as ui } from '../ui/components';
 
+/** Scan results for this app session only (memory, never stored), so leaving Settings doesn't lose them. */
+const sessionScans: Record<string, SeedScan> = {};
+
 /** Preview-only test card for the Blighted Seed folder access spike. Shows counts, not a library. */
 export function SeedSpikeCard() {
   const [folders, setFolders] = useState<SeedFolder[]>([]);
-  const [scans, setScans] = useState<Record<string, SeedScan | 'scanning'>>({});
+  const [scans, setScans] = useState<Record<string, SeedScan | 'scanning'>>(() => ({ ...sessionScans }));
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
@@ -24,6 +27,11 @@ export function SeedSpikeCard() {
     try { setFolders(seed.folders()); } catch (e) { setProblem(seedErrorMessage(e)); }
   }, []);
   useEffect(refresh, [refresh]);
+  // The native player outlives this card: show its state again when the card reopens.
+  useEffect(() => {
+    if (!seed) return;
+    void seed.playerState().then(st => { if (st.playing || st.lastStop !== 'none') setPlayer(st); }).catch(() => undefined);
+  }, []);
 
   const native = seed;
   if (!native) return null;
@@ -34,7 +42,7 @@ export function SeedSpikeCard() {
   };
   const scan = async (f: SeedFolder) => {
     setScans(s => ({ ...s, [f.uri]: 'scanning' })); setProblem('');
-    try { const r = await native.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS); setScans(s => ({ ...s, [f.uri]: r })); }
+    try { const r = await native.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS); sessionScans[f.uri] = r; setScans(s => ({ ...s, [f.uri]: r })); }
     catch (e) { setScans(s => { const n = { ...s }; delete n[f.uri]; return n; }); setProblem(seedErrorMessage(e)); }
   };
   const playFirst = async (f: SeedFolder, r: SeedScan) => {
@@ -45,7 +53,7 @@ export function SeedSpikeCard() {
   };
   const stopPlaying = async () => { try { await native.stopPlayback(); setPlayer(await native.playerState()); } catch { /* shown by next poll */ } };
   const release = (f: SeedFolder) => {
-    try { native.release(f.uri); } catch (e) { setProblem(seedErrorMessage(e)); }
+    try { native.release(f.uri); delete sessionScans[f.uri]; } catch (e) { setProblem(seedErrorMessage(e)); }
     refresh();
   };
 
