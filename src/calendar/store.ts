@@ -148,6 +148,8 @@ export async function updateEvent(db: SqlDatabase, id: string, expectedRevision:
   await db.transaction(async tx => {
     const cur = await tx.getFirst<Row>('SELECT * FROM calendar_events WHERE id = ?', id);
     if (!cur || cur.revision !== expectedRevision) throw new StaleEditError();
+    // A moved occurrence is a one-off replacement; it must never become a series.
+    if (cur.series_id && e.rule) throw new CalendarValidationError('rule', 'A moved occurrence cannot repeat');
     if (timeChanged(fromRow(cur), e)) {
       const ex = await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM calendar_exceptions WHERE series_id = ?', id);
       if ((ex?.n ?? 0) > 0) {
@@ -167,14 +169,28 @@ export async function updateEvent(db: SqlDatabase, id: string, expectedRevision:
   return (await getEvent(db, id))!;
 }
 
-/** Deletes an event; for a series, also its exceptions and moved occurrences (all past and future). */
+/**
+ * Deletes an event.
+ * - Series: also its exceptions and moved occurrences (all past and future).
+ * - Moved occurrence: the exception becomes `cancelled` so the original slot stays
+ *   consumed and nothing reappears (finding 7). A dangling `replaced` exception
+ *   would make the next backup fail its own validation.
+ */
 export async function deleteEvent(db: SqlDatabase, id: string, expectedRevision: number): Promise<void> {
   await db.transaction(async tx => {
-    const cur = await tx.getFirst<{ revision: number }>('SELECT revision FROM calendar_events WHERE id = ?', id);
+    const cur = await tx.getFirst<Row>('SELECT * FROM calendar_events WHERE id = ?', id);
     if (!cur || cur.revision !== expectedRevision) throw new StaleEditError();
-    await tx.run('DELETE FROM calendar_events WHERE series_id = ?', id);
-    await tx.run('DELETE FROM calendar_exceptions WHERE series_id = ?', id);
-    await tx.run('DELETE FROM calendar_events WHERE id = ?', id);
+    if (cur.series_id) {
+      await tx.run(
+        "UPDATE calendar_exceptions SET kind = 'cancelled', replacement_id = NULL WHERE series_id = ? AND original_key = ? AND replacement_id = ?",
+        cur.series_id, cur.original_key, id,
+      );
+      await tx.run('DELETE FROM calendar_events WHERE id = ?', id);
+    } else {
+      await tx.run('DELETE FROM calendar_events WHERE series_id = ?', id);
+      await tx.run('DELETE FROM calendar_exceptions WHERE series_id = ?', id);
+      await tx.run('DELETE FROM calendar_events WHERE id = ?', id);
+    }
   });
 }
 
@@ -225,14 +241,17 @@ function oneOffRange(e: EventRecord, displayTz: string): { start: number; end: n
   return { start: startOfDay(d, displayTz), end: startOfDay(addDays(d, e.spanDays), displayTz), date: d };
 }
 
-/** Occurrences overlapping [from, to) in display order: all-day first, then start, then stable id. */
+/** Occurrences overlapping [from, to) in display order: all-day first, then start, then stable id.
+ *  Read inside one transaction so events and exceptions are a consistent snapshot (finding 10). */
 export async function listOccurrences(db: SqlDatabase, from: number, to: number, displayTz: string): Promise<Occurrence[]> {
-  const rows = await db.getAll<Row>('SELECT * FROM calendar_events ORDER BY id LIMIT ?', MAX_EVENTS + 1);
+  let out: Occurrence[] = [];
+  await db.transaction(async tx => {
+  const rows = await tx.getAll<Row>('SELECT * FROM calendar_events ORDER BY id LIMIT ?', MAX_EVENTS + 1);
   if (rows.length > MAX_EVENTS) throw new CalendarDataError('Too many events');
-  const exRows = await db.getAll<{ series_id: string; original_key: string; kind: 'cancelled' | 'replaced' }>('SELECT series_id, original_key, kind FROM calendar_exceptions');
+  const exRows = await tx.getAll<{ series_id: string; original_key: string; kind: 'cancelled' | 'replaced' }>('SELECT series_id, original_key, kind FROM calendar_exceptions');
   const exBy = new Map<string, Exception[]>();
   for (const x of exRows) exBy.set(x.series_id, [...(exBy.get(x.series_id) ?? []), { key: x.original_key, kind: x.kind }]);
-  const out: Occurrence[] = [];
+  out = [];
   for (const r of rows) {
     const e = fromRow(r);
     if (e.rule) {
@@ -246,7 +265,9 @@ export async function listOccurrences(db: SqlDatabase, from: number, to: number,
       }
     }
   }
-  return out.sort((a, b) => (a.allDay === b.allDay ? 0 : a.allDay ? -1 : 1) || a.start - b.start || (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0));
+  out = out.sort((a, b) => (a.allDay === b.allDay ? 0 : a.allDay ? -1 : 1) || a.start - b.start || (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0));
+  });
+  return out;
 }
 
 /** Everything in the calendar for backups: rows as stored, plus exceptions. */

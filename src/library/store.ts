@@ -40,6 +40,9 @@ export class LibraryDataError extends Error {
   constructor(msg: string) { super(msg); this.name = 'LibraryDataError'; }
 }
 
+/** Case-fold for search and tag uniqueness: NFC then toLowerCase.
+ *  Intentional difference from full Unicode casefold (finding 11): Straße ≠ STRASSE.
+ *  No extra dependency; documented so callers do not expect ß/SS equivalence. */
 export const fold = (s: string) => s.normalize('NFC').toLowerCase();
 const cp = (s: string) => [...s].length;
 const bytes = (s: string) => new TextEncoder().encode(s).length;
@@ -56,23 +59,38 @@ function text(v: unknown, field: string, max: number, opts: { required?: boolean
   return opts.multiline ? n : t;
 }
 
-/** Absolute http(s) URL; no credentials, no control characters. Never fetched. */
+/** Absolute http(s) URL; no credentials, no control characters. Never fetched.
+ *  Finding 11: port must be 1–65535, host must be non-empty, IPv6 must be in brackets. */
 export function validateUrl(v: unknown): string | null {
   const s = text(v, 'sourceUrl', 2_048);
   if (s === null) return null;
   const bad = () => new LibraryValidationError('sourceUrl', 'Enter a valid http or https address, or leave this field blank.');
   if (bytes(s) > LIMITS.urlBytes || /\s/.test(s)) throw bad();
-  const m = /^(https?):\/\/([^/?#]+)([/?#].*)?$/i.exec(s);
-  if (!m) throw bad();
-  const authority = m[2];
-  if (authority.includes('@') || !/^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/.test(authority)) throw bad();
-  const host = authority.replace(/:\d+$/, '');
-  if (!host.includes('.') && !host.startsWith('[') && host.toLowerCase() !== 'localhost') throw bad();
+  let parsed: URL;
+  try { parsed = new URL(s); } catch { throw bad(); }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw bad();
+  if (parsed.username || parsed.password) throw bad();
+  if (!parsed.hostname) throw bad();
+  // Reject empty host or bare colon port. URL parser already rejects most of these.
+  if (parsed.host === '' || parsed.hostname === '') throw bad();
+  if (parsed.port) {
+    const port = Number(parsed.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw bad();
+  }
+  const host = parsed.hostname.toLowerCase();
+  const isIpv6 = host.includes(':') || (parsed.hostname.startsWith('[') && parsed.hostname.endsWith(']'));
+  if (!isIpv6 && !host.includes('.') && host !== 'localhost') throw bad();
   return s;
 }
 
+/** Display host: strips brackets from IPv6, drops the port. */
 export function urlHost(url: string): string {
-  return /^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] ?? '';
+  try {
+    const u = new URL(url);
+    return u.hostname.replace(/^\[|\]$/g, '');
+  } catch {
+    return '';
+  }
 }
 
 export function validateEntry(input: EntryInput): Required<Omit<EntryInput, 'tagIds'>> & { tagIds: string[] } {
@@ -225,7 +243,8 @@ export async function deleteTag(db: SqlDatabase, id: string): Promise<void> {
 export type Cursor = { a: string; id: string } | null;
 export type Page = { entries: (Entry & { tagLabels: string[] })[]; next: Cursor };
 
-/** Literal, case-folded AND search across fields + tag names; AND across tags; stable keyset paging. */
+/** Literal, case-folded AND search across fields + tag names; AND across tags; stable keyset paging.
+ *  The page and its tag labels are read inside one transaction (finding 10). */
 export async function searchEntries(db: SqlDatabase, q: { text?: string; tagIds?: string[]; sort?: SortKey; after?: Cursor }): Promise<Page> {
   const raw = (q.text ?? '').trim();
   if (cp(raw) > LIMITS.queryChars || bytes(raw) > 800) throw new LibraryValidationError('query', `Search is limited to ${LIMITS.queryChars} characters`);
@@ -240,7 +259,9 @@ export async function searchEntries(db: SqlDatabase, q: { text?: string; tagIds?
     where.push(`(${col} ${dir === 'DESC' ? '<' : '>'} ? OR (${col} = ? AND e.id > ?))`);
     args.push(q.after.a, q.after.a, q.after.id);
   }
-  const rows = await db.getAll<EntryRow & { sk: string }>(
+  let pageResult: Page = { entries: [], next: null };
+  await db.transaction(async tx => {
+  const rows = await tx.getAll<EntryRow & { sk: string }>(
     `SELECT e.id, e.title, e.summary, e.notes, e.source_label, e.source_url, e.created_at, e.updated_at, e.revision, ${col} AS sk
      FROM library_entries e ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
      ORDER BY ${col} ${dir}, e.id ASC LIMIT ?`,
@@ -249,12 +270,14 @@ export async function searchEntries(db: SqlDatabase, q: { text?: string; tagIds?
   const page = rows.slice(0, LIMITS.page);
   const entries = [];
   for (const r of page) {
-    const tagIds = await tagsOf(db, r.id);
-    const labels = await db.getAll<{ label: string }>(`SELECT label FROM library_tags WHERE id IN (${tagIds.map(() => '?').join(',') || "''"}) ORDER BY name_key LIMIT ?`, ...tagIds, LIMITS.tagsPerEntry);
+    const tagIds = await tagsOf(tx, r.id);
+    const labels = await tx.getAll<{ label: string }>(`SELECT label FROM library_tags WHERE id IN (${tagIds.map(() => '?').join(',') || "''"}) ORDER BY name_key LIMIT ?`, ...tagIds, LIMITS.tagsPerEntry);
     entries.push({ ...fromRow(r, tagIds), tagLabels: labels.map(l => l.label) });
   }
   const last = page[page.length - 1];
-  return { entries, next: rows.length > LIMITS.page && last ? { a: last.sk, id: last.id } : null };
+  pageResult = { entries, next: rows.length > LIMITS.page && last ? { a: last.sk, id: last.id } : null };
+  });
+  return pageResult;
 }
 
 export async function countEntries(db: SqlDatabase): Promise<number> {

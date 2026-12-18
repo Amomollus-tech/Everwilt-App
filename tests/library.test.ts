@@ -128,11 +128,12 @@ test('LIB16 paging is stable across ties and sorts', async () => {
 });
 
 test('LIB17 URL validation: http(s) only, no credentials or control chars; host shown', () => {
-  for (const ok of ['https://example.org', 'http://sub.example.co.uk/a?b=c#d', 'https://[2001:db8::1]/x']) assert.equal(validateUrl(ok), ok);
-  for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'content://x', 'intent://x', 'https://user:pw@example.org', 'https://exa mple.org', 'https://example.org/\u0000', 'ftp://example.org', 'https://nodot', 'example.org']) {
+  for (const ok of ['https://example.org', 'http://sub.example.co.uk/a?b=c#d', 'https://[2001:db8::1]/x', 'https://example.org:8443/x']) assert.equal(validateUrl(ok), ok);
+  for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'content://x', 'intent://x', 'https://user:pw@example.org', 'https://exa mple.org', 'https://example.org/\u0000', 'ftp://example.org', 'https://nodot', 'example.org', 'https://example.org:99999', 'https://example.org:0', 'https:///path', 'https://']) {
     assert.throws(() => validateUrl(bad), LibraryValidationError, bad);
   }
   assert.equal(urlHost('https://example.org:8443/x'), 'example.org');
+  assert.equal(urlHost('https://[2001:db8::1]/x'), '2001:db8::1');
 });
 
 test('LIB20 stale edit/delete rejected', async () => {
