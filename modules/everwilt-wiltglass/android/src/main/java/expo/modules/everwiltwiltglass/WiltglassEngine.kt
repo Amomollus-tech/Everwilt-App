@@ -61,6 +61,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
       scheduler = BeatScheduler(sampleRate, c.bpm, c.beatsPerBar, c.pattern)
       setToneLocked(c.tone)
       framesWritten = 0L
+      lastStatsAt = 0L
       beatsRecorded = 0L
       activeMs = 0L
       segmentStart = SystemClock.elapsedRealtime()
@@ -84,6 +85,11 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     thread = Thread({ loop(t) }, "wiltglass-audio").also { it.start() }
     Log.i(TAG, "audio thread started")
   }
+
+  private val maxAhead = sampleRate / 10L
+  private var lastStatsAt = 0L
+
+  private fun headFrames(t: AudioTrack): Long = try { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL } catch (_: IllegalStateException) { 0L }
 
   private fun setToneLocked(name: String) {
     tone = name
@@ -128,6 +134,14 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         val written = t.write(buf, 0, BUFFER, AudioTrack.WRITE_BLOCKING)
         if (written < 0) { stop("audio-error"); return }
         synchronized(lock) { framesWritten += written }
+        // Some outputs (e.g. emulator null sinks) accept data faster than real
+        // time; never run more than MAX_AHEAD frames ahead of actual playback.
+        var head = headFrames(t)
+        while (running && !paused && framesWritten - head > maxAhead) { Thread.sleep(2); head = headFrames(t) }
+        if (framesWritten - lastStatsAt >= sampleRate * 5L) {
+          lastStatsAt = framesWritten
+          Log.i(TAG, "stats written=$framesWritten head=$head ahead=${framesWritten - head} underruns=${t.underrunCount}")
+        }
       }
     } catch (_: InterruptedException) {
     } catch (e: Throwable) {
