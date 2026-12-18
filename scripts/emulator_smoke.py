@@ -161,12 +161,25 @@ def wait_any(options, timeout=60, report_every=None):
     raise AssertionError(f"Timed out waiting for any of {options}")
 
 
+def keyboard_shown():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method", check=False)
+
+
+def hide_keyboard():
+    """Back only when the keyboard is up; otherwise Back would leave the screen."""
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.7)
+
+
 def type_into(desc, value):
-    tap(wait_for(desc=desc))
+    hide_keyboard()
+    tap(scroll_to(desc=desc))
     time.sleep(0.5)
     adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
     adb("shell", "input", "keyevent", *(["67"] * 40))  # clear
     adb("shell", "input", "text", value)
+    hide_keyboard()
 
 
 PASSPHRASE = "garden-ledger-2026"
@@ -190,7 +203,6 @@ def backup_and_restore():
     wait_for(text="Create encrypted backup")
     type_into("Backup passphrase", PASSPHRASE)
     type_into("Confirm passphrase", PASSPHRASE)
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")  # hide keyboard
     t0 = time.time()
     tap(scroll_to(desc="Create backup"))
 
@@ -233,14 +245,12 @@ def backup_and_restore():
 
     step("restore: wrong passphrase is refused, nothing changes")
     type_into("Backup passphrase", "garden-ledger-2025")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    tap(wait_for(desc="Open backup"))
+    tap(scroll_to(desc="Open backup"))
     wait_any([{"prefix": "This backup could not be opened."}], timeout=900, report_every=30)
 
     step("restore: correct passphrase, confirm, replace")
     type_into("Backup passphrase", PASSPHRASE)
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    tap(wait_for(desc="Open backup"))
+    tap(scroll_to(desc="Open backup"))
     wait_any([{"text": "Backup ready to restore"}], timeout=900, report_every=30)
     wait_for(text="Contains: Dashboard layout")
     report_kdf()
