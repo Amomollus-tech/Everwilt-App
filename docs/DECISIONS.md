@@ -94,3 +94,14 @@ empty states (library, calendar, presets, media folders) only, never on errors
 or loading. All ornaments are hidden from accessibility, not touchable, and
 dropped at font scale ≥ 1.5 or widths under 340 dp. They are raster art, so very
 small sizes (the 16 dp bloom) are a readability check for the owner's device.
+
+## D-SEED-MEDIA3 Media3 as the Blighted Seed player (owner, 2026-12-18)
+
+Measured: androidx.media3 exoplayer 1.4.1 adds about 1.9 MB to the release APK
+(51.98 → 53.98 MB, arm64-v8a + x86_64; release builds are not minified, so no R8
+keep-rule risk today). Owner: app size doesn't matter as long as it works.
+Media3 is adopted for local playback from SAF content URIs. Audio focus is
+handled by Media3 and the Wiltglass engine through the system focus stack:
+emulator-verified that starting Wiltglass stops media playback and starting
+media stops Wiltglass, with no auto-resume (G15 race cases 1; the others are
+pending). Owner device test of folder access: correct file counts reported.
