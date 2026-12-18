@@ -38,6 +38,9 @@ function Screen() {
   const [recoverable, setRecoverable] = useState(false);
   const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery' | 'wiltglass'>(null);
   const subBusy = useRef(false);
+  // Every new screen (tab or sub-screen) opens at the top, not at the previous one's scroll position.
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [tab, sub]);
   // App lock (C2 decision 1). `lockKnown` keeps every record off screen until the lock state is read.
   const [lockOn, setLockOn] = useState(false);
   const [lockTimeout, setLockTimeoutState] = useState<LockTimeout>(DEFAULT_TIMEOUT);
@@ -190,7 +193,7 @@ function Screen() {
           <Text style={ui.muted}>Demonstration data only</Text>
         </View>
       </View>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.content}>
         {error && needsPrefs && !sub ? (
           <Card>
             <Text accessibilityRole="alert" style={ui.text}>{error}</Text>
