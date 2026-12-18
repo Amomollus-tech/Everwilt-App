@@ -141,7 +141,7 @@ test('B10 a failing restore rolls back and keeps current data', async () => {
   await migrate(empty);
   const snap = await buildSnapshot(empty, meta()); // no preferences row
   assert.equal(snap.counts.preferences, 0);
-  await assert.rejects(applySnapshot(dst, { ...snap, counts: { preferences: 1 } }), /verification failed/);
+  await assert.rejects(applySnapshot(dst, { ...snap, counts: { ...snap.counts, preferences: 1 } }), /verification failed/);
   assert.deepEqual(await readPreferences(dst), before);
 });
 

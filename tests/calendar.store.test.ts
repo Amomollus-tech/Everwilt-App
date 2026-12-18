@@ -16,7 +16,7 @@ const NOW = '2026-12-18T05:00:00.000Z';
 let n = 0;
 const ids = () => ({ id: `evt-${String(++n).padStart(4, '0')}`, now: NOW });
 const day = (s: string, tz = NY) => startOfDay(parseDate(s)!, tz);
-const span = (a: string, b: string, tz = NY) => [day(a, tz), day(b, tz)] as const;
+const span = (a: string, b: string, tz = NY) => [day(a, tz), day(b, tz), tz] as const;
 
 async function fresh(path = ':memory:') {
   const db = openTestDatabase(path);
