@@ -461,6 +461,51 @@ def wait_tempo(bpm, timeout=15):
             pass
     raise AssertionError(f"Tempo {bpm} not shown")
 
+
+def seed_spike():
+    """C11 slice 1: read-only SAF folder grant, bounded scan, persistence across relaunch, release."""
+    import struct, tempfile, wave
+    step("seed: synthetic tone in Music, pick the folder, count media")
+    tmp = os.path.join(tempfile.mkdtemp(), "tone.wav")
+    with wave.open(tmp, "wb") as w:  # 0.2 s of a 440 Hz square-ish tone, synthetic
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", 8000 if (i // 9) % 2 else -8000) for i in range(1600)))
+    adb("shell", "mkdir", "-p", "/sdcard/Music/EverwiltTest")
+    adb("push", tmp, "/sdcard/Music/EverwiltTest/tone.wav")
+    tap(wait_for(desc="Settings"))
+    tap(scroll_to(desc="Add media folder", max_swipes=12))
+    _, use = wait_any([{"itext": "Use this folder"}], timeout=60)
+    tap(use)
+    _, allow = wait_any([{"itext": "Allow"}], timeout=30)
+    tap(allow)
+    btn = None
+    for _ in range(10):
+        btn = next((n for n in nodes() if (n.get("content-desc") or "").startswith("Count media in ")), None)
+        if btn is not None:
+            break
+        scroll_to(desc="Add media folder", max_swipes=2)
+    if btn is None:
+        raise AssertionError("Picked folder not listed")
+    disconnects = [n for n in nodes() if (n.get("content-desc") or "").startswith("Disconnect ")]
+    if len(disconnects) != 1:
+        raise AssertionError(f"Expected only the media folder (not the backup folder), saw {len(disconnects)}")
+    tap(btn)
+    found = wait_for(prefix="1 media file found", timeout=30)
+    print("  ", found.get("text"))
+    step("seed: folder access survives force-stop and relaunch")
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    tap(wait_for(desc="Settings", timeout=60))
+    scroll_to(desc="Add media folder", max_swipes=12)
+    dis = next((n for n in nodes() if (n.get("content-desc") or "").startswith("Disconnect ")), None)
+    if dis is None:
+        raise AssertionError("Folder grant did not survive relaunch")
+    step("seed: disconnect releases the grant")
+    tap(dis)
+    wait_for(text="No media folders connected.", timeout=15)
+    check_no_crash()
+    tap(wait_for(desc="Dashboard"))
+
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in log and "FATAL EXCEPTION" in log:
@@ -563,6 +608,7 @@ def main():
     library_check_restored()
     wiltglass()
     app_lock()
+    seed_spike()
 
     step("back button on Dashboard leaves the app")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

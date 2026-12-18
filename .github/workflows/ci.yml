@@ -86,12 +86,12 @@ jobs:
       - name: Compile release APK (arm64-v8a phones + x86_64 emulator)
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --stacktrace
-      - name: Native unit tests (Wiltglass scheduler and voices)
+      - name: Native unit tests (Wiltglass scheduler and voices, Seed tree walker)
         working-directory: android
-        run: ./gradlew :everwilt-wiltglass:testReleaseUnitTest --no-daemon
+        run: ./gradlew :everwilt-wiltglass:testReleaseUnitTest :everwilt-seed:testReleaseUnitTest --no-daemon
       - name: Verify local native module is linked
         run: |
-          for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule; do
+          for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule expo.modules.everwiltseed.EverwiltSeedModule; do
             if grep -rlq "$m" android node_modules/expo/android 2>/dev/null; then echo "linked: $m"
             else echo "::error::$m was not autolinked"; exit 1; fi
           done

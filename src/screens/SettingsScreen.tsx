@@ -1,3 +1,4 @@
+import { SeedSpikeCard } from './SeedSpikeCard';
 import { ReminderSetting } from './BackupReminder';
 import type { LockTimeout } from '../lock/lock';
 import { AppLockCard } from './AppLockCard';
@@ -40,6 +41,7 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
         <ReminderSetting />
       </Card>
       <AppLockCard onChanged={lockChanged} />
+      <SeedSpikeCard />
       <Text style={styles.muted}>Preview build: demonstration data only. External integrations are not connected.</Text>
     </>
   );

@@ -67,3 +67,17 @@ is restored when the recorder ships. Up to 100 presets; names 1–60 characters
 (≤ 240 bytes), unique by NFC + lowercase. Presets load only while the
 instrument is stopped; loading copies values and never starts playback. Restore
 is refused while the instrument is playing or paused.
+
+## D-SEED-SPIKE Blighted Seed slice 1 (ChatGPT C11, Grok G14)
+
+Local Expo module `modules/everwilt-seed`: owner-picked folders via
+ACTION_OPEN_DOCUMENT_TREE, READ grant only, persisted and verified in
+`persistedUriPermissions`; bounded breadth-first scan (depth 4, 500 items,
+2,000 folders, 20 s) counting audio/video documents; virtual documents skipped;
+a failing folder is reported, not hidden. Seed folders are the read-only tree
+grants; write grants (the backup folder) are never listed or released here. No
+storage permissions, no copies, no database records, no names or URIs in logs.
+Settings shows a preview-only "Media folders (test)" card. Media3 playback is the
+next spike step, measured separately (APK size, R8, focus handoff) before any
+owner decision. Not yet covered: survival across a device reboot (emulator
+covers force-stop/relaunch) and reinstall (grants are lost by design; relink).
