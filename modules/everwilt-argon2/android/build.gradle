@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.everwiltargon2'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.everwiltargon2"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // Argon2id reference implementation (RFC 9106). Same output as @noble/hashes;
+  // cross-checked at runtime before use.
+  implementation 'org.bouncycastle:bcprov-jdk18on:1.79'
+}

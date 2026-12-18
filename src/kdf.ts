@@ -17,7 +17,10 @@ let nativeOk: Promise<boolean> | undefined;
 
 /** Native output must equal @noble/hashes (the reference) before it is ever used. */
 function nativeAgrees(): Promise<boolean> {
-  if (!native) return Promise.resolve(false);
+  if (!native) {
+    console.info('[everwilt] native argon2id module not present, using JS');
+    return Promise.resolve(false);
+  }
   if (!nativeOk) {
     nativeOk = (async () => {
       try {
