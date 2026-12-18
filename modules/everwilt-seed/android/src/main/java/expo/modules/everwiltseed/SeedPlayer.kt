@@ -1,0 +1,82 @@
+package expo.modules.everwiltseed
+
+import android.content.Context
+import android.net.Uri
+import android.os.Looper
+import android.util.Log
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+
+/**
+ * Slice 1b: one ExoPlayer for local content URIs. Main thread only.
+ * Audio focus is handled by Media3 (handleAudioFocus = true), so the system
+ * focus stack decides between this player and the Wiltglass engine: whichever
+ * starts takes focus and the other is told it lost it. No network sources.
+ */
+class SeedPlayer(private val context: Context) {
+  private var player: ExoPlayer? = null
+  var lastStop: String = "none"; private set
+  var lastError: String? = null; private set
+
+  private fun ensure(): ExoPlayer {
+    check(Looper.myLooper() == Looper.getMainLooper()) { "main-thread-only" }
+    player?.let { return it }
+    val p = ExoPlayer.Builder(context).build()
+    p.setAudioAttributes(
+      AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+      /* handleAudioFocus = */ true,
+    )
+    p.setHandleAudioBecomingNoisy(true)
+    p.addListener(object : Player.Listener {
+      override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) lastStop = "audio-focus-lost"
+        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) lastStop = "headphones-removed"
+      }
+      override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) lastStop = "ended" }
+      override fun onPlayerError(error: PlaybackException) {
+        lastError = error.errorCodeName // a code, never the URI or file name
+        lastStop = "error"
+        Log.w(TAG, "playback error ${error.errorCodeName}")
+      }
+    })
+    player = p
+    return p
+  }
+
+  fun play(uri: Uri) {
+    require(uri.scheme == "content") { "content-uri-only" }
+    val p = ensure()
+    lastError = null
+    lastStop = "playing"
+    p.setMediaItem(MediaItem.fromUri(uri))
+    p.prepare()
+    p.playWhenReady = true
+  }
+
+  fun stop() {
+    player?.let { it.stop(); it.clearMediaItems() }
+    lastStop = "stopped"
+  }
+
+  fun release() {
+    player?.release()
+    player = null
+  }
+
+  fun state(): Map<String, Any?> {
+    val p = player
+    return mapOf(
+      "playing" to (p?.isPlaying ?: false),
+      "positionMs" to (p?.currentPosition ?: 0L).toDouble(),
+      "durationMs" to (p?.duration?.takeIf { it != C.TIME_UNSET } ?: -1L).toDouble(),
+      "lastStop" to lastStop,
+      "error" to lastError,
+    )
+  }
+
+  companion object { const val TAG = "EverwiltSeed" }
+}

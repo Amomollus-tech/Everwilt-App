@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedFolder, type SeedScan } from '../seed/seed';
+import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedFolder, type SeedPlayerState, type SeedScan } from '../seed/seed';
 import { Action, Card, styles as ui } from '../ui/components';
 
 /** Preview-only test card for the Blighted Seed folder access spike. Shows counts, not a library. */
@@ -9,6 +9,15 @@ export function SeedSpikeCard() {
   const [scans, setScans] = useState<Record<string, SeedScan | 'scanning'>>({});
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [player, setPlayer] = useState<SeedPlayerState | null>(null);
+
+  // Poll the player twice a second only while something has been played.
+  useEffect(() => {
+    if (!seed || !player) return;
+    const native = seed;
+    const id = setInterval(() => { void native.playerState().then(n => setPlayer(p => (p && p.playing === n.playing && p.lastStop === n.lastStop && p.error === n.error ? p : n))).catch(() => undefined); }, 500);
+    return () => clearInterval(id);
+  }, [player !== null]);
 
   const refresh = useCallback(() => {
     if (!seed) return;
@@ -28,6 +37,13 @@ export function SeedSpikeCard() {
     try { const r = await native.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS); setScans(s => ({ ...s, [f.uri]: r })); }
     catch (e) { setScans(s => { const n = { ...s }; delete n[f.uri]; return n; }); setProblem(seedErrorMessage(e)); }
   };
+  const playFirst = async (f: SeedFolder, r: SeedScan) => {
+    const first = r.items[0];
+    if (!first) return;
+    setProblem('');
+    try { await native.play(f.uri, first.id); setPlayer(await native.playerState()); } catch (e) { setProblem(seedErrorMessage(e)); }
+  };
+  const stopPlaying = async () => { try { await native.stopPlayback(); setPlayer(await native.playerState()); } catch { /* shown by next poll */ } };
   const release = (f: SeedFolder) => {
     try { native.release(f.uri); } catch (e) { setProblem(seedErrorMessage(e)); }
     refresh();
@@ -48,11 +64,18 @@ export function SeedSpikeCard() {
               : r ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{`${r.items.length} media file${r.items.length === 1 ? '' : 's'} found in ${r.foldersVisited} folder${r.foldersVisited === 1 ? '' : 's'}${r.truncated ? ' (stopped at the limit)' : ''}${r.failedFolders ? `, ${r.failedFolders} folder${r.failedFolders === 1 ? '' : 's'} could not be read` : ''}.`}</Text> : null}
             <View style={ui.actions}>
               <Action label="Count media" a11yLabel={`Count media in ${label}`} disabled={!f.readable || r === 'scanning'} onPress={() => void scan(f)} />
+              {r && r !== 'scanning' && r.items.length > 0 ? <Action label="Play first file" a11yLabel={`Play first file in ${label}`} onPress={() => void playFirst(f, r)} /> : null}
               <Action label="Disconnect" a11yLabel={`Disconnect ${label}`} onPress={() => release(f)} />
             </View>
           </View>
         );
       })}
+      {player ? (
+        <View style={ui.actions}>
+          <Text accessibilityLiveRegion="polite" style={ui.text}>{`Player: ${playerStatus(player)}`}</Text>
+          {player.playing ? <Action label="Stop playback" onPress={() => void stopPlaying()} /> : null}
+        </View>
+      ) : null}
       <Action label="Add media folder" disabled={busy} onPress={() => void add()} />
     </Card>
   );

@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.util.Log
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
@@ -21,6 +22,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
  */
 class EverwiltSeedModule : Module() {
   private var pending: Promise? = null
+  private var player: SeedPlayer? = null
+  private fun player(): SeedPlayer = player ?: SeedPlayer(appContext.reactContext ?: throw IllegalStateException("no-context")).also { player = it }
 
   private val resolver: ContentResolver
     get() = appContext.reactContext?.contentResolver ?: throw IllegalStateException("no-context")
@@ -86,6 +89,19 @@ class EverwiltSeedModule : Module() {
         "timedOut" to r.timedOut,
       )
     }
+
+    // Slice 1b: play one scanned document from its tree (read grant required).
+    AsyncFunction("play") { treeUri: String, documentId: String ->
+      val tree = Uri.parse(treeUri)
+      requireSeedGrant(tree)
+      player().play(DocumentsContract.buildDocumentUriUsingTree(tree, documentId))
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("stopPlayback") { player?.stop(); Unit }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("playerState") { -> player?.state() ?: mapOf("playing" to false, "lastStop" to "none") }.runOnQueue(Queues.MAIN)
+
+    OnDestroy { val p = player; player = null; android.os.Handler(android.os.Looper.getMainLooper()).post { p?.release() } }
 
     Function("release") { uriString: String ->
       val tree = Uri.parse(uriString)

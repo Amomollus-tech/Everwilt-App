@@ -462,14 +462,26 @@ def wait_tempo(bpm, timeout=15):
     raise AssertionError(f"Tempo {bpm} not shown")
 
 
+def next_node_with_desc_prefix(prefix, swipes=6):
+    """Find a node whose content-desc starts with prefix, scrolling down then up."""
+    for direction in (False, True):
+        for _ in range(swipes):
+            n = next((x for x in nodes() if (x.get("content-desc") or "").startswith(prefix)), None)
+            if n is not None:
+                return scroll_to(desc=n.get("content-desc"), max_swipes=2, up=direction)
+            w, h = screen_size()
+            y1, y2 = (int(h * 0.3), int(h * 0.7)) if direction else (int(h * 0.7), int(h * 0.3))
+            adb("shell", "input", "swipe", str(w // 2), str(y1), str(w // 2), str(y2), "300")
+    raise AssertionError(f"No node with content-desc starting {prefix!r}")
+
 def seed_spike():
     """C11 slice 1: read-only SAF folder grant, bounded scan, persistence across relaunch, release."""
     import struct, tempfile, wave
     step("seed: synthetic tone in Music, pick the folder, count media")
     tmp = os.path.join(tempfile.mkdtemp(), "tone.wav")
-    with wave.open(tmp, "wb") as w:  # 0.2 s of a 440 Hz square-ish tone, synthetic
+    with wave.open(tmp, "wb") as w:  # 6 s square-ish tone at 8 kHz, synthetic
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
-        w.writeframes(b"".join(struct.pack("<h", 8000 if (i // 9) % 2 else -8000) for i in range(1600)))
+        w.writeframes(b"".join(struct.pack("<h", 3000 if (i // 9) % 2 else -3000) for i in range(48000)))
     adb("shell", "mkdir", "-p", "/sdcard/Music/EverwiltTest")
     adb("push", tmp, "/sdcard/Music/EverwiltTest/tone.wav")
     tap(wait_for(desc="Settings"))
@@ -492,6 +504,29 @@ def seed_spike():
     tap(btn)
     found = wait_for(prefix="1 media file found", timeout=30)
     print("  ", found.get("text"))
+    step("seed (Media3 1b): play the file from its content URI")
+    tap(next_node_with_desc_prefix("Play first file in ", swipes=4))
+    wait_for(text="Player: Playing", timeout=20)
+    step("seed (Media3 1b): starting Wiltglass takes audio focus from the player")
+    adb("logcat", "-c", check=False)
+    tap(wait_for(desc="Dashboard"))
+    tap(scroll_to(desc="Start Wiltglass"))
+    time.sleep(2)
+    tap(scroll_to(desc="Stop Wiltglass", up=True))
+    tap(wait_for(desc="Settings"))
+    scroll_to(text="Player: Stopped: Wiltglass or another app took the audio.", max_swipes=12)
+    step("seed (Media3 1b): playing media takes audio focus from Wiltglass")
+    tap(wait_for(desc="Dashboard"))
+    tap(scroll_to(desc="Start Wiltglass"))
+    time.sleep(1)
+    tap(wait_for(desc="Settings"))
+    tap(next_node_with_desc_prefix("Play first file in ", swipes=12))
+    wait_for(text="Player: Playing", timeout=20)
+    tap(wait_for(desc="Dashboard"))
+    w = scroll_to(text="Stopped", max_swipes=8)
+    print("  Wiltglass widget after media started:", w.get("text"))
+    tap(wait_for(desc="Settings"))
+    tap(next_node_with_desc_prefix("Stop playback", swipes=12))
     step("seed: folder access survives force-stop and relaunch")
     adb("shell", "am", "force-stop", PKG)
     launch()
