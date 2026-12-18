@@ -20,6 +20,14 @@ export const TAP_MAX_MS = 2000;
 export const TAP_RESTART_MS = 2000;
 export const TAP_WINDOW = 4;
 export const STOPWATCH_MAX_S = 7199;
+const STOPWATCH_MAX_MS = STOPWATCH_MAX_S * 1000;
+
+/** Caller supplies monotonic milliseconds, not wall-clock time. */
+function validTimestamp(nowMs: number, minimum = 0): void {
+  if (!Number.isFinite(nowMs) || nowMs < minimum) {
+    throw new RangeError('Expected a finite, nondecreasing monotonic timestamp');
+  }
+}
 
 export type RhythmId = 'R0' | 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
 
@@ -59,18 +67,19 @@ export function isCompatible(rhythm: RhythmId, beats: number): boolean {
 
 /** Median of a non-empty list of numbers. Even length uses the average of the two central values. */
 export function median(values: readonly number[]): number {
-  if (values.length === 0) throw new Error('median of empty list');
+  if (values.length === 0 || values.some(v => !Number.isFinite(v))) throw new RangeError('median requires finite values');
   const s = [...values].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   return s.length % 2 === 1 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 }
 
 export function bpmFromIntervalMs(ms: number): number {
+  if (!Number.isFinite(ms) || ms < TAP_MIN_MS || ms > TAP_MAX_MS) throw new RangeError('tap interval out of range');
   return Math.round(60_000 / ms);
 }
 
 export type TapState = {
-  /** Timestamps of taps that are part of the current attempt. */
+  /** At most TAP_WINDOW + 1 recent physical taps; invalid intervals do not affect the estimate. */
   taps: number[];
   /** Valid intervals (ms) contributing to the current estimate, newest last. */
   intervals: number[];
@@ -91,15 +100,16 @@ export function initialTap(): TapState {
  */
 export function tap(state: TapState, nowMs: number): TapState {
   const last = state.taps[state.taps.length - 1];
+  validTimestamp(nowMs, last ?? 0);
   if (last === undefined || nowMs - last > TAP_RESTART_MS) {
     return { taps: [nowMs], intervals: [], bpm: null };
   }
   const interval = nowMs - last;
-  const taps = [...state.taps, nowMs];
+  const taps = [...state.taps, nowMs].slice(-(TAP_WINDOW + 1));
   if (interval < TAP_MIN_MS || interval > TAP_MAX_MS) {
     // Ignore invalid interval; estimate unchanged. Keep the tap so the next
     // interval is measured from it.
-    return { taps, intervals: state.intervals, bpm: state.bpm };
+    return { taps, intervals: [...state.intervals], bpm: state.bpm };
   }
   const intervals = [...state.intervals, interval].slice(-TAP_WINDOW);
   const bpm = bpmFromIntervalMs(median(intervals));
@@ -114,7 +124,7 @@ export type StopwatchState = {
   phase: StopwatchPhase;
   /** Accumulated running time in milliseconds (paused time excluded). */
   elapsedMs: number;
-  /** Wall timestamp when the current running segment began, or null. */
+  /** Monotonic timestamp when the current running segment began, or null. */
   segmentStartMs: number | null;
 };
 
@@ -123,8 +133,9 @@ export function initialStopwatch(): StopwatchState {
 }
 
 function runningElapsed(s: StopwatchState, nowMs: number): number {
+  validTimestamp(nowMs, s.segmentStartMs ?? 0);
   if (s.phase !== 'running' || s.segmentStartMs === null) return s.elapsedMs;
-  return s.elapsedMs + Math.max(0, nowMs - s.segmentStartMs);
+  return Math.min(STOPWATCH_MAX_MS, s.elapsedMs + nowMs - s.segmentStartMs);
 }
 
 /** Displayed seconds, floored, capped at STOPWATCH_MAX_S. */
@@ -133,14 +144,17 @@ export function displayedSeconds(s: StopwatchState, nowMs: number): number {
 }
 
 export function stopwatchStart(s: StopwatchState, nowMs: number): StopwatchState {
-  if (s.phase === 'running') return s;
-  if (s.phase === 'stopped') return { phase: 'running', elapsedMs: 0, segmentStartMs: nowMs };
+  const current = stopwatchTick(s, nowMs);
+  if (current.phase === 'running') return current;
+  // A stale running state at the cap must first reconcile to stopped, not silently restart.
+  if (s.phase === 'running') return current;
+  if (current.phase === 'stopped') return { phase: 'running', elapsedMs: 0, segmentStartMs: nowMs };
   return { phase: 'running', elapsedMs: s.elapsedMs, segmentStartMs: nowMs };
 }
 
 export function stopwatchStop(s: StopwatchState, nowMs: number): StopwatchState {
-  if (s.phase !== 'running') return s;
   const elapsed = runningElapsed(s, nowMs);
+  if (s.phase !== 'running') return s;
   if (elapsed >= STOPWATCH_MAX_S * 1000) {
     return { phase: 'stopped', elapsedMs: STOPWATCH_MAX_S * 1000, segmentStartMs: null };
   }
@@ -152,14 +166,15 @@ export function stopwatchStop(s: StopwatchState, nowMs: number): StopwatchState 
  * Otherwise returns to idle at zero.
  */
 export function stopwatchReset(s: StopwatchState, nowMs: number): StopwatchState {
-  if (s.phase === 'running') return { phase: 'running', elapsedMs: 0, segmentStartMs: nowMs };
+  const current = stopwatchTick(s, nowMs);
+  if (current.phase === 'running') return { phase: 'running', elapsedMs: 0, segmentStartMs: nowMs };
   return initialStopwatch();
 }
 
 /** Advance to `nowMs`. If the hard cap is reached while running, transition to stopped. */
 export function stopwatchTick(s: StopwatchState, nowMs: number): StopwatchState {
-  if (s.phase !== 'running') return s;
   const elapsed = runningElapsed(s, nowMs);
+  if (s.phase !== 'running') return s;
   if (elapsed >= STOPWATCH_MAX_S * 1000) {
     return { phase: 'stopped', elapsedMs: STOPWATCH_MAX_S * 1000, segmentStartMs: null };
   }
