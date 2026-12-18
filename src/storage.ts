@@ -1,5 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
+import * as LegacyFS from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import { defaultDatabaseDirectory, deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 import type { SqlDatabase } from './db.ts';
@@ -100,6 +101,41 @@ async function initialize(): Promise<{ db: SqlDatabase; status: StorageStatus }>
 function database() {
   if (!connection) connection = initialize().catch(e => { connection = undefined; throw e; });
   return connection;
+}
+
+/** The open, keyed, migrated database. */
+export async function getDatabase(): Promise<SqlDatabase> {
+  return (await database()).db;
+}
+
+/**
+ * Only for restore when the current data cannot be opened (missing key or
+ * unreadable file). Moves the database files and any existing key aside under
+ * timestamped names. Nothing is deleted, so the old data stays recoverable.
+ * Refuses if the database actually opens.
+ */
+export async function setAsideUnreadableDatabase(): Promise<{ stamp: string }> {
+  try {
+    await database();
+    throw new Error('Current data opens normally; refusing to set it aside');
+  } catch (e) {
+    if (!(e instanceof MissingDatabaseKeyError) && !(e instanceof EncryptedDatabaseUnreadableError)) throw e;
+  }
+  connection = undefined;
+  const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const from = `file://${dbPath(DB_NAME + suffix)}`;
+    const info = await LegacyFS.getInfoAsync(from);
+    if (info.exists) await LegacyFS.moveAsync({ from, to: `file://${dbPath(`${DB_NAME}.unreadable-${stamp}${suffix}`)}` });
+  }
+  const oldKey = await SecureStore.getItemAsync(KEY_ID);
+  if (oldKey !== null) {
+    await SecureStore.setItemAsync(`${KEY_ID}.unreadable-${stamp}`, oldKey);
+    if ((await SecureStore.getItemAsync(`${KEY_ID}.unreadable-${stamp}`)) !== oldKey) throw new Error('Could not preserve the old key');
+    await SecureStore.deleteItemAsync(KEY_ID);
+  }
+  if (exists(DB_NAME)) throw new Error('Database file is still present after moving it aside');
+  return { stamp };
 }
 
 export async function storageStatus(): Promise<StorageStatus> {

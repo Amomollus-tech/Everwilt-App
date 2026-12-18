@@ -50,3 +50,11 @@ test('touch and navigation sizes follow spec', () => {
   assert.ok(minTouch >= 48);
   assert.ok(navMinHeight >= 64);
 });
+
+test('APP_VERSION matches app.json', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { APP_VERSION } = await import('../src/version.ts');
+  const appJson = join(import.meta.dirname, '..', 'app.json');
+  assert.equal(APP_VERSION, JSON.parse(readFileSync(appJson, 'utf8')).expo.version);
+});

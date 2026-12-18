@@ -2,9 +2,10 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { defaults, move, toggle, type Preferences } from '../preferences';
 import { widgetInfo } from '../widgets';
+import { copy } from '../backupCopy';
 import { Action, Card, styles } from '../ui/components';
 
-export function SettingsScreen({ prefs, busy, storageLine, update }: { prefs: Preferences; busy: boolean; storageLine: string; update: (next: Preferences) => void }) {
+export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void }) {
   return (
     <>
       <Text style={styles.muted}>Edit your dashboard. Changes are stored on this device.</Text>
@@ -23,8 +24,18 @@ export function SettingsScreen({ prefs, busy, storageLine, update }: { prefs: Pr
         );
       })}
       <Action label="Restore default layout" disabled={busy} onPress={() => update(defaults())} />
-      {storageLine ? <Text style={styles.text}>{storageLine}</Text> : null}
-      <Text style={styles.muted}>Demonstration data only. Backups are not available yet, so do not enter real records. External integrations are not connected.</Text>
+      <Card>
+        <Text accessibilityRole="header" style={styles.heading}>{copy.title}</Text>
+        {storageLine ? <Text style={styles.text}>{storageLine}</Text> : null}
+        <Text style={styles.muted}>{copy.explain}</Text>
+        <Text style={styles.text}>{lastBackup ? `Last successful backup: ${new Date(lastBackup).toLocaleString()}` : copy.noBackup}</Text>
+        <Text style={styles.muted}>{copy.helper}</Text>
+        <View style={styles.actions}>
+          <Action label="Create encrypted backup" disabled={busy} onPress={openBackup} />
+          <Action label="Restore from backup" disabled={busy} onPress={openRestore} />
+        </View>
+      </Card>
+      <Text style={styles.muted}>Preview build: demonstration data only. External integrations are not connected.</Text>
     </>
   );
 }

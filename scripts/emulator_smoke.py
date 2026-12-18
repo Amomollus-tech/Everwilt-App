@@ -43,8 +43,10 @@ def nodes():
     raise RuntimeError("uiautomator dump failed")
 
 
-def find(ns, *, text=None, desc=None, prefix=None):
+def find(ns, *, text=None, desc=None, prefix=None, itext=None):
     for n in ns:
+        if itext is not None and (n.get("text") or "").lower() == itext.lower():
+            return n
         if text is not None and n.get("text") == text:
             return n
         if prefix is not None and (n.get("text") or "").startswith(prefix):
@@ -76,7 +78,18 @@ def scroll_to(max_swipes=6, up=False, **kw):
     for _ in range(max_swipes + 1):
         n = find(nodes(), **kw)
         if n is not None:
-            return n
+            cy = center(n)[1]
+            if h * 0.2 <= cy <= h * 0.75:
+                return n
+            # Visible but near the header or the tab bar: nudge it toward the middle
+            # so a tap can't land on another control.
+            a, b = (int(h * 0.6), int(h * 0.4)) if cy > h * 0.75 else (int(h * 0.4), int(h * 0.6))
+            adb("shell", "input", "swipe", str(w // 2), str(a), str(w // 2), str(b), "400")
+            time.sleep(1)
+            n2 = find(nodes(), **kw)
+            if n2 is not None:
+                return n2
+            continue
         adb("shell", "input", "swipe", str(w // 2), str(y1), str(w // 2), str(y2), "300")
         time.sleep(1)
     raise AssertionError(f"Could not scroll to {kw}")
@@ -88,9 +101,14 @@ def absent(**kw):
         raise AssertionError(f"Expected {kw} to be absent")
 
 
-def tap(node):
+def center(node):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def tap(node):
+    x, y = center(node)
+    adb("shell", "input", "tap", str(x), str(y))
 
 
 def launch():
@@ -119,6 +137,134 @@ def shot(name):
     print(f"SCREENSHOT_BEGIN {name} {os.path.basename(path)}")
     print(data)
     print(f"SCREENSHOT_END {name}")
+
+
+def visible_texts():
+    return [t for t in ((n.get("text") or n.get("content-desc") or "").strip() for n in nodes()) if t]
+
+
+def wait_any(options, timeout=60, report_every=None):
+    """Wait until any of several matchers is visible; returns (index, node)."""
+    end = time.time() + timeout
+    start = time.time()
+    last = start
+    while time.time() < end:
+        if report_every and time.time() - last >= report_every:
+            last = time.time()
+            print(f"  [{time.time() - start:.0f}s] on screen: {visible_texts()[:12]}", flush=True)
+        ns = nodes()
+        for i, kw in enumerate(options):
+            n = find(ns, **kw)
+            if n is not None:
+                return i, n
+        time.sleep(1)
+    raise AssertionError(f"Timed out waiting for any of {options}")
+
+
+def keyboard_shown():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method", check=False)
+
+
+def hide_keyboard():
+    """Back only when the keyboard is up; otherwise Back would leave the screen."""
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.7)
+
+
+def type_into(desc, value):
+    hide_keyboard()
+    tap(scroll_to(desc=desc))
+    time.sleep(0.5)
+    adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+    adb("shell", "input", "keyevent", *(["67"] * 40))  # clear
+    adb("shell", "input", "text", value)
+    hide_keyboard()
+
+
+PASSPHRASE = "garden-ledger-2026"
+
+
+def report_kdf():
+    log = adb("logcat", "-d", "-s", "ReactNativeJS:V", check=False)
+    for line in log.splitlines():
+        if "argon2id" in line:
+            print("  KDF timing:", line.split("[everwilt]", 1)[-1].strip())
+
+
+def backup_and_restore():
+    step("backup: hide Overview, create encrypted backup")
+    adb("shell", "mkdir", "-p", "/sdcard/Documents", check=False)
+    adb("shell", "rm", "-f", "/sdcard/Documents/*.everwiltbackup", check=False)
+    tap(wait_for(desc="Settings"))
+    tap(scroll_to(desc="Hide Overview"))
+    scroll_to(text="Overview (hidden)", up=True)
+    tap(scroll_to(desc="Create encrypted backup"))
+    wait_for(text="Create encrypted backup")
+    type_into("Backup passphrase", PASSPHRASE)
+    type_into("Confirm passphrase", PASSPHRASE)
+    t0 = time.time()
+    tap(scroll_to(desc="Create backup"))
+
+    step("backup: choose Documents in the Android folder picker")
+    _, use = wait_any([{"itext": "Use this folder"}], timeout=900, report_every=30)
+    print(f"key derivation + encryption + verify took ~{time.time() - t0:.1f}s before the picker appeared")
+    tap(use)
+    _, allow = wait_any([{"itext": "Allow"}], timeout=30)
+    tap(allow)
+    wait_for(text="Backup saved", timeout=120)
+    report_kdf()
+    diag = find(nodes(), prefix="Preview diagnostic: encrypting took ")
+    print("diagnostic:", diag.get("text") if diag is not None else "(not visible)")
+
+    step("backup: file exists with EWBACKUP signature")
+    listing = adb("shell", "ls", "/sdcard/Documents/", check=False)
+    names = [x for x in listing.split() if x.endswith(".everwiltbackup")]
+    if len(names) != 1:
+        raise AssertionError(f"Expected one backup file, found: {listing!r}")
+    name = names[0]
+    magic = adb("shell", "head", "-c", "8", f"/sdcard/Documents/{name}", check=False)
+    if magic != "EWBACKUP":
+        raise AssertionError(f"Backup file signature was {magic!r}")
+    print("backup file:", name)
+    tap(wait_for(desc="Done"))
+    scroll_to(prefix="Last successful backup: ")
+
+    step("restore: change layout, then restore the backup")
+    tap(scroll_to(desc="Show Overview", up=True))
+    scroll_to(text="Overview", up=True)
+    tap(scroll_to(desc="Restore from backup"))
+    tap(wait_for(desc="Choose backup"))
+    i, _ = wait_any([{"text": name}, {"desc": "Show roots"}], timeout=30)
+    if i == 1:
+        tap(wait_for(desc="Show roots"))
+        _, root = wait_any([{"prefix": "sdk_gphone"}, {"itext": "Internal storage"}, {"prefix": "Android SDK"}], timeout=15)
+        tap(root)
+        tap(wait_for(text="Documents"))
+    tap(wait_for(text=name, timeout=30))
+
+    step("restore: wrong passphrase is refused, nothing changes")
+    type_into("Backup passphrase", "garden-ledger-2025")
+    tap(scroll_to(desc="Open backup"))
+    wait_any([{"prefix": "This backup could not be opened."}], timeout=900, report_every=30)
+
+    step("restore: correct passphrase, confirm, replace")
+    type_into("Backup passphrase", PASSPHRASE)
+    tap(scroll_to(desc="Open backup"))
+    wait_any([{"text": "Backup ready to restore"}], timeout=900, report_every=30)
+    wait_for(text="Contains: Dashboard layout")
+    report_kdf()
+    tap(scroll_to(desc="Replace records"))
+    wait_for(text="Restore complete", timeout=60)
+    tap(wait_for(desc="Done"))
+    scroll_to(text="Overview (hidden)", up=True)
+
+    step("restore: survives force-stop and relaunch")
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    wait_for(text="Agenda", timeout=60)
+    absent(text="Overview")
+    check_no_crash()
 
 
 def check_no_crash():
@@ -216,6 +362,8 @@ def main():
     launch()
     wait_for(text="Agenda", timeout=60)
 
+    backup_and_restore()
+
     step("back button on Dashboard leaves the app")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(2)
@@ -232,6 +380,8 @@ if __name__ == "__main__":
         main()
     except Exception:
         try:
+            print("visible on failure (accessibility tree; screenshots may be blocked by FLAG_SECURE):", visible_texts())
+            print(adb("logcat", "-d", "-s", "ReactNativeJS:V", "AndroidRuntime:E", check=False)[-6000:])
             shot("99-failure")
             print(adb("logcat", "-d", "-t", "300", check=False)[-8000:])
         except Exception as e:  # noqa: BLE001

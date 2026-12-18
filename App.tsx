@@ -9,6 +9,9 @@ import { DashboardScreen } from './src/screens/DashboardScreen';
 import { PlaceholderScreen } from './src/screens/PlaceholderScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { loadPreferences, savePreferences, storageStatus } from './src/storage';
+import { lastBackupAt } from './src/backupService';
+import { BackupScreen } from './src/screens/BackupScreen';
+import { RestoreScreen } from './src/screens/RestoreScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
@@ -19,26 +22,34 @@ function Screen() {
   const [error, setError] = useState('');
   const [corrupt, setCorrupt] = useState(false);
   const [storageLine, setStorageLine] = useState('');
+  const [lastBackup, setLastBackup] = useState<string | null>(null);
+  const [recoverable, setRecoverable] = useState(false);
+  const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery'>(null);
+  const subBusy = useRef(false);
+  const setSubBusy = (b: boolean) => { subBusy.current = b; };
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const alive = useRef(true);
 
   const load = async () => {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setError(''); setCorrupt(false);
+    lock.current = true; setBusy(true); setError(''); setCorrupt(false); setRecoverable(false);
     try {
       const p = await loadPreferences();
       const st = await storageStatus();
-      if (alive.current) { setPrefs(p); setStorageLine(`Storage: encrypted on this device (SQLCipher ${st.cipherVersion}; verified unreadable without key)`); }
+      const lb = await lastBackupAt();
+      if (alive.current) { setPrefs(p); setLastBackup(lb); setStorageLine(`Storage: encrypted on this device (SQLCipher ${st.cipherVersion}; verified unreadable without key)`); }
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof CorruptPreferencesError) {
         setCorrupt(true);
         setError('Your saved dashboard layout could not be read. It has not been changed. You can retry, or reset the layout to defaults.');
       } else if (e instanceof MissingDatabaseKeyError) {
-        setError('Your saved data is encrypted, but its key is missing on this device. Nothing has been deleted.');
+        setRecoverable(true);
+        setError('Your data is encrypted, but this device no longer has the key needed to open it. If you have a backup file and its passphrase, you can restore it. Nothing has been deleted.');
       } else if (e instanceof EncryptedDatabaseUnreadableError) {
-        setError('Your encrypted data could not be opened on this device. Nothing has been deleted.');
+        setRecoverable(true);
+        setError('Your encrypted data could not be opened. Try again, or restore from a backup. Nothing has been deleted.');
       } else if (e instanceof EncryptionUnavailableError) {
         setError('This build cannot encrypt data, so nothing was stored. Install an official build.');
       } else if (e instanceof UnsupportedSchemaError) {
@@ -73,37 +84,45 @@ function Screen() {
   }, []);
 
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+    const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (sub) {
+        if (!subBusy.current) setSub(null);
+        return true;
+      }
       const r = onBack(tab);
       if (r.handled) setTab(r.next);
       return r.handled;
     });
-    return () => sub.remove();
-  }, [tab]);
+    return () => handler.remove();
+  }, [tab, sub]);
 
   const needsPrefs = tab === 'dashboard' || tab === 'settings';
+  const closeSub = () => { if (!subBusy.current) setSub(null); };
   let body: React.ReactNode;
-  if (tab === 'calendar') body = <PlaceholderScreen title="Calendar" plan="Planned: local agenda and month views (APP06)." />;
+  if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
+  else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
+  else if (tab === 'calendar') body = <PlaceholderScreen title="Calendar" plan="Planned: local agenda and month views (APP06)." />;
   else if (tab === 'library') body = <PlaceholderScreen title="Library" plan="Planned: neutral reference entries you can add and edit (APP05)." />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
   else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} />;
-  else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} update={next => void update(next)} />;
+  else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} />;
 
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
-        <Text accessibilityRole="header" style={styles.heading}>{tabLabel(tab)}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{sub ? 'Data & backups' : tabLabel(tab)}</Text>
         <Text style={ui.muted}>Demonstration data only</Text>
       </View>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        {error && needsPrefs ? (
+        {error && needsPrefs && !sub ? (
           <Card>
             <Text accessibilityRole="alert" style={ui.text}>{error}</Text>
             <View style={ui.actions}>
               <Action label="Retry loading" disabled={busy} onPress={() => void load()} />
               {corrupt && <Action label="Reset layout" a11yLabel="Reset dashboard layout to defaults" disabled={busy} onPress={() => void update(defaults())} />}
+              {recoverable && <Action label="Restore from backup" disabled={busy} onPress={() => { setTab('settings'); setSub('recovery'); }} />}
             </View>
           </Card>
         ) : null}
@@ -116,7 +135,7 @@ function Screen() {
             accessibilityRole="tab"
             accessibilityLabel={t.label}
             accessibilityState={{ selected: tab === t.id }}
-            onPress={() => setTab(t.id)}
+            onPress={() => { if (subBusy.current) return; setSub(null); setTab(t.id); }}
             style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
           >
             <View style={[styles.indicator, tab === t.id && styles.indicatorOn]} />

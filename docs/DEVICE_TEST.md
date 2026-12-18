@@ -19,6 +19,11 @@ The CI emulator job (`scripts/emulator_smoke.py`) already automates steps 2–4 
 | 9 | Phone font size to largest, reopen | Text not cut off; tab labels readable; buttons still tappable | ☐ |
 | 10 | TalkBack on, Settings | Buttons read with widget names, e.g. "Hide Agenda, button"; tabs read as selected/not selected | ☐ |
 | 11 | Settings → Restore default layout | All three cards back, default order | ☐ |
+| 11a | Settings → Data & backups shows "Storage: encrypted on this device …" | Present | ☐ |
+| 11b | Create encrypted backup with a passphrase of 12+ characters, pick a folder (e.g. Documents), Allow | "Backup saved"; note the "encrypting took N s" line | ☐ |
+| 11c | Hide a widget, then Restore from backup → choose the file → wrong passphrase | "This backup could not be opened…"; layout unchanged | ☐ |
+| 11d | Same file, correct passphrase → Replace records | "Restore complete"; layout matches the backup; still correct after reopening | ☐ |
+| 11e | Try to screenshot while a passphrase screen is open | Blocked or black (screen protection) | ☐ |
 | 12 | Uninstall | Removes cleanly | ☐ |
 
 If you see "Your saved dashboard layout could not be read", use **Reset layout**; nothing resets on its own. Report the step number, what you saw, and a screenshot if you can.
