@@ -8,6 +8,8 @@ export type SqlValue = string | number | null;
  */
 export interface SqlDatabase {
   getFirst<T>(sql: string, ...params: SqlValue[]): Promise<T | null>;
+  /** All rows; callers must bound the query (LIMIT) themselves. */
+  getAll<T>(sql: string, ...params: SqlValue[]): Promise<T[]>;
   run(sql: string, ...params: SqlValue[]): Promise<void>;
   exec(sql: string): Promise<void>;
   /** Runs fn in an exclusive transaction; rolls back if fn throws. */

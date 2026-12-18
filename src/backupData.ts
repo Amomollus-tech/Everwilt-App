@@ -1,10 +1,12 @@
 import type { SqlDatabase } from './db.ts';
 import { BackupError, decryptBackup, encryptBackup, type DeriveKey, type KdfPolicy } from './backupFormat.ts';
+import { exportCalendar, fromRow, MAX_EVENTS, type CalendarExceptionRow, type CalendarRow } from './calendar/store.ts';
 import { decodePreferences } from './preferences.ts';
 import { schemaVersion } from './schema.ts';
 
 /** Version of the logical record layout inside a backup (independent of SQLite schema). */
-export const RECORD_SCHEMA_VERSION = 1;
+/** 1: preferences only. 2: + calendar events and exceptions. */
+export const RECORD_SCHEMA_VERSION = 2;
 
 export type Snapshot = {
   kind: 'everwilt-logical-backup';
@@ -13,8 +15,8 @@ export type Snapshot = {
   appVersion: string;
   exportId: string;
   exportedAt: string;
-  data: { preferences: string | null };
-  counts: { preferences: number };
+  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] } };
+  counts: { preferences: number; calendarEvents: number; calendarExceptions: number };
 };
 
 export type BackupMeta = { appVersion: string; exportId: string; exportedAt: string };
@@ -25,13 +27,14 @@ export async function buildSnapshot(db: SqlDatabase, meta: BackupMeta): Promise<
   await db.transaction(async tx => {
     const dbSchemaVersion = await schemaVersion(tx);
     const row = await tx.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
+    const calendar = await exportCalendar(tx);
     snap = {
       kind: 'everwilt-logical-backup',
       recordSchemaVersion: RECORD_SCHEMA_VERSION,
       dbSchemaVersion,
       ...meta,
-      data: { preferences: row?.value ?? null },
-      counts: { preferences: row ? 1 : 0 },
+      data: { preferences: row?.value ?? null, calendar },
+      counts: { preferences: row ? 1 : 0, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length },
     };
   });
   if (!snap) throw new Error('Snapshot was not produced');
@@ -63,6 +66,7 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
   if (typeof prefs === 'string') {
     try { decodePreferences(prefs); } catch { invalid('Saved layout in the backup is invalid'); }
   }
+  const calendar = s.recordSchemaVersion >= 2 ? parseCalendar(data.calendar, counts) : { events: [], exceptions: [] };
   return {
     kind: 'everwilt-logical-backup',
     recordSchemaVersion: s.recordSchemaVersion,
@@ -70,9 +74,56 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     appVersion: s.appVersion as string,
     exportId: s.exportId as string,
     exportedAt: s.exportedAt as string,
-    data: { preferences: prefs },
-    counts: { preferences: prefs === null ? 0 : 1 },
+    data: { preferences: prefs, calendar },
+    counts: { preferences: prefs === null ? 0 : 1, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length },
   };
+}
+
+const EVENT_COLUMNS = ['id', 'title', 'notes', 'location', 'kind', 'start_local', 'tz', 'fold', 'duration_min', 'start_date', 'span_days', 'rule', 'series_id', 'original_key', 'created_at', 'updated_at', 'revision'] as const;
+
+/** Validates every calendar row and every reference; no silent repair. */
+function parseCalendar(raw: unknown, counts: Record<string, unknown>): { events: CalendarRow[]; exceptions: CalendarExceptionRow[] } {
+  if (!raw || typeof raw !== 'object') invalid('Missing calendar');
+  const c = raw as Record<string, unknown>;
+  if (!Array.isArray(c.events) || !Array.isArray(c.exceptions)) invalid('Missing calendar');
+  if (c.events.length > MAX_EVENTS || c.exceptions.length > MAX_EVENTS) invalid('Too many calendar records');
+  if (counts.calendarEvents !== c.events.length || counts.calendarExceptions !== c.exceptions.length) invalid('Calendar record count does not match');
+  const events: CalendarRow[] = [];
+  const ids = new Set<string>();
+  for (const e of c.events as unknown[]) {
+    if (!e || typeof e !== 'object') invalid('Invalid calendar event');
+    const o = e as Record<string, unknown>;
+    const keys = Object.keys(o);
+    if (keys.length !== EVENT_COLUMNS.length || !EVENT_COLUMNS.every(k => k in o)) invalid('Calendar event has unexpected fields');
+    if (typeof o.id !== 'string' || !o.id || o.id.length > 100 || ids.has(o.id)) invalid('Duplicate or invalid event id');
+    if (typeof o.created_at !== 'string' || typeof o.updated_at !== 'string' || Number.isNaN(Date.parse(o.created_at)) || Number.isNaN(Date.parse(o.updated_at))) invalid('Invalid event timestamps');
+    if (!Number.isInteger(o.revision) || (o.revision as number) < 1) invalid('Invalid event revision');
+    try { fromRow(o as unknown as CalendarRow); } catch { invalid('A calendar event in the backup is invalid'); }
+    ids.add(o.id);
+    events.push(o as unknown as CalendarRow);
+  }
+  for (const e of events) {
+    if ((e.series_id === null) !== (e.original_key === null)) invalid('Inconsistent moved occurrence');
+    if (e.series_id !== null && (!ids.has(e.series_id) || e.rule !== null)) invalid('Moved occurrence refers to a missing series');
+  }
+  const exceptions: CalendarExceptionRow[] = [];
+  const exKeys = new Set<string>();
+  for (const x of c.exceptions as unknown[]) {
+    if (!x || typeof x !== 'object') invalid('Invalid calendar exception');
+    const o = x as Record<string, unknown>;
+    if (Object.keys(o).length !== 4 || typeof o.series_id !== 'string' || typeof o.original_key !== 'string') invalid('Invalid calendar exception');
+    if (!ids.has(o.series_id)) invalid('Calendar exception refers to a missing series');
+    if (o.kind === 'cancelled') { if (o.replacement_id !== null) invalid('Invalid cancellation'); }
+    else if (o.kind === 'replaced') {
+      const rep = events.find(e => e.id === o.replacement_id);
+      if (!rep || rep.series_id !== o.series_id || rep.original_key !== o.original_key) invalid('Moved occurrence does not match its exception');
+    } else invalid('Unknown calendar exception');
+    const k = `${o.series_id}\u0000${o.original_key}`;
+    if (exKeys.has(k)) invalid('Duplicate calendar exception');
+    exKeys.add(k);
+    exceptions.push({ series_id: o.series_id, original_key: o.original_key, kind: o.kind as string, replacement_id: (o.replacement_id ?? null) as string | null });
+  }
+  return { events, exceptions };
 }
 
 /** Replaces current data with the snapshot in one transaction; all or nothing (B10). */
@@ -80,8 +131,16 @@ export async function applySnapshot(db: SqlDatabase, snap: Snapshot): Promise<vo
   await db.transaction(async tx => {
     await tx.run('DELETE FROM preferences');
     if (snap.data.preferences !== null) await tx.run('INSERT INTO preferences (id, value) VALUES (1, ?)', snap.data.preferences);
-    const check = await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM preferences');
-    if (check?.n !== snap.counts.preferences) throw new Error('Restore verification failed');
+    await tx.run('DELETE FROM calendar_exceptions');
+    await tx.run('DELETE FROM calendar_events');
+    for (const e of snap.data.calendar.events) {
+      await tx.run(`INSERT INTO calendar_events (${EVENT_COLUMNS.join(', ')}) VALUES (${EVENT_COLUMNS.map(() => '?').join(', ')})`, ...EVENT_COLUMNS.map(k => e[k]));
+    }
+    for (const x of snap.data.calendar.exceptions) {
+      await tx.run('INSERT INTO calendar_exceptions (series_id, original_key, kind, replacement_id) VALUES (?, ?, ?, ?)', x.series_id, x.original_key, x.kind, x.replacement_id);
+    }
+    const check = await tx.getFirst<{ p: number; e: number; x: number }>('SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x');
+    if (check?.p !== snap.counts.preferences || check.e !== snap.counts.calendarEvents || check.x !== snap.counts.calendarExceptions) throw new Error('Restore verification failed');
   });
 }
 

@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { BackupError, type KdfPolicy } from '../src/backupFormat.ts';
+import { applySnapshot, buildSnapshot, createBackupFile, openBackupFile, parseSnapshot, type Snapshot } from '../src/backupData.ts';
+import { cancelOccurrence, createEvent, listOccurrences, replaceOccurrence } from '../src/calendar/store.ts';
+import { parseDate, startOfDay } from '../src/calendar/time.ts';
+import { defaults, toggle } from '../src/preferences.ts';
+import { writePreferences } from '../src/preferencesStore.ts';
+import { migrate } from '../src/schema.ts';
+import { openTestDatabase } from './support/nodeSqlite.ts';
+
+const TEST_POLICY: KdfPolicy = { minM: 64, maxM: 262144, minT: 1, maxT: 10, maxP: 4 };
+const deps = { random: (n: number) => new Uint8Array(randomBytes(n)), policy: TEST_POLICY, kdf: { m: 64, t: 1, p: 1 } };
+const PASS = 'correct horse battery staple';
+const NY = 'America/New_York';
+const meta = () => ({ appVersion: '0.1.0', exportId: 'x', exportedAt: '2026-12-18T05:00:00.000Z' });
+const NOW = '2026-12-18T05:00:00.000Z';
+const window = () => [startOfDay(parseDate('2027-01-01')!, NY), startOfDay(parseDate('2027-03-01')!, NY)] as const;
+const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+async function code(f: () => unknown) { try { await f(); } catch (e) { if (e instanceof BackupError) return e.code; throw e; } return 'no-error'; }
+
+async function populated() {
+  const db = openTestDatabase();
+  await migrate(db);
+  await writePreferences(db, toggle(defaults(), 'library'));
+  await createEvent(db, { kind: 'timed', title: 'Dentist', startLocal: '2027-02-10T14:30', tz: NY, durationMin: 45 }, { id: 'a', now: NOW });
+  await createEvent(db, { kind: 'allday', title: 'Class', startDate: '2027-01-04', spanDays: 1, rule: { freq: 'WEEKLY', interval: 1, byDay: [0], count: 4 } }, { id: 'b', now: NOW });
+  await cancelOccurrence(db, 'b', '2027-01-11');
+  await replaceOccurrence(db, 'b', '2027-01-18', { kind: 'allday', title: 'Class (moved)', startDate: '2027-01-19', spanDays: 1 }, { id: 'c', now: NOW });
+  return db;
+}
+
+test('LIB25/CAL26 calendar round-trips exactly: ids, revisions, exceptions, same occurrences', async () => {
+  const src = await populated();
+  const { bytes } = await createBackupFile(src, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  assert.equal(snap.counts.calendarEvents, 3);
+  assert.equal(snap.counts.calendarExceptions, 2);
+  const dst = openTestDatabase();
+  await migrate(dst);
+  await applySnapshot(dst, snap);
+  assert.deepEqual(await listOccurrences(dst, ...window(), NY), await listOccurrences(src, ...window(), NY));
+  assert.deepEqual(await dst.getAll('SELECT * FROM calendar_events ORDER BY id'), await src.getAll('SELECT * FROM calendar_events ORDER BY id'));
+});
+
+test('a v1 (preferences-only) backup still restores, with an empty calendar', async () => {
+  const v1 = { kind: 'everwilt-logical-backup', recordSchemaVersion: 1, dbSchemaVersion: 2, ...meta(), data: { preferences: null }, counts: { preferences: 0 } };
+  const snap = parseSnapshot(enc(v1));
+  assert.equal(snap.counts.calendarEvents, 0);
+  const dst = await populated();
+  await applySnapshot(dst, snap);
+  assert.deepEqual(await listOccurrences(dst, ...window(), NY), []);
+});
+
+test('invalid calendar contents are refused before anything changes', async () => {
+  const base = await buildSnapshot(await populated(), meta());
+  const ev = base.data.calendar.events;
+  const mutate = (f: (s: Snapshot) => void) => { const s = structuredClone(base); f(s); return s; };
+  const bad = [
+    mutate(s => { s.data.calendar.events.push({ ...ev[0] }); s.counts.calendarEvents++; }),                     // duplicate id
+    mutate(s => { s.data.calendar.events[0].tz = 'Nowhere/Land'; }),                                             // invalid zone
+    mutate(s => { s.data.calendar.events[0].rule = '{bad'; }),                                                   // unreadable rule
+    mutate(s => { s.data.calendar.exceptions[0].series_id = 'zzz'; }),                                           // orphan exception
+    mutate(s => { s.data.calendar.events = s.data.calendar.events.filter(e => e.id !== 'c'); s.counts.calendarEvents--; }), // replacement missing
+    mutate(s => { s.counts.calendarEvents = 99; }),                                                              // count mismatch
+    mutate(s => { (s.data.calendar.events[0] as unknown as Record<string, unknown>).extra = 1; }),               // unknown field
+    mutate(s => { s.data.calendar.events[0].revision = 0; }),
+  ];
+  const dst = await populated();
+  const before = await dst.getAll('SELECT * FROM calendar_events ORDER BY id');
+  for (const b of bad) assert.equal(await code(() => parseSnapshot(enc(b))), 'invalid-contents');
+  assert.deepEqual(await dst.getAll('SELECT * FROM calendar_events ORDER BY id'), before);
+});

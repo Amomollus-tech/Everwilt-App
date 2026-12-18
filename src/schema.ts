@@ -13,6 +13,38 @@ export const migrations: readonly Migration[] = [
     version: 2,
     up: tx => tx.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)'),
   },
+  {
+    // APP06 calendar (C3). Times are stored as civil strings + zone; instants are derived.
+    version: 3,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS calendar_events (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        notes TEXT,
+        location TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('timed', 'allday')),
+        start_local TEXT,
+        tz TEXT,
+        fold INTEGER CHECK (fold IN (0, 1)),
+        duration_min INTEGER,
+        start_date TEXT,
+        span_days INTEGER,
+        rule TEXT,
+        series_id TEXT,
+        original_key TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1)
+      );
+      CREATE INDEX IF NOT EXISTS calendar_events_series ON calendar_events (series_id);
+      CREATE TABLE IF NOT EXISTS calendar_exceptions (
+        series_id TEXT NOT NULL,
+        original_key TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('cancelled', 'replaced')),
+        replacement_id TEXT,
+        PRIMARY KEY (series_id, original_key)
+      );`),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

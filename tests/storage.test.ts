@@ -89,7 +89,7 @@ test('v1 database upgrades to v2 keeping preferences; app_meta works', async () 
   const db = openTestDatabase();
   await migrate(db, migrations.slice(0, 1));
   await writePreferences(db, toggle(defaults(), 'agenda'));
-  assert.equal(await migrate(db), 2);
+  assert.equal(await migrate(db), migrations.length);
   assert.deepEqual((await readPreferences(db)).hidden, ['agenda']);
   assert.equal(await getMeta(db, META_LAST_BACKUP), null);
   await setMeta(db, META_LAST_BACKUP, '2026-12-17T23:00:00.000Z');

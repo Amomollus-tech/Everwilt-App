@@ -3,6 +3,7 @@ import type { SqlDatabase, SqlValue } from './db.ts';
 /** The subset of expo-sqlite's SQLiteDatabase this app uses. */
 export interface RawAsyncDb {
   getFirstAsync<T>(sql: string, ...params: SqlValue[]): Promise<T | null>;
+  getAllAsync<T>(sql: string, ...params: SqlValue[]): Promise<T[]>;
   runAsync(sql: string, ...params: SqlValue[]): Promise<unknown>;
   execAsync(sql: string): Promise<void>;
   closeAsync(): Promise<void>;
@@ -17,6 +18,7 @@ export interface RawAsyncDb {
 export function serialAdapter(db: RawAsyncDb): SqlDatabase {
   const direct: SqlDatabase = {
     getFirst: <T>(sql: string, ...params: SqlValue[]) => db.getFirstAsync<T>(sql, ...params),
+    getAll: <T>(sql: string, ...params: SqlValue[]) => db.getAllAsync<T>(sql, ...params),
     run: async (sql, ...params) => { await db.runAsync(sql, ...params); },
     exec: sql => db.execAsync(sql),
     transaction: () => Promise.reject(new Error('Nested transactions are not supported')),
@@ -30,6 +32,7 @@ export function serialAdapter(db: RawAsyncDb): SqlDatabase {
   }
   return {
     getFirst: <T>(sql: string, ...params: SqlValue[]) => enqueue(() => direct.getFirst<T>(sql, ...params)),
+    getAll: <T>(sql: string, ...params: SqlValue[]) => enqueue(() => direct.getAll<T>(sql, ...params)),
     run: (sql, ...params) => enqueue(() => direct.run(sql, ...params)),
     exec: sql => enqueue(() => direct.exec(sql)),
     transaction: fn => enqueue(async () => {

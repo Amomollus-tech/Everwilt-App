@@ -13,6 +13,7 @@ export function rawNodeDb(path = ':memory:'): RawAsyncDb & { raw: DatabaseSync }
       const row = raw.prepare(sql).get(...params);
       return row === undefined ? null : ({ ...row } as T);
     },
+    getAllAsync: async <T>(sql: string, ...params: SqlValue[]) => { await tick(); return raw.prepare(sql).all(...params).map(r => ({ ...(r as object) }) as T); },
     runAsync: async (sql: string, ...params: SqlValue[]) => { await tick(); return raw.prepare(sql).run(...params); },
     execAsync: async (sql: string) => { await tick(); raw.exec(sql); },
     closeAsync: async () => { await tick(); raw.close(); },
