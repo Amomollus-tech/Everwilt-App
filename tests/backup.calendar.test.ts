@@ -127,4 +127,73 @@ test('applySnapshot verifies exact records and rolls back on mismatch', async ()
   bad.data.calendar.events[0].notes = 42; // stored as text '42' by SQLite, so it can't round-trip exactly
   await assert.rejects(applySnapshot(dst, bad as unknown as Snapshot));
   assert.equal(await currentDigest(dst), before);
+test('G10 finding 7: deleting a moved occurrence cancels the slot; backup still validates', async () => {
+  const db = await populated();
+  // 'c' is the moved occurrence created in populated()
+  const moved = await (await import('../src/calendar/store.ts')).getEvent(db, 'c');
+  assert.ok(moved?.seriesId);
+  await (await import('../src/calendar/store.ts')).deleteEvent(db, 'c', 1);
+  const ex = await db.getFirst<{ kind: string; replacement_id: string | null }>(
+    'SELECT kind, replacement_id FROM calendar_exceptions WHERE series_id = ? AND original_key = ?',
+    moved!.seriesId, moved!.originalKey,
+  );
+  assert.equal(ex?.kind, 'cancelled');
+  assert.equal(ex?.replacement_id, null);
+  // Backup of this state must open (no dangling replaced exception)
+  const { bytes } = await createBackupFile(db, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  assert.equal(snap.counts.calendarEvents, 2);
+});
+
+test('G10 finding 7: updating a moved occurrence cannot add a rule', async () => {
+  const { getEvent, updateEvent, CalendarValidationError } = await import('../src/calendar/store.ts');
+  const db = await populated();
+  const moved = await getEvent(db, 'c');
+  await assert.rejects(
+    () => updateEvent(db, 'c', 1, { kind: 'allday', title: 'Class (moved)', startDate: '2027-01-19', spanDays: 1, rule: { freq: 'DAILY', interval: 1, count: 2 } }, { now: NOW }),
+    CalendarValidationError,
+  );
+  assert.equal((await getEvent(db, 'c'))?.revision, moved?.revision);
+});
+
+test('G10 finding 9: parseCalendar rejects bad fold, id, revision', async () => {
+  const src = await populated();
+  const { bytes } = await createBackupFile(src, PASS, meta(), deps);
+  const good = await openBackupFile(bytes, PASS, deps);
+  const badFold = structuredClone(good) as unknown as Record<string, any>;
+  badFold.data.calendar.events[0].fold = 2;
+  assert.equal(await code(() => parseSnapshot(enc(badFold))), 'invalid-contents');
+  const badId = structuredClone(good) as unknown as Record<string, any>;
+  badId.data.calendar.events[0].id = 'bad id';
+  assert.equal(await code(() => parseSnapshot(enc(badId))), 'invalid-contents');
+  const badRev = structuredClone(good) as unknown as Record<string, any>;
+  badRev.data.calendar.events[0].revision = 2_000_000;
+  assert.equal(await code(() => parseSnapshot(enc(badRev))), 'invalid-contents');
+});
+
+test('G10 property: random legal calendar writes round-trip through backup → restore', async () => {
+  const { createEvent, updateEvent, cancelOccurrence, replaceOccurrence, deleteEvent, exportCalendar, getEvent } = await import('../src/calendar/store.ts');
+  const db = openTestDatabase();
+  await migrate(db);
+  const titles = ['Alpha', 'Beta', 'Gamma', 'Delta'];
+  const days = ['2027-02-01', '2027-02-08', '2027-02-15', '2027-02-22'];
+  // Seed a series
+  await createEvent(db, { kind: 'allday', title: 'Series', startDate: '2027-01-04', spanDays: 1, rule: { freq: 'WEEKLY', interval: 1, byDay: [0], count: 6 } }, { id: 'series', now: NOW });
+  const ops = [
+    async () => { await createEvent(db, { kind: 'timed', title: titles[Math.floor(Math.random() * titles.length)], startLocal: `${days[Math.floor(Math.random() * days.length)]}T10:00`, tz: NY, durationMin: 30 }, { id: `e${Math.random().toString(36).slice(2, 8)}`, now: NOW }); },
+    async () => { const e = await getEvent(db, 'series'); if (e) await updateEvent(db, 'series', e.revision, { kind: 'allday', title: 'Series renamed', startDate: '2027-01-04', spanDays: 1, rule: e.rule }, { now: NOW }); },
+    async () => { await cancelOccurrence(db, 'series', '2027-01-11').catch(() => undefined); },
+    async () => { await replaceOccurrence(db, 'series', '2027-01-18', { kind: 'allday', title: 'Moved', startDate: '2027-01-19', spanDays: 1 }, { id: 'moved', now: NOW }).catch(() => undefined); },
+    async () => { const m = await getEvent(db, 'moved'); if (m) await deleteEvent(db, 'moved', m.revision); },
+  ];
+  for (let i = 0; i < 8; i++) await ops[Math.floor(Math.random() * ops.length)]();
+  const before = await exportCalendar(db);
+  const { bytes } = await createBackupFile(db, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  const dst = openTestDatabase();
+  await migrate(dst);
+  await applySnapshot(dst, snap);
+  const after = await exportCalendar(dst);
+  assert.deepEqual(after.events.map(e => e.id).sort(), before.events.map(e => e.id).sort());
+  assert.deepEqual(after.exceptions, before.exceptions);
 });

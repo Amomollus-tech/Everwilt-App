@@ -109,9 +109,17 @@ function parseCalendar(raw: unknown, counts: Record<string, unknown>): { events:
     const o = e as Record<string, unknown>;
     const keys = Object.keys(o);
     if (keys.length !== EVENT_COLUMNS.length || !EVENT_COLUMNS.every(k => k in o)) invalid('Calendar event has unexpected fields');
-    if (typeof o.id !== 'string' || !o.id || o.id.length > 100 || ids.has(o.id)) invalid('Duplicate or invalid event id');
-    if (typeof o.created_at !== 'string' || typeof o.updated_at !== 'string' || Number.isNaN(Date.parse(o.created_at)) || Number.isNaN(Date.parse(o.updated_at))) invalid('Invalid event timestamps');
-    if (!Number.isInteger(o.revision) || (o.revision as number) < 1) invalid('Invalid event revision');
+    // Finding 9: canonical id / timestamp / revision shape, matching the write contract.
+    if (typeof o.id !== 'string' || !o.id || o.id.length > 100 || /[\u0000-\u001F\s]/.test(o.id) || ids.has(o.id)) invalid('Duplicate or invalid event id');
+    if (typeof o.created_at !== 'string' || typeof o.updated_at !== 'string' || !o.created_at || !o.updated_at
+        || Number.isNaN(Date.parse(o.created_at)) || Number.isNaN(Date.parse(o.updated_at))) invalid('Invalid event timestamps');
+    if (!Number.isInteger(o.revision) || (o.revision as number) < 1 || (o.revision as number) > 1_000_000) invalid('Invalid event revision');
+    // Fold is only meaningful for timed events; all-day must not carry one.
+    if (o.kind === 'timed') {
+      if (o.fold !== 0 && o.fold !== 1) invalid('Invalid fold for timed event');
+    } else if (o.kind === 'allday') {
+      if (o.fold !== null) invalid('All-day event must not have a fold');
+    }
     try { fromRow(o as unknown as CalendarRow); } catch { invalid('A calendar event in the backup is invalid'); }
     ids.add(o.id);
     events.push(o as unknown as CalendarRow);
