@@ -112,6 +112,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     when (change) {
       AudioManager.AUDIOFOCUS_LOSS -> endCurrent("audio-focus-lost", keepPaused = false)
       AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> endCurrent("audio-focus-paused", keepPaused = true)
+      else -> Unit // gains never auto-resume
     }
   }
 
@@ -199,9 +200,9 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     try {
       outer@ while (!s.cancelled) {
         Arrays.fill(buf, 0f)
-        synchronized(lock) {
-          if (current !== s) break@outer
-          val sch = scheduler ?: break@outer
+        val live = synchronized(lock) {
+          val sch = scheduler
+          if (current !== s || sch == null) return@synchronized false
           if (next == null) next = sch.next()
           val end = s.framesWritten + BUFFER
           while (next!!.frame < end) {
@@ -217,7 +218,9 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
             }
             next = sch.next()
           }
+          true
         }
+        if (!live) break@outer
         val it = active.iterator()
         while (it.hasNext()) {
           val v = it.next()
@@ -240,10 +243,11 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
             Thread.sleep(2)
           } else { off += w; stalledSince = 0L }
         }
-        synchronized(lock) {
-          if (current !== s) break@outer
-          s.framesWritten += BUFFER
+        val stillCurrent = synchronized(lock) {
+          if (current === s) s.framesWritten += BUFFER
+          current === s
         }
+        if (!stillCurrent) break@outer
         // Some outputs (e.g. emulator null sinks) accept data faster than real
         // time; never run more than maxAhead frames ahead of actual playback.
         var head = headOf(s, t)
