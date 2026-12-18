@@ -35,7 +35,6 @@ export function Ornament({ name, height, width, style }: { name: OrnamentName; h
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      pointerEvents="none"
       fadeDuration={0}
     />
   );
