@@ -57,9 +57,12 @@ class SeedPlayer(private val context: Context) {
     p.playWhenReady = true
   }
 
-  fun stop() {
-    player?.let { it.stop(); it.clearMediaItems() }
-    lastStop = "stopped"
+  /** [reason]: "stopped" (owner), or "app-background" (no background playback until the owner enables it, G16 #6). */
+  fun stop(reason: String = "stopped") {
+    val p = player ?: return
+    val wasActive = p.playWhenReady || p.isPlaying
+    p.stop(); p.clearMediaItems()
+    if (wasActive || reason == "stopped") lastStop = reason
   }
 
   fun release() {
@@ -71,6 +74,8 @@ class SeedPlayer(private val context: Context) {
     val p = player
     return mapOf(
       "playing" to (p?.isPlaying ?: false),
+      // Wants to play but can't, e.g. another app holds the audio focus (G16 #5).
+      "suppressed" to (p != null && p.playWhenReady && !p.isPlaying && p.playbackState == Player.STATE_READY),
       "positionMs" to (p?.currentPosition ?: 0L).toDouble(),
       "durationMs" to (p?.duration?.takeIf { it != C.TIME_UNSET } ?: -1L).toDouble(),
       "lastStop" to lastStop,

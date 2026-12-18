@@ -1,4 +1,5 @@
 import { Ornament, useOrnamentsVisible } from './src/ui/ornaments';
+import { seed } from './src/seed/seed';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as ScreenCapture from 'expo-screen-capture';
@@ -125,6 +126,9 @@ function Screen() {
     const sub = AppState.addEventListener('change', st => {
       // 'inactive' counts as leaving too, so "Right away" can't be skipped (G12 #4).
       if ((st === 'background' || st === 'inactive') && awayAt === null) awayAt = now();
+      // No background media playback until the owner enables it (C11 D-SEED-7, Grok G16 #6).
+      // The Wiltglass metronome is a separate, documented decision and keeps playing.
+      if (st === 'background') void seed?.stopPlayback('app-background').catch(() => undefined);
       else if (st === 'active' && awayAt !== null) {
         const { on, timeoutS } = lockSettings.current;
         if (shouldRelock(on, timeoutS, now() - awayAt)) setLocked(true);

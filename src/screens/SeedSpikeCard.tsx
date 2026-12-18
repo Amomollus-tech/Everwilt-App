@@ -19,7 +19,7 @@ export function SeedSpikeCard() {
   useEffect(() => {
     if (!seed || !player) return;
     const native = seed;
-    const id = setInterval(() => { void native.playerState().then(n => setPlayer(p => (p && p.playing === n.playing && p.lastStop === n.lastStop && p.error === n.error ? p : n))).catch(() => undefined); }, 500);
+    const id = setInterval(() => { void native.playerState().then(n => setPlayer(p => (p && p.playing === n.playing && p.suppressed === n.suppressed && p.lastStop === n.lastStop && p.error === n.error ? p : n))).catch(() => undefined); }, 500);
     return () => clearInterval(id);
   }, [player !== null]);
 
@@ -52,7 +52,7 @@ export function SeedSpikeCard() {
     setProblem('');
     try { await native.play(f.uri, first.id); setPlayer(await native.playerState()); } catch (e) { setProblem(seedErrorMessage(e)); }
   };
-  const stopPlaying = async () => { try { await native.stopPlayback(); setPlayer(await native.playerState()); } catch { /* shown by next poll */ } };
+  const stopPlaying = async () => { try { await native.stopPlayback('stopped'); setPlayer(await native.playerState()); } catch { /* shown by next poll */ } };
   const release = (f: SeedFolder) => {
     try { native.release(f.uri); delete sessionScans[f.uri]; } catch (e) { setProblem(seedErrorMessage(e)); }
     refresh();

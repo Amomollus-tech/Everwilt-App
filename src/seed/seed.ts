@@ -11,17 +11,19 @@ type Native = {
   release(uri: string): void;
   /** Slice 1b (Media3 measurement): play one scanned document. */
   play(treeUri: string, documentId: string): Promise<void>;
-  stopPlayback(): Promise<void>;
+  stopPlayback(reason: 'stopped' | 'app-background'): Promise<void>;
   playerState(): Promise<SeedPlayerState>;
 };
-export type SeedPlayerState = { playing: boolean; positionMs?: number; durationMs?: number; lastStop: string; error?: string | null };
+export type SeedPlayerState = { playing: boolean; suppressed?: boolean; positionMs?: number; durationMs?: number; lastStop: string; error?: string | null };
 
 export function playerStatus(s: SeedPlayerState): string {
   if (s.playing) return 'Playing';
+  if (s.suppressed) return "Can't play right now: another app is using the audio.";
   switch (s.lastStop) {
     case 'audio-focus-lost': return 'Stopped: Wiltglass or another app took the audio.';
     case 'headphones-removed': return 'Paused: headphones were disconnected.';
     case 'ended': return 'Finished.';
+    case 'app-background': return 'Stopped when you left the app.';
     case 'error': return 'This file could not be played.';
     case 'playing': return 'Starting…';
     default: return 'Not playing.';

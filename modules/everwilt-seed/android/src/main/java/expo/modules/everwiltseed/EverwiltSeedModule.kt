@@ -97,7 +97,7 @@ class EverwiltSeedModule : Module() {
       player().play(DocumentsContract.buildDocumentUriUsingTree(tree, documentId))
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("stopPlayback") { player?.stop(); Unit }.runOnQueue(Queues.MAIN)
+    AsyncFunction("stopPlayback") { reason: String -> player?.stop(if (reason == "app-background") reason else "stopped"); Unit }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("playerState") { -> player?.state() ?: mapOf("playing" to false, "lastStop" to "none") }.runOnQueue(Queues.MAIN)
 
