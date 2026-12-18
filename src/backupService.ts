@@ -13,13 +13,37 @@ import { APP_VERSION } from './version.ts';
 
 const SAF = LegacyFS.StorageAccessFramework;
 
-/** Argon2id that yields to the UI thread and records how long derivation took. */
+/** Argon2id that yields to the UI thread and records how long derivation took (timing only is logged). */
 function timedDerive(times: number[]): DeriveKey {
   return async (pw, salt, { m, t, p }) => {
     const start = Date.now();
     const key = await argon2idAsync(pw, salt, { m, t, p, dkLen: 32, asyncTick: 20 });
-    times.push(Date.now() - start);
+    const ms = Date.now() - start;
+    times.push(ms);
+    console.info(`[everwilt] argon2id m=${m} t=${t} p=${p} took ${ms} ms`);
     return key;
+  };
+}
+
+/**
+ * Within one backup creation, the self-check decrypt uses the same passphrase,
+ * salt and settings as encryption, so reuse the derived key instead of paying
+ * for a second derivation. Returns copies (callers zero their key); the cache is
+ * zeroed by dispose().
+ */
+function reuseWithinCreation(inner: DeriveKey): { derive: DeriveKey; dispose: () => void } {
+  const cache = new Map<string, Uint8Array>();
+  return {
+    derive: async (pw, salt, params) => {
+      const id = `${Array.from(salt).join(',')}|${params.m}|${params.t}|${params.p}`;
+      let key = cache.get(id);
+      if (!key) {
+        key = await inner(pw, salt, params);
+        cache.set(id, key.slice());
+      }
+      return key.slice();
+    },
+    dispose: () => { for (const k of cache.values()) k.fill(0); cache.clear(); },
   };
 }
 
@@ -40,13 +64,18 @@ export async function createBackup(passphrase: string): Promise<CreatedBackup> {
   const db = await getDatabase();
   const times: number[] = [];
   const now = new Date();
-  const { bytes, snapshot } = await createBackupFile(
-    db,
-    passphrase,
-    { appVersion: APP_VERSION, exportId: Crypto.randomUUID(), exportedAt: now.toISOString() },
-    { random, derive: timedDerive(times) },
-  );
-  return { bytes, snapshot, kdfMs: times[0] ?? 0, name: fileName(now) };
+  const reuse = reuseWithinCreation(timedDerive(times));
+  try {
+    const { bytes, snapshot } = await createBackupFile(
+      db,
+      passphrase,
+      { appVersion: APP_VERSION, exportId: Crypto.randomUUID(), exportedAt: now.toISOString() },
+      { random, derive: reuse.derive },
+    );
+    return { bytes, snapshot, kdfMs: times[0] ?? 0, name: fileName(now) };
+  } finally {
+    reuse.dispose();
+  }
 }
 
 export type SaveResult = 'saved' | 'cancelled' | 'unverified' | 'failed';

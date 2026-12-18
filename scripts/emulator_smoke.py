@@ -139,10 +139,19 @@ def shot(name):
     print(f"SCREENSHOT_END {name}")
 
 
-def wait_any(options, timeout=60):
+def visible_texts():
+    return [t for t in ((n.get("text") or n.get("content-desc") or "").strip() for n in nodes()) if t]
+
+
+def wait_any(options, timeout=60, report_every=None):
     """Wait until any of several matchers is visible; returns (index, node)."""
     end = time.time() + timeout
+    start = time.time()
+    last = start
     while time.time() < end:
+        if report_every and time.time() - last >= report_every:
+            last = time.time()
+            print(f"  [{time.time() - start:.0f}s] on screen: {visible_texts()[:12]}", flush=True)
         ns = nodes()
         for i, kw in enumerate(options):
             n = find(ns, **kw)
@@ -163,6 +172,13 @@ def type_into(desc, value):
 PASSPHRASE = "garden-ledger-2026"
 
 
+def report_kdf():
+    log = adb("logcat", "-d", "-s", "ReactNativeJS:V", check=False)
+    for line in log.splitlines():
+        if "argon2id" in line:
+            print("  KDF timing:", line.split("[everwilt]", 1)[-1].strip())
+
+
 def backup_and_restore():
     step("backup: hide Overview, create encrypted backup")
     adb("shell", "mkdir", "-p", "/sdcard/Documents", check=False)
@@ -179,12 +195,13 @@ def backup_and_restore():
     tap(scroll_to(desc="Create backup"))
 
     step("backup: choose Documents in the Android folder picker")
-    _, use = wait_any([{"itext": "Use this folder"}], timeout=240)
+    _, use = wait_any([{"itext": "Use this folder"}], timeout=900, report_every=30)
     print(f"key derivation + encryption + verify took ~{time.time() - t0:.1f}s before the picker appeared")
     tap(use)
     _, allow = wait_any([{"itext": "Allow"}], timeout=30)
     tap(allow)
     wait_for(text="Backup saved", timeout=120)
+    report_kdf()
     diag = find(nodes(), prefix="Preview diagnostic: encrypting took ")
     print("diagnostic:", diag.get("text") if diag is not None else "(not visible)")
 
@@ -218,14 +235,15 @@ def backup_and_restore():
     type_into("Backup passphrase", "garden-ledger-2025")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap(wait_for(desc="Open backup"))
-    wait_for(prefix="This backup could not be opened.", timeout=240)
+    wait_any([{"prefix": "This backup could not be opened."}], timeout=900, report_every=30)
 
     step("restore: correct passphrase, confirm, replace")
     type_into("Backup passphrase", PASSPHRASE)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap(wait_for(desc="Open backup"))
-    wait_for(text="Backup ready to restore", timeout=240)
+    wait_any([{"text": "Backup ready to restore"}], timeout=900, report_every=30)
     wait_for(text="Contains: Dashboard layout")
+    report_kdf()
     tap(scroll_to(desc="Replace records"))
     wait_for(text="Restore complete", timeout=60)
     tap(wait_for(desc="Done"))
@@ -352,6 +370,8 @@ if __name__ == "__main__":
         main()
     except Exception:
         try:
+            print("visible on failure (accessibility tree; screenshots may be blocked by FLAG_SECURE):", visible_texts())
+            print(adb("logcat", "-d", "-s", "ReactNativeJS:V", "AndroidRuntime:E", check=False)[-6000:])
             shot("99-failure")
             print(adb("logcat", "-d", "-t", "300", check=False)[-8000:])
         except Exception as e:  # noqa: BLE001
