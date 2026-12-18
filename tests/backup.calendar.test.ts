@@ -127,6 +127,8 @@ test('applySnapshot verifies exact records and rolls back on mismatch', async ()
   bad.data.calendar.events[0].notes = 42; // stored as text '42' by SQLite, so it can't round-trip exactly
   await assert.rejects(applySnapshot(dst, bad as unknown as Snapshot));
   assert.equal(await currentDigest(dst), before);
+});
+
 test('G10 finding 7: deleting a moved occurrence cancels the slot; backup still validates', async () => {
   const db = await populated();
   // 'c' is the moved occurrence created in populated()
