@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["expo.modules.everwiltargon2.EverwiltArgon2Module"]
+  }
+}

@@ -185,11 +185,16 @@ def type_into(desc, value):
 PASSPHRASE = "garden-ledger-2026"
 
 
-def report_kdf():
+def report_kdf(require_native=True):
     log = adb("logcat", "-d", "-s", "ReactNativeJS:V", check=False)
-    for line in log.splitlines():
-        if "argon2id" in line:
-            print("  KDF timing:", line.split("[everwilt]", 1)[-1].strip())
+    lines = [l.split("[everwilt]", 1)[-1].strip() for l in log.splitlines() if "argon2id" in l]
+    for l in lines:
+        print("  KDF:", l)
+    if require_native:
+        if not any("self-check ok" in l for l in lines):
+            raise AssertionError("Native Argon2id self-check did not pass")
+        if any("engine=js" in l for l in lines):
+            raise AssertionError("A derivation fell back to the JS engine")
 
 
 def backup_and_restore():

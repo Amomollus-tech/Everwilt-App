@@ -1,4 +1,3 @@
-import { argon2idAsync } from '@noble/hashes/argon2';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as LegacyFS from 'expo-file-system/legacy';
@@ -6,6 +5,7 @@ import { getMeta, META_LAST_BACKUP, setMeta } from './appMeta.ts';
 import { base64ToBytes, bytesToBase64 } from './base64.ts';
 import { applySnapshot, createBackupFile, openBackupFile, type Snapshot } from './backupData.ts';
 import { BackupError, MAX_FILE, type DeriveKey } from './backupFormat.ts';
+import { deriveArgon2id } from './kdf.ts';
 import { encodePreferences } from './preferences.ts';
 import { readPreferences } from './preferencesStore.ts';
 import { getDatabase, setAsideUnreadableDatabase } from './storage.ts';
@@ -17,10 +17,10 @@ const SAF = LegacyFS.StorageAccessFramework;
 function timedDerive(times: number[]): DeriveKey {
   return async (pw, salt, { m, t, p }) => {
     const start = Date.now();
-    const key = await argon2idAsync(pw, salt, { m, t, p, dkLen: 32, asyncTick: 20 });
+    const { key, engine } = await deriveArgon2id(pw, salt, { m, t, p });
     const ms = Date.now() - start;
     times.push(ms);
-    console.info(`[everwilt] argon2id m=${m} t=${t} p=${p} took ${ms} ms`);
+    console.info(`[everwilt] argon2id engine=${engine} m=${m} t=${t} p=${p} took ${ms} ms`);
     return key;
   };
 }
