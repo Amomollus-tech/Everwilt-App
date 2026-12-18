@@ -4,6 +4,9 @@ name: Android preview checks
 on:
   push:
     branches: [main, 'app/**']
+    # Owner test builds: pushing a preview-* tag builds, runs the emulator
+    # suite and, only if everything passes, attaches the APK to a prerelease.
+    tags: ['preview-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -176,3 +179,36 @@ jobs:
           path: emulator-shots
           if-no-files-found: ignore
           retention-days: 7
+
+  publish-preview:
+    # Owner-requested test downloads only (private repo prerelease).
+    # Debug-key signed; never a production release.
+    if: startsWith(github.ref, 'refs/tags/preview-')
+    needs: [android-apk, android-emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: everwilt-preview-apk
+          path: apk
+      - name: Publish owner test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          f=$(ls apk/*.apk | head -1)
+          cp "$f" "everwilt-$TAG.apk"
+          {
+            echo "**Owner test build. Not a release.** Commit \`${SHA:0:7}\`."
+            echo
+            echo "Install: tap \`everwilt-$TAG.apk\` below on your phone, then allow installing from your browser if Android asks. It installs over earlier test builds and keeps your data."
+            echo
+            echo "Signed with the Android debug key (sideload only). Passed unit tests, typecheck, expo-doctor, native build and the emulator suite before publishing."
+            echo
+            echo "SHA-256: \`$(sha256sum "everwilt-$TAG.apk" | cut -d' ' -f1)\`"
+          } > notes.md
+          gh release create "$TAG" "everwilt-$TAG.apk" --repo "$GITHUB_REPOSITORY" --prerelease --verify-tag --title "Everwilt $TAG (test build)" --notes-file notes.md

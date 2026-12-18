@@ -11,3 +11,7 @@
 For an authorized preview, configure EAS project under the owner's account and run `eas build --platform android --profile preview`. The profile requests an internal APK. EAS project/account/signing and any costs require approval; no credentials in Git. Alternatively build locally from generated native Android project. CI produces a preview APK signed with the Android debug key (not owner signing material). It is for owner sideload testing only; production signing stays with the owner and outside Git/CI logs.
 
 Known accepted risk (Dec 2026): `npm audit` reports moderate/high advisories in build tooling pulled in by Expo/React Native (glob, image-size, postcss, tar). They are not part of the app's runtime bundle. Do not `npm audit fix --force`; take fixes through Expo SDK patch updates.
+
+## Owner test builds
+
+At the owner's request (2026-12-17), pushing a `preview-*` tag publishes a **prerelease** in this private repo with the debug-signed APK attached, only after unit tests, typecheck, doctor, native build and the emulator suite pass. These are test builds for the owner's own phone, not releases. Production signing and real releases remain owner-only.
