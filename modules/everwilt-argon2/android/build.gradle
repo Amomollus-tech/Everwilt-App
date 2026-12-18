@@ -17,5 +17,5 @@ android {
 dependencies {
   // Argon2id reference implementation (RFC 9106). Same output as @noble/hashes;
   // cross-checked at runtime before use.
-  implementation 'org.bouncycastle:bcprov-jdk18on:1.79'
+  implementation 'org.bouncycastle:bcprov-jdk15to18:1.79'
 }
