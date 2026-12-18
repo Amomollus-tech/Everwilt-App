@@ -146,3 +146,11 @@ test('garbage bytes (stand-in for ciphertext) give SQLite "not a database"', wit
   try { const db = rawNodeDb(path); await db.getFirstAsync('SELECT count(*) AS n FROM sqlite_master'); } catch (e) { outcome = e; }
   assert.ok(isNotADatabaseError(outcome), String(outcome));
 }));
+
+test('a failed rollback surfaces as TransactionRollbackError (state unknown)', async () => {
+  const { serialAdapter, TransactionRollbackError } = await import('../src/sqlAdapter.ts');
+  const raw = rawNodeDb();
+  const failingRollback = { ...raw, execAsync: async (sql: string) => { if (sql === 'ROLLBACK') throw new Error('disk gone'); return raw.execAsync(sql); } };
+  const db = serialAdapter(failingRollback);
+  await assert.rejects(db.transaction(async () => { throw new Error('boom'); }), TransactionRollbackError);
+});

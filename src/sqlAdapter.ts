@@ -15,6 +15,19 @@ export interface RawAsyncDb {
  * connection. Deliberately avoids expo-sqlite's withExclusiveTransactionAsync,
  * which opens a second connection that would not carry the SQLCipher key.
  */
+/**
+ * The transaction failed AND its rollback failed: the database state is unknown.
+ * Callers must not report "unchanged" after this.
+ */
+export class TransactionRollbackError extends Error {
+  readonly original: unknown;
+  constructor(original: unknown, rollbackError: unknown) {
+    super('Transaction failed and could not be rolled back', { cause: rollbackError });
+    this.name = 'TransactionRollbackError';
+    this.original = original;
+  }
+}
+
 export function serialAdapter(db: RawAsyncDb): SqlDatabase {
   const direct: SqlDatabase = {
     getFirst: <T>(sql: string, ...params: SqlValue[]) => db.getFirstAsync<T>(sql, ...params),
@@ -41,7 +54,7 @@ export function serialAdapter(db: RawAsyncDb): SqlDatabase {
         await fn(direct);
         await db.execAsync('COMMIT');
       } catch (e) {
-        try { await db.execAsync('ROLLBACK'); } catch { /* original error wins */ }
+        try { await db.execAsync('ROLLBACK'); } catch (rollbackError) { throw new TransactionRollbackError(e, rollbackError); }
         throw e;
       }
     }),

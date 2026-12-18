@@ -33,10 +33,14 @@ export const copy = {
   forgotten: 'Everwilt cannot reset a backup passphrase. Try another backup whose passphrase you know. If you can still open your records, create a new backup.',
   fileGone: 'This file is no longer accessible. Choose it again.',
   uncertain: 'Everwilt could not confirm that restoration finished safely. Your data may still be recoverable. Do not uninstall or clear app data.',
+  savedUnrecorded: 'The backup file was saved and checked, but Everwilt could not record the backup time on this phone.',
+  tooLargeToBackUp: 'Your data is larger than one backup file can hold. Remove some records, then try again.',
+  unknownSize: 'Everwilt could not check this file’s size, so it was not opened. Copy the file to your phone (for example, Documents) and choose it from there.',
 } as const;
 
 /** Errors from choosing/decrypting/validating a file. Nothing has been written at that stage. */
 export function openErrorMessage(e: unknown): string {
+  if (e instanceof Error && e.name === 'UnknownSizeError') return `${copy.unknownSize} ${UNCHANGED}`;
   if (!(e instanceof BackupError)) return `This backup could not be opened. ${UNCHANGED}`;
   switch (e.code) {
     case 'wrong-passphrase-or-damaged': return `This backup could not be opened. Check the passphrase or choose another backup file. ${UNCHANGED}`;
@@ -55,5 +59,6 @@ export function openErrorMessage(e: unknown): string {
 /** Errors from creating a backup; current records are only read. */
 export function createErrorMessage(e: unknown): string {
   if (e instanceof BackupError && e.code === 'weak-passphrase') return copy.tooShort;
+  if (e instanceof BackupError && e.code === 'too-large') return copy.tooLargeToBackUp;
   return 'A consistent backup could not be created. Your existing records remain available.';
 }

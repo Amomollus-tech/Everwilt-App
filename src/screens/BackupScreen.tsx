@@ -7,7 +7,7 @@ import { createBackup, saveBackup, type CreatedBackup } from '../backupService';
 import { Action, Card, styles } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
 
-type Stage = 'form' | 'working' | 'saving' | 'saved' | 'notSaved' | 'unverified' | 'failed';
+type Stage = 'form' | 'working' | 'saving' | 'saved' | 'saved-unrecorded' | 'notSaved' | 'unverified' | 'failed';
 
 export function BackupScreen({ onClose, setBusy }: { onClose: () => void; setBusy: (b: boolean) => void }) {
   usePreventScreenCapture('backup');
@@ -22,7 +22,7 @@ export function BackupScreen({ onClose, setBusy }: { onClose: () => void; setBus
     setBusy(true);
     try {
       const r = await saveBackup(c);
-      setStage(r === 'saved' ? 'saved' : r === 'cancelled' ? 'notSaved' : r);
+      setStage(r === 'cancelled' ? 'notSaved' : r);
     } catch {
       setStage('failed');
     } finally {
@@ -53,15 +53,16 @@ export function BackupScreen({ onClose, setBusy }: { onClose: () => void; setBus
     return <Card><Text accessibilityLiveRegion="polite" style={styles.text}>{stage === 'working' ? copy.preparing : 'Saving encrypted backup…'}</Text></Card>;
   }
   if (stage !== 'form') {
-    const title = stage === 'saved' ? 'Backup saved' : stage === 'notSaved' ? 'Backup not saved' : 'Backup not confirmed';
-    const body = stage === 'saved' ? copy.saved : stage === 'notSaved' ? copy.notSaved : stage === 'unverified' ? copy.unverified : copy.saveFailed;
+    const savedOk = stage === 'saved' || stage === 'saved-unrecorded';
+    const title = savedOk ? 'Backup saved' : stage === 'notSaved' ? 'Backup not saved' : 'Backup not confirmed';
+    const body = stage === 'saved' ? copy.saved : stage === 'saved-unrecorded' ? `${copy.saved} ${copy.savedUnrecorded}` : stage === 'notSaved' ? copy.notSaved : stage === 'unverified' ? copy.unverified : copy.saveFailed;
     return (
       <Card>
         <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
         <Text accessibilityLiveRegion="polite" style={styles.text}>{body}</Text>
-        {stage === 'saved' && created ? <Text style={styles.muted}>{`Preview diagnostic: encrypting took ${(created.kdfMs / 1000).toFixed(1)} s on this phone.`}</Text> : null}
+        {savedOk && created ? <Text style={styles.muted}>{`Preview diagnostic: encrypting took ${(created.kdfMs / 1000).toFixed(1)} s on this phone.`}</Text> : null}
         <View style={styles.actions}>
-          {stage !== 'saved' && created ? <Action label="Choose location again" onPress={() => void save(created)} /> : null}
+          {!savedOk && created ? <Action label="Choose location again" onPress={() => void save(created)} /> : null}
           <Action label="Done" onPress={onClose} />
         </View>
       </Card>

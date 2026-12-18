@@ -3,11 +3,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as LegacyFS from 'expo-file-system/legacy';
 import { getMeta, META_LAST_BACKUP, setMeta } from './appMeta.ts';
 import { base64ToBytes, bytesToBase64 } from './base64.ts';
-import { applySnapshot, createBackupFile, openBackupFile, type Snapshot } from './backupData.ts';
+import { applySnapshot, createBackupFile, currentDigest, dataDigest, openBackupFile, type Snapshot } from './backupData.ts';
 import { BackupError, MAX_FILE, type DeriveKey } from './backupFormat.ts';
 import { deriveArgon2id } from './kdf.ts';
-import { encodePreferences } from './preferences.ts';
-import { readPreferences } from './preferencesStore.ts';
+import { TransactionRollbackError } from './sqlAdapter.ts';
 import { getDatabase, setAsideUnreadableDatabase } from './storage.ts';
 import { APP_VERSION } from './version.ts';
 
@@ -36,12 +35,14 @@ function reuseWithinCreation(inner: DeriveKey): { derive: DeriveKey; dispose: ()
   return {
     derive: async (pw, salt, params) => {
       const id = `${Array.from(salt).join(',')}|${params.m}|${params.t}|${params.p}`;
-      let key = cache.get(id);
-      if (!key) {
-        key = await inner(pw, salt, params);
-        cache.set(id, key.slice());
+      let cached = cache.get(id);
+      if (!cached) {
+        const fresh = await inner(pw, salt, params);
+        cached = fresh.slice();
+        fresh.fill(0); // only the cache copy survives; callers get their own copies
+        cache.set(id, cached);
       }
-      return key.slice();
+      return cached.slice();
     },
     dispose: () => { for (const k of cache.values()) k.fill(0); cache.clear(); },
   };
@@ -78,7 +79,8 @@ export async function createBackup(passphrase: string): Promise<CreatedBackup> {
   }
 }
 
-export type SaveResult = 'saved' | 'cancelled' | 'unverified' | 'failed';
+/** 'saved-unrecorded': the file is written and verified, but the "last backup" time could not be stored. */
+export type SaveResult = 'saved' | 'saved-unrecorded' | 'cancelled' | 'unverified' | 'failed';
 
 /** Android document interface; read back and compare before claiming success. */
 export async function saveBackup(created: CreatedBackup): Promise<SaveResult> {
@@ -98,23 +100,36 @@ export async function saveBackup(created: CreatedBackup): Promise<SaveResult> {
   } catch {
     return 'unverified';
   }
-  await setMeta(await getDatabase(), META_LAST_BACKUP, new Date().toISOString());
+  try {
+    await setMeta(await getDatabase(), META_LAST_BACKUP, new Date().toISOString());
+  } catch {
+    return 'saved-unrecorded';
+  }
   return 'saved';
 }
 
-/** Returns null when the user cancels. The cached copy is removed after reading. */
+export class UnknownSizeError extends Error {
+  constructor() { super('The size of this file could not be checked'); this.name = 'UnknownSizeError'; }
+}
+
+/**
+ * Returns null when the user cancels. Reads the file in place (no copy into app
+ * storage) and only after its size is known to be within the backup limit.
+ */
 export async function pickBackupFile(): Promise<Uint8Array | null> {
-  const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
+  const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: false, multiple: false });
   if (r.canceled || !r.assets?.length) return null;
   const a = r.assets[0];
-  try {
-    if (typeof a.size === 'number' && a.size > MAX_FILE) throw new BackupError('too-large', 'File too large');
-    const info = await LegacyFS.getInfoAsync(a.uri);
-    if (info.exists && 'size' in info && typeof info.size === 'number' && info.size > MAX_FILE) throw new BackupError('too-large', 'File too large');
-    return base64ToBytes(await LegacyFS.readAsStringAsync(a.uri, { encoding: LegacyFS.EncodingType.Base64 }));
-  } finally {
-    await LegacyFS.deleteAsync(a.uri, { idempotent: true }).catch(() => undefined);
+  let size = typeof a.size === 'number' ? a.size : null;
+  if (size === null) {
+    const info = await LegacyFS.getInfoAsync(a.uri).catch(() => null);
+    if (info && info.exists && 'size' in info && typeof info.size === 'number') size = info.size;
   }
+  if (size === null) throw new UnknownSizeError();
+  if (size > MAX_FILE) throw new BackupError('too-large', 'File too large');
+  const encoded = await LegacyFS.readAsStringAsync(a.uri, { encoding: LegacyFS.EncodingType.Base64 });
+  if (encoded.length > Math.ceil(MAX_FILE / 3) * 4 + 4) throw new BackupError('too-large', 'File too large');
+  return base64ToBytes(encoded);
 }
 
 export async function openBackup(bytes: Uint8Array, passphrase: string): Promise<Snapshot> {
@@ -123,19 +138,18 @@ export async function openBackup(bytes: Uint8Array, passphrase: string): Promise
 
 export type RestoreOutcome = 'restored' | 'failed-unchanged' | 'uncertain';
 
-/** Normal restore into the open database; reports "unchanged" only after checking. */
+/**
+ * Normal restore into the open database. "Unchanged" is reported only when a
+ * digest of ALL records matches the one taken before; a failed rollback is uncertain.
+ */
 export async function restoreSnapshot(snapshot: Snapshot): Promise<RestoreOutcome> {
   const db = await getDatabase();
-  const before = await db.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
+  const before = await currentDigest(db);
   try {
     await applySnapshot(db, snapshot);
-  } catch {
-    try {
-      const after = await db.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
-      return (after?.value ?? null) === (before?.value ?? null) ? 'failed-unchanged' : 'uncertain';
-    } catch {
-      return 'uncertain';
-    }
+  } catch (e) {
+    if (e instanceof TransactionRollbackError) return 'uncertain';
+    try { return (await currentDigest(db)) === before ? 'failed-unchanged' : 'uncertain'; } catch { return 'uncertain'; }
   }
   return (await verifyRestored(snapshot)) ? 'restored' : 'uncertain';
 }
@@ -152,9 +166,5 @@ export async function restoreIntoFreshDatabase(snapshot: Snapshot): Promise<Rest
 }
 
 async function verifyRestored(snapshot: Snapshot): Promise<boolean> {
-  const db = await getDatabase();
-  const row = await db.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
-  if ((row?.value ?? null) !== snapshot.data.preferences) return false;
-  if (snapshot.data.preferences !== null) encodePreferences(await readPreferences(db));
-  return true;
+  try { return (await currentDigest(await getDatabase())) === dataDigest(snapshot.data); } catch { return false; }
 }

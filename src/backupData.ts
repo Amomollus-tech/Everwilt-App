@@ -1,5 +1,6 @@
 import type { SqlDatabase } from './db.ts';
-import { BackupError, decryptBackup, encryptBackup, type DeriveKey, type KdfPolicy } from './backupFormat.ts';
+import { sha256 } from '@noble/hashes/sha2';
+import { BackupError, decryptBackup, encryptBackup, MAX_FILE, MAX_HEADER, type DeriveKey, type KdfPolicy } from './backupFormat.ts';
 import { exportCalendar, fromRow, MAX_EVENTS, type CalendarExceptionRow, type CalendarRow } from './calendar/store.ts';
 import { exportLibrary, LibraryDataError, replaceLibrary, validateLibraryExport, type LibraryExport } from './library/store.ts';
 import { decodePreferences } from './preferences.ts';
@@ -157,14 +158,61 @@ export async function applySnapshot(db: SqlDatabase, snap: Snapshot): Promise<vo
       'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll');
     const c = snap.counts;
     if (check?.p !== c.preferences || check.e !== c.calendarEvents || check.x !== c.calendarExceptions || check.le !== c.libraryEntries || check.lt !== c.libraryTags || check.ll !== c.libraryLinks) throw new Error('Restore verification failed');
+    // Exact equality of every authoritative record, not just counts.
+    if (canonicalData(await readCurrentData(tx)) !== canonicalData(snap.data)) throw new Error('Restore verification failed: records differ');
   });
 }
+
+const EXCEPTION_COLUMNS = ['series_id', 'original_key', 'kind', 'replacement_id'] as const;
+const ENTRY_COLUMNS = ['id', 'title', 'summary', 'notes', 'source_label', 'source_url', 'created_at', 'updated_at', 'revision'] as const;
+
+function pick<T extends readonly string[]>(row: Record<string, unknown>, cols: T): unknown[] {
+  return cols.map(c => row[c] ?? null);
+}
+function sortBy<T>(rows: T[], key: (r: T) => string): T[] {
+  return [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
+/** Deterministic serialization of all authoritative data (no metadata, no derived keys). */
+export function canonicalData(d: Snapshot['data']): string {
+  const r = (x: unknown) => x as Record<string, unknown>;
+  return JSON.stringify({
+    preferences: d.preferences,
+    calendarEvents: sortBy(d.calendar.events, e => e.id).map(e => pick(r(e), EVENT_COLUMNS)),
+    calendarExceptions: sortBy(d.calendar.exceptions, x => `${x.series_id}\u0000${x.original_key}`).map(x => pick(r(x), EXCEPTION_COLUMNS)),
+    libraryEntries: sortBy(d.library.entries, e => e.id).map(e => pick(r(e), ENTRY_COLUMNS)),
+    libraryTags: sortBy(d.library.tags, t => t.id).map(t => [t.id, t.label]),
+    libraryLinks: sortBy(d.library.links, l => `${l.entry_id}\u0000${l.tag_id}`).map(l => [l.entry_id, l.tag_id]),
+  });
+}
+
+export function dataDigest(d: Snapshot['data']): string {
+  return Array.from(sha256(new TextEncoder().encode(canonicalData(d))), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Everything currently stored, read inside the caller's transaction. */
+export async function readCurrentData(tx: SqlDatabase): Promise<Snapshot['data']> {
+  const row = await tx.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
+  return { preferences: row?.value ?? null, calendar: await exportCalendar(tx), library: await exportLibrary(tx) };
+}
+
+/** Consistent digest of current data (one read transaction). */
+export async function currentDigest(db: SqlDatabase): Promise<string> {
+  let d: Snapshot['data'] | undefined;
+  await db.transaction(async tx => { d = await readCurrentData(tx); });
+  return dataDigest(d!);
+}
+
+/** Largest plaintext snapshot that still fits the encrypted container (64 MiB) with header and tag. */
+export const MAX_SNAPSHOT_BYTES = MAX_FILE - MAX_HEADER - 12 - 16;
 
 export type CryptoDeps = { random: (n: number) => Uint8Array; derive?: DeriveKey; policy?: KdfPolicy; kdf?: { m: number; t: number; p: number } };
 
 export async function createBackupFile(db: SqlDatabase, passphrase: string, meta: BackupMeta, deps: CryptoDeps): Promise<{ bytes: Uint8Array; snapshot: Snapshot }> {
   const snapshot = await buildSnapshot(db, meta);
-  const bytes = await encryptBackup(new TextEncoder().encode(JSON.stringify(snapshot)), passphrase, deps);
+  const plaintext = new TextEncoder().encode(JSON.stringify(snapshot));
+  if (plaintext.length > MAX_SNAPSHOT_BYTES) throw new BackupError('too-large', 'Your data is larger than one backup file can hold');
+  const bytes = await encryptBackup(plaintext, passphrase, deps);
   // Prove the file we are about to hand over actually opens (export validation).
   const roundTrip = parseSnapshot(await decryptBackup(bytes, passphrase, deps));
   if (roundTrip.exportId !== snapshot.exportId) throw new Error('Backup verification failed');

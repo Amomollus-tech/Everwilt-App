@@ -96,3 +96,35 @@ test('library round-trips in backups; v2 (pre-library) backups restore an empty 
   bad.data.library.links.push({ entry_id: 'ghost', tag_id: 't1' }); bad.counts.libraryLinks++;
   assert.equal(await code(() => parseSnapshot(enc(bad))), 'invalid-contents');
 });
+
+test('restore digest covers every module, not just preferences', async () => {
+  const { currentDigest, dataDigest, readCurrentData } = await import('../src/backupData.ts');
+  const a = await populated();
+  const b = await populated();
+  assert.equal(await currentDigest(a), await currentDigest(b)); // same content -> same digest
+  await createEvent(b, { kind: 'timed', title: 'Extra', startLocal: '2027-02-11T09:00', tz: NY, durationMin: 30 }, { id: 'zz', now: NOW });
+  assert.notEqual(await currentDigest(a), await currentDigest(b)); // identical preferences, different calendar
+  // digest of a snapshot equals digest of the database it came from, regardless of row key order
+  const snap = await buildSnapshot(b, meta());
+  const shuffled = structuredClone(snap);
+  shuffled.data.calendar.events.reverse();
+  shuffled.data.calendar.events = shuffled.data.calendar.events.map(e => Object.fromEntries(Object.entries(e).reverse()) as typeof e);
+  assert.equal(dataDigest(shuffled.data), await currentDigest(b));
+  let current: unknown;
+  await b.transaction(async tx => { current = await readCurrentData(tx); });
+  assert.equal(dataDigest(current as typeof snap.data), dataDigest(snap.data));
+});
+
+test('applySnapshot verifies exact records and rolls back on mismatch', async () => {
+  const { currentDigest } = await import('../src/backupData.ts');
+  const src = await populated();
+  const snap = await buildSnapshot(src, meta());
+  const dst = await populated();
+  await createEvent(dst, { kind: 'allday', title: 'Keep me', startDate: '2027-03-01', spanDays: 1 }, { id: 'keep', now: NOW });
+  const before = await currentDigest(dst);
+  // A snapshot whose library entry can't round-trip exactly (revision as string) must not leave partial state.
+  const bad = structuredClone(snap) as unknown as Record<string, any>;
+  bad.data.calendar.events[0].revision = '1';
+  await assert.rejects(applySnapshot(dst, bad as unknown as Snapshot));
+  assert.equal(await currentDigest(dst), before);
+});
