@@ -237,7 +237,8 @@ def backup_and_restore():
 
     step("restore: change layout, then restore the backup")
     tap(scroll_to(desc="Show Overview", up=True))
-    scroll_to(text="Overview", up=True)
+    time.sleep(1)  # let the save land before looking for the new heading
+    wait_any([{"text": "Overview"}], timeout=10)
     tap(scroll_to(desc="Restore from backup"))
     tap(wait_for(desc="Choose backup"))
     i, _ = wait_any([{"text": name}, {"desc": "Show roots"}], timeout=30)
@@ -272,20 +273,29 @@ def backup_and_restore():
     check_no_crash()
 
 
+def report_wiltglass_perf():
+    log = adb("logcat", "-d", "-s", "ReactNativeJS:V", check=False)
+    for l in log.splitlines():
+        if "wiltglass getState" in l:
+            print("  perf:", l.split("[everwilt]", 1)[-1].strip())
+
+
 def wiltglass():
     step("wiltglass: open from dashboard widget, start, beats advance")
     tap(scroll_to(desc="Open Wiltglass"))
     wait_for(text="Digital Wiltglass")
     tap(scroll_to(desc="Start"))
+    wait_any([{"desc": "Pause"}], timeout=20)
     time.sleep(5)
-    n = scroll_to(prefix="Beats this session: ")
+    n = scroll_to(prefix="Beats this session: ", max_swipes=10)
     text = n.get("text")
     print("  ", text)
+    report_wiltglass_perf()
     beats = int(re.search(r"Beats this session: (\d+)", text).group(1))
     if beats < 5:
         raise AssertionError(f"Expected beats to advance at 120 BPM, got {beats}")
     step("wiltglass: pause, resume, stop")
-    tap(scroll_to(up=True, desc="Pause"))
+    tap(scroll_to(up=True, desc="Pause", max_swipes=10))
     scroll_to(prefix="Elapsed ")
     wait_any([{"prefix": "Elapsed "}], timeout=5)
     paused = find(nodes(), prefix="Elapsed ")

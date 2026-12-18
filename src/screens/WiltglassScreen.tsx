@@ -51,24 +51,27 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     void (async () => { try { await saveInstrumentSettings(await getDatabase(), settings); } catch { /* non-fatal */ } })();
   }, [settings]);
 
-  // Visual phase comes from the native audio clock, polled once per frame while running.
+  // Visual phase comes from the native audio clock: ~30 Hz while playing, 2 Hz when idle.
   useEffect(() => {
     const eng = engine;
     if (!eng) return;
-    let raf = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let last = '';
+    let samples = 0, total = 0;
     const tick = () => {
+      const t0 = Date.now();
       const st = eng.getState();
+      if (samples < 60) { total += Date.now() - t0; if (++samples === 60) console.info(`[everwilt] wiltglass getState avg ${(total / 60).toFixed(2)} ms`); }
       const lit = traceIndex(st.beat, st.phase);
       const key = `${st.running}|${st.paused}|${st.beat}|${lit}|${Math.floor(st.activeMs / 1000)}|${st.endReason}`;
       if (key !== last) {
         last = key;
         setState({ running: st.running, paused: st.paused, beat: st.beat, activeMs: st.activeMs, primaryCount: st.primaryCount, underruns: st.underruns, endReason: st.endReason, lit });
       }
-      raf = requestAnimationFrame(tick);
+      timer = setTimeout(tick, st.running && !st.paused ? 33 : 500);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    tick();
+    return () => { if (timer) clearTimeout(timer); };
   }, []);
 
   const apply = (next: InstrumentSettings) => {
@@ -147,7 +150,7 @@ const s = StyleSheet.create({
   traceVertical: { flexDirection: 'column', height: 220, alignSelf: 'center' },
   traceReduced: { alignItems: 'center', paddingVertical: space.md },
   light: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.borderInteractive, backgroundColor: colors.bg },
-  lightOn: { backgroundColor: colors.accent, borderColor: colors.focus, shadowColor: colors.accent2, shadowOpacity: 0.9, shadowRadius: 10, elevation: 6 },
+  lightOn: { backgroundColor: colors.accent, borderColor: colors.accent2, borderWidth: 3 },
   tempoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xxs },
   bpmBox: { alignItems: 'center', minWidth: 72 },
   bpm: { color: colors.accent, ...font.stat },
