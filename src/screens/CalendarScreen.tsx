@@ -1,3 +1,4 @@
+import { EmptyEmblem } from '../ui/ornaments';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -162,7 +163,7 @@ export function CalendarScreen() {
 
       {occ === null && !error ? <Text style={ui.muted}>Loading calendar…</Text> : null}
       {occ !== null && agenda.length === 0 ? (
-        <Card><Text style={ui.text}>{mode === 'agenda' ? 'No events in the next 31 days.' : `No events on ${dateLabel(selected)}.`}</Text></Card>
+        <Card><EmptyEmblem size={64} /><Text style={ui.text}>{mode === 'agenda' ? 'No events in the next 31 days.' : `No events on ${dateLabel(selected)}.`}</Text></Card>
       ) : null}
       {agenda.map(day => (
         <Card key={formatDate(day.date)}>

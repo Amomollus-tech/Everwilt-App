@@ -1,3 +1,4 @@
+import { EmptyEmblem } from '../ui/ornaments';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedFolder, type SeedScan } from '../seed/seed';
@@ -38,7 +39,7 @@ export function SeedSpikeCard() {
       <Text accessibilityRole="header" style={ui.heading}>Media folders (test)</Text>
       <Text style={ui.muted}>Preview of Blighted Seed folder access. Everwilt only reads the folders you pick and never changes or copies your files. Nothing is added to your records yet.</Text>
       {problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : null}
-      {folders.length === 0 ? <Text style={ui.text}>No media folders connected.</Text> : folders.map((f, i) => {
+      {folders.length === 0 ? <><EmptyEmblem size={64} /><Text style={ui.text}>No media folders connected.</Text></> : folders.map((f, i) => {
         const r = scans[f.uri];
         const label = f.name ?? `Folder ${i + 1}`;
         return (

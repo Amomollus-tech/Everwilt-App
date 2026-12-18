@@ -81,3 +81,16 @@ Settings shows a preview-only "Media folders (test)" card. Media3 playback is th
 next spike step, measured separately (APK size, R8, focus handoff) before any
 owner decision. Not yet covered: survival across a device reboot (emulator
 covers force-stop/relaunch) and reinstall (grants are lost by design; relink).
+
+## D-ART-1 Living Grimoire ornaments (owner-approved C8 art)
+
+ChatGPT extracted the owner's final concept sheet into five transparent WebP
+assets (`assets/everwilt/webp`, from `app/foundation` @ b85a3c1). Placement (lead
+call within the C7 rules): card corner beside the screen title; section divider
+at the top of the dashboard; selected-state bloom above the selected tab's label
+(selection is still carried by the gold bar, label weight and accessibility
+state); tab ornament as a finial on the tab bar; empty-state emblem on genuine
+empty states (library, calendar, presets, media folders) only, never on errors
+or loading. All ornaments are hidden from accessibility, not touchable, and
+dropped at font scale ≥ 1.5 or widths under 340 dp. They are raster art, so very
+small sizes (the 16 dp bloom) are a readability check for the owner's device.

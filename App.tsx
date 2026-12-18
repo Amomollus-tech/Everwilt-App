@@ -1,3 +1,4 @@
+import { Ornament, useOrnamentsVisible } from './src/ui/ornaments';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as ScreenCapture from 'expo-screen-capture';
@@ -155,6 +156,7 @@ function Screen() {
     return () => handler.remove();
   }, [tab, sub, forgot]);
 
+  const ornaments = useOrnamentsVisible();
   const cover = locked || !lockKnown;
   // Until the first unlock there is nothing to preserve, so nothing is rendered behind the lock at all.
   // After that, covered screens stay mounted (drafts, pickers, audio) but are taken out of layout.
@@ -177,10 +179,13 @@ function Screen() {
       <StatusBar barStyle="light-content" />
       {renderMain ? (
       <View style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} pointerEvents={cover ? 'none' : 'auto'}>
-      <View style={styles.header}>
-        <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
-        <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
-        <Text style={ui.muted}>Demonstration data only</Text>
+      <View style={[styles.header, ornaments && styles.headerRow]}>
+        {ornaments ? <Ornament name="cardCorner" height={64} style={styles.headerCorner} /> : null}
+        <View style={styles.headerText}>
+          <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
+          <Text style={ui.muted}>Demonstration data only</Text>
+        </View>
       </View>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {error && needsPrefs && !sub ? (
@@ -196,6 +201,7 @@ function Screen() {
         {body}
       </ScrollView>
       <View accessibilityRole="tablist" style={styles.nav}>
+        {ornaments ? <View style={styles.navFinial} pointerEvents="none"><Ornament name="tab" height={30} /></View> : null}
         {tabs.map(t => (
           <Pressable
             key={t.id}
@@ -206,6 +212,8 @@ function Screen() {
             style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
           >
             <View style={[styles.indicator, tab === t.id && styles.indicatorOn]} />
+            {/* Selection is carried by the gold bar, weight and accessibility state; the bloom only decorates it. */}
+            {ornaments && tab === t.id ? <Ornament name="bloom" height={16} style={styles.tabBloom} /> : null}
             <Text style={[styles.tabText, tab === t.id && styles.tabTextSelected]}>{t.label}</Text>
           </Pressable>
         ))}
@@ -256,6 +264,11 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },
   nav: { flexDirection: 'row', minHeight: navMinHeight, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.panel },
+  navFinial: { position: 'absolute', top: -22, left: 0, right: 0, alignItems: 'center' },
+  tabBloom: { marginBottom: 2 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  headerCorner: { marginLeft: -space.xs },
+  headerText: { flex: 1, gap: space.xxs },
   tab: { flex: 1, minHeight: Math.max(minTouch, navMinHeight), alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxs, paddingVertical: space.xs },
   tabPressed: { backgroundColor: colors.elevated },
   // Selected state is shown by a gold bar and heavier, brighter label, not colour alone.

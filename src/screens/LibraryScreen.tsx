@@ -1,3 +1,4 @@
+import { EmptyEmblem } from '../ui/ornaments';
 import { RecordsBudgetError } from '../budget';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -89,6 +90,7 @@ export function LibraryScreen() {
       {items === null && !error ? <Text style={ui.muted}>Loading library…</Text> : null}
       {items && items.length === 0 ? (
         <Card>
+          {!filtering ? <EmptyEmblem /> : null}
           <Text style={ui.heading}>{filtering ? 'No matching entries' : 'Your library is empty'}</Text>
           <Text style={ui.muted}>{filtering ? 'Try another search or clear your filters.' : 'Add a note or reference to keep it here.'}</Text>
           {filtering ? <Action label="Clear search and filters" onPress={() => { setQuery(''); setTagFilter([]); }} /> : <Action label="Add entry" onPress={() => setView({ kind: 'edit', entry: null })} />}

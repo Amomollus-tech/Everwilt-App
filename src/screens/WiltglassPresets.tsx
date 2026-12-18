@@ -1,3 +1,4 @@
+import { EmptyEmblem } from '../ui/ornaments';
 import * as Crypto from 'expo-crypto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
@@ -136,6 +137,7 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
           ) : presets === null ? <Text accessibilityLiveRegion="polite" style={ui.muted}>Loading presets…</Text>
           : presets.length === 0 ? (
             <>
+              <EmptyEmblem size={64} />
               <Text style={ui.text}>No saved presets yet.</Text>
               <Text style={ui.muted}>Save your current instrument settings to reuse them.</Text>
             </>

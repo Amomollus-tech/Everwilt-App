@@ -1,0 +1,76 @@
+{
+  "source": "approved-concept-sheet.png",
+  "method": "native-resolution extraction; black matte estimated from source, no generative redraw",
+  "assets": [
+    {
+      "name": "card-corner",
+      "png": "png/card-corner.png",
+      "webp": "webp/card-corner.webp",
+      "width": 519,
+      "height": 511,
+      "source_bounds": [
+        66,
+        14,
+        569,
+        509
+      ],
+      "transparent_padding_px": 8
+    },
+    {
+      "name": "section-divider",
+      "png": "png/section-divider.png",
+      "webp": "webp/section-divider.webp",
+      "width": 1046,
+      "height": 292,
+      "source_bounds": [
+        606,
+        127,
+        1636,
+        403
+      ],
+      "transparent_padding_px": 8
+    },
+    {
+      "name": "selected-state-bloom",
+      "png": "png/selected-state-bloom.png",
+      "webp": "webp/selected-state-bloom.webp",
+      "width": 476,
+      "height": 409,
+      "source_bounds": [
+        90,
+        437,
+        550,
+        830
+      ],
+      "transparent_padding_px": 8
+    },
+    {
+      "name": "tab-ornament",
+      "png": "png/tab-ornament.png",
+      "webp": "webp/tab-ornament.webp",
+      "width": 569,
+      "height": 301,
+      "source_bounds": [
+        613,
+        543,
+        1166,
+        828
+      ],
+      "transparent_padding_px": 8
+    },
+    {
+      "name": "empty-state-emblem",
+      "png": "png/empty-state-emblem.png",
+      "webp": "webp/empty-state-emblem.webp",
+      "width": 331,
+      "height": 395,
+      "source_bounds": [
+        1258,
+        451,
+        1573,
+        830
+      ],
+      "transparent_padding_px": 8
+    }
+  ]
+}
