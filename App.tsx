@@ -20,6 +20,8 @@ import { Action, Card, styles as ui } from './src/ui/components';
 
 function Screen() {
   const [tab, setTab] = useState<TabId>(homeTab);
+  const [tabVisits, setTabVisits] = useState(0);
+  useEffect(() => { setTabVisits(v => v + 1); }, [tab]);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
   const [corrupt, setCorrupt] = useState(false);
@@ -107,7 +109,7 @@ function Screen() {
   else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <PlaceholderScreen title="Library" plan="Planned: neutral reference entries you can add and edit (APP05)." />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
-  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} />;
+  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} />;
   else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} />;
 
   return (

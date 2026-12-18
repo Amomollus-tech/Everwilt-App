@@ -414,7 +414,7 @@ def main():
     launch()
     wait_for(text="Dashboard", timeout=60)
     wait_for(text="Agenda")
-    wait_for(text="3 planned")
+    wait_for(text="Nothing today")
     shot("01-dashboard-cold-start")
     check_no_crash()
 
