@@ -479,9 +479,9 @@ def seed_spike():
     import struct, tempfile, wave
     step("seed: synthetic tone in Music, pick the folder, count media")
     tmp = os.path.join(tempfile.mkdtemp(), "tone.wav")
-    with wave.open(tmp, "wb") as w:  # 6 s square-ish tone at 8 kHz, synthetic
+    with wave.open(tmp, "wb") as w:  # 30 s square-ish tone at 8 kHz, synthetic (long enough to outlast the handoff steps)
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
-        w.writeframes(b"".join(struct.pack("<h", 3000 if (i // 9) % 2 else -3000) for i in range(48000)))
+        w.writeframes(b"".join(struct.pack("<h", 3000 if (i // 9) % 2 else -3000) for i in range(240000)))
     adb("shell", "mkdir", "-p", "/sdcard/Music/EverwiltTest")
     adb("push", tmp, "/sdcard/Music/EverwiltTest/tone.wav")
     tap(wait_for(desc="Settings"))
@@ -525,6 +525,7 @@ def seed_spike():
     print("  Wiltglass widget after media started:", w.get("text"))
     tap(wait_for(desc="Settings"))
     tap(next_node_with_desc_prefix("Stop playback", swipes=12))
+    scroll_to(text="Player: Not playing.", max_swipes=6)
     step("seed: folder access survives force-stop and relaunch")
     adb("shell", "am", "force-stop", PKG)
     launch()
