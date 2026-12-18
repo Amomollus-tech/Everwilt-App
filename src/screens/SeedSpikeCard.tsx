@@ -16,19 +16,20 @@ export function SeedSpikeCard() {
   }, []);
   useEffect(refresh, [refresh]);
 
-  if (!seed) return null;
+  const native = seed;
+  if (!native) return null;
 
   const add = async () => {
     setBusy(true); setProblem('');
-    try { await seed.pickFolder(); refresh(); } catch (e) { setProblem(seedErrorMessage(e)); } finally { setBusy(false); }
+    try { await native.pickFolder(); refresh(); } catch (e) { setProblem(seedErrorMessage(e)); } finally { setBusy(false); }
   };
   const scan = async (f: SeedFolder) => {
     setScans(s => ({ ...s, [f.uri]: 'scanning' })); setProblem('');
-    try { const r = await seed.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS); setScans(s => ({ ...s, [f.uri]: r })); }
+    try { const r = await native.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS); setScans(s => ({ ...s, [f.uri]: r })); }
     catch (e) { setScans(s => { const n = { ...s }; delete n[f.uri]; return n; }); setProblem(seedErrorMessage(e)); }
   };
   const release = (f: SeedFolder) => {
-    try { seed.release(f.uri); } catch (e) { setProblem(seedErrorMessage(e)); }
+    try { native.release(f.uri); } catch (e) { setProblem(seedErrorMessage(e)); }
     refresh();
   };
 
