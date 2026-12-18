@@ -211,7 +211,7 @@ test('v4: Wiltglass settings and presets round-trip; older backups reset them; d
   await setMeta(src, SETTINGS_KEY, JSON.stringify(slow));
   const { bytes } = await createBackupFile(src, PASS, meta(), deps);
   const snap = await openBackupFile(bytes, PASS, deps);
-  assert.equal(snap.recordSchemaVersion, 4);
+  assert.equal(snap.recordSchemaVersion, 5);
   assert.deepEqual([snap.counts.wiltglassSettings, snap.counts.wiltglassPresets], [1, 1]);
   const dst = await populated();
   await createPreset(dst, 'Will be replaced', DEFAULT_SETTINGS, { id: 'gone', now: NOW });
@@ -234,4 +234,28 @@ test('v4: Wiltglass settings and presets round-trip; older backups reset them; d
   const bad2 = structuredClone(snap) as unknown as Record<string, any>;
   bad2.data.wiltglass.presets[0].settings.beatsPerBar = 3; // R7 needs even beats
   assert.equal(await code(() => parseSnapshot(enc(bad2))), 'invalid-contents');
+});
+
+test('v5: Blighted Seed records round-trip without folder access; older backups clear them', async () => {
+  const { addSource, commitScan, exportSeed, listItems } = await import('../src/seed/store.ts');
+  const { currentDigest } = await import('../src/backupData.ts');
+  const src = await populated();
+  const sid = await addSource(src, 'content://x/tree/primary%3AMusic', 'Music', { id: 'srcA', now: NOW });
+  await commitScan(src, sid, [{ id: 'doc1', name: 'song.mp3', mime: 'audio/mpeg', size: 10 }], true, { newId: () => 'itemA', now: NOW });
+  const { bytes } = await createBackupFile(src, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  assert.equal(snap.recordSchemaVersion, 5);
+  assert.deepEqual([snap.counts.seedSources, snap.counts.seedItems], [1, 1]);
+  assert.equal(JSON.stringify(snap).includes('content://'), false);
+  const dst = await populated();
+  await applySnapshot(dst, snap);
+  assert.equal(await currentDigest(dst), await currentDigest(src), 'records match; bindings are not records');
+  assert.ok((await listItems(dst)).every(i => !i.linked));
+  const v4 = structuredClone(snap) as unknown as Record<string, any>;
+  v4.recordSchemaVersion = 4; delete v4.data.blightedSeed; delete v4.counts.seedSources; delete v4.counts.seedItems;
+  await applySnapshot(dst, parseSnapshot(enc(v4)));
+  assert.deepEqual(await exportSeed(dst), { sources: [], items: [] });
+  const bad = structuredClone(snap) as unknown as Record<string, any>;
+  bad.data.blightedSeed.items[0].source_id = 'ghost';
+  assert.equal(await code(() => parseSnapshot(enc(bad))), 'invalid-contents');
 });

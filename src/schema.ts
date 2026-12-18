@@ -91,6 +91,48 @@ export const migrations: readonly Migration[] = [
       );
     `),
   },
+  {
+    // Blighted Seed library (ChatGPT C11 §5, slice 2). seed_sources/seed_items are
+    // portable records; *_bindings are device-local access (never exported).
+    version: 6,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS seed_sources (
+        id TEXT PRIMARY KEY NOT NULL,
+        label TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('folder')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1)
+      );
+      CREATE TABLE IF NOT EXISTS seed_items (
+        id TEXT PRIMARY KEY NOT NULL,
+        source_id TEXT,
+        filename TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('audio', 'video', 'unknown')),
+        mime TEXT,
+        size_bytes INTEGER,
+        title TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1)
+      );
+      CREATE INDEX IF NOT EXISTS seed_items_source ON seed_items (source_id, filename, id);
+      CREATE TABLE IF NOT EXISTS seed_source_bindings (
+        source_id TEXT PRIMARY KEY NOT NULL,
+        tree_uri TEXT NOT NULL UNIQUE,
+        scan_generation INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS seed_item_bindings (
+        item_id TEXT PRIMARY KEY NOT NULL,
+        source_id TEXT NOT NULL,
+        document_id TEXT NOT NULL,
+        observed_size INTEGER,
+        scan_generation INTEGER NOT NULL,
+        available INTEGER NOT NULL CHECK (available IN (0, 1)),
+        UNIQUE (source_id, document_id)
+      );
+    `),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

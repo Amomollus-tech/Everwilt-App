@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { MIN_PASSPHRASE } from '../backupFormat';
-import { copy, createErrorMessage } from '../backupCopy';
+import { copy, createErrorMessage, seedBackupNote } from '../backupCopy';
 import { createBackup, saveBackup, type CreatedBackup } from '../backupService';
 import { Action, Card, styles, SectionHeading } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
@@ -74,6 +74,7 @@ export function BackupScreen({ onClose, setBusy }: { onClose: () => void; setBus
         <SectionHeading>Create encrypted backup</SectionHeading>
         <Text style={styles.muted}>{copy.createStart}</Text>
         <Text style={styles.muted}>{copy.destination}</Text>
+        <Text style={styles.muted}>{seedBackupNote}</Text>
       </Card>
       <Card>
         <PassphraseField label="Backup passphrase" value={pass} onChange={setPass} />

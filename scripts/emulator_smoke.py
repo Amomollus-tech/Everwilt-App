@@ -504,6 +504,8 @@ def seed_spike():
     tap(btn)
     found = wait_for(prefix="1 media file found", timeout=30)
     print("  ", found.get("text"))
+    saved = wait_for(prefix="Library: 1 added", timeout=15)  # slice 2: scan becomes a library entry
+    print("  ", saved.get("text"))
     step("seed (Media3 1b): play the file from its content URI")
     tap(next_node_with_desc_prefix("Play first file in ", swipes=4))
     wait_for(text="Player: Playing", timeout=20)

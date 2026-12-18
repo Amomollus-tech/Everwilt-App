@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { usePreventScreenCapture } from 'expo-screen-capture';
-import { compatibilityWarnings, containsSummary, copy, openErrorMessage, replacesWiltglass, stopInstrumentFirst, wiltglassResetAfterRestore } from '../backupCopy';
+import { compatibilityWarnings, containsSummary, copy, openErrorMessage, replacesWiltglass, seedRestoreNote, stopInstrumentFirst, wiltglassResetAfterRestore } from '../backupCopy';
 import { engine, instrumentActive, InstrumentPlayingError } from '../wiltglass/engine';
 import type { Snapshot } from '../backupData';
 import { openBackup, pickBackupFile, restoreIntoFreshDatabase, restoreSnapshot } from '../backupService';
@@ -114,6 +114,7 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
           <Text style={styles.text}>{`Contains: ${contains}`}</Text>
           {warnings.map(w => <Text key={w} style={styles.text}>{w}</Text>)}
           {snap.recordSchemaVersion >= 4 ? <Text style={styles.muted}>{replacesWiltglass}</Text> : null}
+          {snap.recordSchemaVersion >= 5 && snap.counts.seedItems > 0 ? <Text style={styles.muted}>{seedRestoreNote}</Text> : null}
         </Card>
         <Card>
           <SectionHeading plain>{recovery ? copy.recoveryTitle : copy.replaceTitle}</SectionHeading>

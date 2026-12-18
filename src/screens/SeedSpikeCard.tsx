@@ -1,3 +1,7 @@
+import * as Crypto from 'expo-crypto';
+import { RecordsBudgetError } from '../budget';
+import { addSource, commitScan, disconnectSource, SeedLimitError, sourceIdForUri, type ScanCommit } from '../seed/store';
+import { getDatabase } from '../storage';
 import { EmptyEmblem } from '../ui/ornaments';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -14,6 +18,7 @@ export function SeedSpikeCard() {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
+  const [saved, setSaved] = useState<Record<string, ScanCommit>>({});
 
   // Poll the player twice a second only while something has been played.
   useEffect(() => {
@@ -43,8 +48,18 @@ export function SeedSpikeCard() {
   };
   const scan = async (f: SeedFolder) => {
     setScans(s => ({ ...s, [f.uri]: 'scanning' })); setProblem('');
-    try { const r = await native.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS); sessionScans[f.uri] = r; setScans(s => ({ ...s, [f.uri]: r })); }
-    catch (e) { setScans(s => { const n = { ...s }; delete n[f.uri]; return n; }); setProblem(seedErrorMessage(e)); }
+    try {
+      const r = await native.scan(f.uri, SCAN_DEPTH, SCAN_ITEMS);
+      sessionScans[f.uri] = r; setScans(s => ({ ...s, [f.uri]: r }));
+      // Slice 2: what was found becomes library entries. Only a complete scan can mark files missing.
+      const db = await getDatabase();
+      const sid = await addSource(db, f.uri, f.name, { id: Crypto.randomUUID(), now: new Date().toISOString() });
+      const c = await commitScan(db, sid, r.items, !r.truncated && !r.timedOut && r.failedFolders === 0, { newId: () => Crypto.randomUUID(), now: new Date().toISOString() });
+      setSaved(v => ({ ...v, [f.uri]: c }));
+    } catch (e) {
+      setScans(s => { const n = { ...s }; delete n[f.uri]; return n; });
+      setProblem(e instanceof SeedLimitError || e instanceof RecordsBudgetError ? e.message : seedErrorMessage(e));
+    }
   };
   const playFirst = async (f: SeedFolder, r: SeedScan) => {
     const first = r.items[0];
@@ -53,8 +68,14 @@ export function SeedSpikeCard() {
     try { await native.play(f.uri, first.id); setPlayer(await native.playerState()); } catch (e) { setProblem(seedErrorMessage(e)); }
   };
   const stopPlaying = async () => { try { await native.stopPlayback('stopped'); setPlayer(await native.playerState()); } catch { /* shown by next poll */ } };
-  const release = (f: SeedFolder) => {
-    try { native.release(f.uri); delete sessionScans[f.uri]; } catch (e) { setProblem(seedErrorMessage(e)); }
+  const release = async (f: SeedFolder) => {
+    try {
+      // Library entries stay (unlinked) until removed; only this phone's access goes.
+      const db = await getDatabase();
+      const sid = await sourceIdForUri(db, f.uri);
+      if (sid) await disconnectSource(db, sid);
+      native.release(f.uri); delete sessionScans[f.uri];
+    } catch (e) { setProblem(seedErrorMessage(e)); }
     refresh();
   };
 
@@ -71,10 +92,11 @@ export function SeedSpikeCard() {
             <Text style={ui.text}>{f.readable ? label : `${label} (not available — moved, deleted or disconnected)`}</Text>
             {r === 'scanning' ? <Text accessibilityLiveRegion="polite" style={ui.muted}>Looking for audio and video…</Text>
               : r ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{`${r.items.length} media file${r.items.length === 1 ? '' : 's'} found in ${r.foldersVisited} folder${r.foldersVisited === 1 ? '' : 's'}${r.truncated ? ' (stopped at the limit)' : ''}${r.failedFolders ? `, ${r.failedFolders} folder${r.failedFolders === 1 ? '' : 's'} could not be read` : ''}.`}</Text> : null}
+            {saved[f.uri] ? <Text style={ui.muted}>{`Library: ${saved[f.uri]!.added} added, ${saved[f.uri]!.updated} already there${saved[f.uri]!.missing ? `, ${saved[f.uri]!.missing} no longer found` : ''}.`}</Text> : null}
             <View style={ui.actions}>
               <Action label="Count media" a11yLabel={`Count media in ${label}`} disabled={!f.readable || r === 'scanning'} onPress={() => void scan(f)} />
               {r && r !== 'scanning' && r.items.length > 0 ? <Action label="Play first file" a11yLabel={`Play first file in ${label}`} onPress={() => void playFirst(f, r)} /> : null}
-              <Action label="Disconnect" a11yLabel={`Disconnect ${label}`} onPress={() => release(f)} />
+              <Action label="Disconnect" a11yLabel={`Disconnect ${label}`} onPress={() => void release(f)} />
             </View>
           </View>
         );

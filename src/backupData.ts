@@ -6,11 +6,12 @@ import { exportCalendar, fromRow, MAX_EVENTS, type CalendarExceptionRow, type Ca
 import { exportLibrary, LibraryDataError, replaceLibrary, validateLibraryExport, type LibraryExport } from './library/store.ts';
 import { decodePreferences } from './preferences.ts';
 import { schemaVersion } from './schema.ts';
+import { exportSeed, ITEM_COLS as SEED_ITEM_COLS, replaceSeed, SeedDataError, SOURCE_COLS as SEED_SOURCE_COLS, validateSeedExport, type SeedExport } from './seed/store.ts';
 import { exportWiltglass, replaceWiltglass, validateWiltglassExport, WiltglassDataError, type WiltglassExport } from './wiltglass/presets.ts';
 
 /** Version of the logical record layout inside a backup (independent of SQLite schema). */
-/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). 4: + wiltglass (settings, presets). */
-export const RECORD_SCHEMA_VERSION = 4;
+/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). 4: + wiltglass (settings, presets). 5: + blightedSeed (sources, items; never media or folder access). */
+export const RECORD_SCHEMA_VERSION = 5;
 
 export type Snapshot = {
   kind: 'everwilt-logical-backup';
@@ -19,8 +20,8 @@ export type Snapshot = {
   appVersion: string;
   exportId: string;
   exportedAt: string;
-  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] }; library: LibraryExport; wiltglass: WiltglassExport };
-  counts: { preferences: number; calendarEvents: number; calendarExceptions: number; libraryEntries: number; libraryTags: number; libraryLinks: number; wiltglassSettings: number; wiltglassPresets: number };
+  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] }; library: LibraryExport; wiltglass: WiltglassExport; blightedSeed: SeedExport };
+  counts: { preferences: number; calendarEvents: number; calendarExceptions: number; libraryEntries: number; libraryTags: number; libraryLinks: number; wiltglassSettings: number; wiltglassPresets: number; seedSources: number; seedItems: number };
 };
 
 export type BackupMeta = { appVersion: string; exportId: string; exportedAt: string };
@@ -34,16 +35,18 @@ export async function buildSnapshot(db: SqlDatabase, meta: BackupMeta): Promise<
     const calendar = await exportCalendar(tx);
     const library = await exportLibrary(tx);
     const wiltglass = await exportWiltglass(tx);
+    const blightedSeed = await exportSeed(tx);
     snap = {
       kind: 'everwilt-logical-backup',
       recordSchemaVersion: RECORD_SCHEMA_VERSION,
       dbSchemaVersion,
       ...meta,
-      data: { preferences: row?.value ?? null, calendar, library, wiltglass },
+      data: { preferences: row?.value ?? null, calendar, library, wiltglass, blightedSeed },
       counts: {
         preferences: row ? 1 : 0, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length,
         libraryEntries: library.entries.length, libraryTags: library.tags.length, libraryLinks: library.links.length,
         wiltglassSettings: wiltglass.settings ? 1 : 0, wiltglassPresets: wiltglass.presets.length,
+        seedSources: blightedSeed.sources.length, seedItems: blightedSeed.items.length,
       },
     };
   });
@@ -88,6 +91,12 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     try { wiltglass = validateWiltglassExport(data.wiltglass); } catch (e) { if (e instanceof WiltglassDataError) invalid('Wiltglass settings or presets in the backup are invalid'); throw e; }
     if (counts.wiltglassSettings !== (wiltglass.settings ? 1 : 0) || counts.wiltglassPresets !== wiltglass.presets.length) invalid('Wiltglass record count does not match');
   }
+  // Before v5 there was no Blighted Seed module: restoring clears its records (C11 §6).
+  let blightedSeed: SeedExport = { sources: [], items: [] };
+  if (s.recordSchemaVersion >= 5) {
+    try { blightedSeed = validateSeedExport(data.blightedSeed); } catch (e) { if (e instanceof SeedDataError) invalid('Blighted Seed records in the backup are invalid'); throw e; }
+    if (counts.seedSources !== blightedSeed.sources.length || counts.seedItems !== blightedSeed.items.length) invalid('Blighted Seed record count does not match');
+  }
   return {
     kind: 'everwilt-logical-backup',
     recordSchemaVersion: s.recordSchemaVersion,
@@ -95,11 +104,12 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     appVersion: s.appVersion as string,
     exportId: s.exportId as string,
     exportedAt: s.exportedAt as string,
-    data: { preferences: prefs, calendar, library, wiltglass },
+    data: { preferences: prefs, calendar, library, wiltglass, blightedSeed },
     counts: {
       preferences: prefs === null ? 0 : 1, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length,
       libraryEntries: library.entries.length, libraryTags: library.tags.length, libraryLinks: library.links.length,
       wiltglassSettings: wiltglass.settings ? 1 : 0, wiltglassPresets: wiltglass.presets.length,
+      seedSources: blightedSeed.sources.length, seedItems: blightedSeed.items.length,
     },
   };
 }
@@ -174,11 +184,12 @@ export async function applySnapshot(db: SqlDatabase, snap: Snapshot): Promise<vo
     }
     await replaceLibrary(tx, snap.data.library);
     await replaceWiltglass(tx, snap.data.wiltglass);
+    await replaceSeed(tx, snap.data.blightedSeed ?? { sources: [], items: [] });
     await assertWithinBudget(tx); // same ceiling as live writes, so restored data can be backed up again
-    const check = await tx.getFirst<{ p: number; e: number; x: number; le: number; lt: number; ll: number; wp: number }>(
-      'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll, (SELECT count(*) FROM wiltglass_presets) AS wp');
+    const check = await tx.getFirst<{ p: number; e: number; x: number; le: number; lt: number; ll: number; wp: number; ss: number; si: number }>(
+      'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll, (SELECT count(*) FROM wiltglass_presets) AS wp, (SELECT count(*) FROM seed_sources) AS ss, (SELECT count(*) FROM seed_items) AS si');
     const c = snap.counts;
-    if (check?.p !== c.preferences || check.e !== c.calendarEvents || check.x !== c.calendarExceptions || check.le !== c.libraryEntries || check.lt !== c.libraryTags || check.ll !== c.libraryLinks || check.wp !== c.wiltglassPresets) throw new Error('Restore verification failed');
+    if (check?.p !== c.preferences || check.e !== c.calendarEvents || check.x !== c.calendarExceptions || check.le !== c.libraryEntries || check.lt !== c.libraryTags || check.ll !== c.libraryLinks || check.wp !== c.wiltglassPresets || check.ss !== (c.seedSources ?? 0) || check.si !== (c.seedItems ?? 0)) throw new Error('Restore verification failed');
     // Exact equality of every authoritative record, not just counts.
     if (canonicalData(await readCurrentData(tx)) !== canonicalData(snap.data)) throw new Error('Restore verification failed: records differ');
   });
@@ -207,6 +218,9 @@ export function canonicalData(d: Snapshot['data']): string {
     // Missing (pre-v4) and empty Wiltglass data compare equal: both mean defaults and no presets.
     wiltglassSettings: d.wiltglass?.settings ? canonicalSettingsTuple(d.wiltglass.settings) : null,
     wiltglassPresets: sortBy(d.wiltglass?.presets ?? [], p => p.id).map(p => [p.id, p.name, canonicalSettingsTuple(p.settings), p.created_at, p.updated_at, p.revision]),
+    // Missing (pre-v5) and empty Blighted Seed data compare equal. Device-local bindings are not records.
+    seedSources: sortBy(d.blightedSeed?.sources ?? [], x => x.id).map(x => pick(r(x), SEED_SOURCE_COLS)),
+    seedItems: sortBy(d.blightedSeed?.items ?? [], x => x.id).map(x => pick(r(x), SEED_ITEM_COLS)),
   });
 }
 
@@ -221,7 +235,7 @@ export function dataDigest(d: Snapshot['data']): string {
 /** Everything currently stored, read inside the caller's transaction. */
 export async function readCurrentData(tx: SqlDatabase): Promise<Snapshot['data']> {
   const row = await tx.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
-  return { preferences: row?.value ?? null, calendar: await exportCalendar(tx), library: await exportLibrary(tx), wiltglass: await exportWiltglass(tx) };
+  return { preferences: row?.value ?? null, calendar: await exportCalendar(tx), library: await exportLibrary(tx), wiltglass: await exportWiltglass(tx), blightedSeed: await exportSeed(tx) };
 }
 
 /** Consistent digest of current data (one read transaction). */

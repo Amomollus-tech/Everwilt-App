@@ -121,3 +121,18 @@ once on the dashboard. They now live in shared components (`src/ui/components.ts
 The one-off header corner and dashboard divider were removed. All decoration is
 hidden from accessibility and dropped at font scale ≥ 1.5 or widths under 340 dp.
 New screens get the look by using these components.
+
+## D-SEED-2 Blighted Seed library records + logical backup v5 (C11 slice 2)
+
+SQLite schema v6: portable `seed_sources` (logical folder id + label) and
+`seed_items` (filename, kind, MIME, size, optional title); device-local
+`seed_source_bindings` (folder URI, scan generation) and `seed_item_bindings`
+(provider document id, availability). A scan upserts by provider document, so a
+renamed file keeps its entry; only a complete scan (not truncated, timed out or
+with failed folders) marks unseen entries unavailable; nothing is deleted.
+Disconnect keeps entries unlinked; removing an entry never touches the file.
+Backups move to logical records v5 with a `blightedSeed` module (sources, items),
+strictly validated and covered by counts, digest and budget. Folder URIs and
+document ids are never exported; restored entries come back unlinked until the
+folder is picked again (relink is the next slice). Older backups clear the module.
+Collections, pool, playlists, metadata import and the library screen are slice 3.
