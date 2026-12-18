@@ -558,6 +558,28 @@ def seed_spike():
     check_no_crash()
     tap(wait_for(desc="Dashboard"))
 
+
+def seed_library():
+    """C11 slice 2/4: the library entry saved by the folder test was disconnected; reconnect relinks it, then play."""
+    step("seed library: Library tab -> Blighted Seed shows the saved, disconnected folder")
+    tap(wait_for(desc="Library"))
+    tap(wait_for(desc="Blighted Seed media"))
+    entry = next_node_with_desc_prefix("Reconnect ", swipes=6)
+    step("seed library: reconnect matches the entry back to its file (no duplicate)")
+    tap(entry)
+    _, use = wait_any([{"itext": "Use this folder"}], timeout=60)
+    tap(use)
+    _, allow = wait_any([{"itext": "Allow"}], timeout=30)
+    tap(allow)
+    st = wait_for(prefix="0 added, 1 reconnected", timeout=30)
+    print("  ", st.get("text"))
+    step("seed library: play from the list, then stop")
+    tap(next_node_with_desc_prefix("Play tone.wav", swipes=6))
+    scroll_to(text="Playing", up=True, max_swipes=8)
+    tap(next_node_with_desc_prefix("Stop playback", swipes=6))
+    check_no_crash()
+    tap(wait_for(desc="Dashboard"))
+
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in log and "FATAL EXCEPTION" in log:
@@ -661,6 +683,7 @@ def main():
     wiltglass()
     app_lock()
     seed_spike()
+    seed_library()
 
     step("back button on Dashboard leaves the app")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

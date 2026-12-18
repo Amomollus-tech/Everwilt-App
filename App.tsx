@@ -15,7 +15,7 @@ import { loadPreferences, savePreferences, storageStatus } from './src/storage';
 import { lastBackupAt } from './src/backupService';
 import { BackupScreen } from './src/screens/BackupScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
-import { LibraryScreen } from './src/screens/LibraryScreen';
+import { LibraryTab } from './src/screens/LibraryTab';
 import { RestoreScreen } from './src/screens/RestoreScreen';
 import { WiltglassScreen } from './src/screens/WiltglassScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
@@ -173,7 +173,7 @@ function Screen() {
   else if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
   else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
   else if (tab === 'calendar') body = <CalendarScreen />;
-  else if (tab === 'library') body = <LibraryScreen />;
+  else if (tab === 'library') body = <LibraryTab />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
   else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} lastBackup={lastBackup} openBackup={() => setSub('backup')} />;
   else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} lockChanged={(on, t) => { setLockOn(on); setLockTimeoutState(t); }} />;

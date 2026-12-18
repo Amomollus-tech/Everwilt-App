@@ -136,3 +136,16 @@ strictly validated and covered by counts, digest and budget. Folder URIs and
 document ids are never exported; restored entries come back unlinked until the
 folder is picked again (relink is the next slice). Older backups clear the module.
 Collections, pool, playlists, metadata import and the library screen are slice 3.
+
+## D-SEED-3 Blighted Seed library screen (first pass) + relink
+
+Library tab gains a Reference / Blighted Seed switch (C11 D-SEED-9: a Library
+sub-screen, no new tab). Blighted Seed lists folders (connected or not on this
+phone) and their entries, with Rescan, Reconnect, Remove folder, and per-entry
+Play / Remove (C11 confirmation copy; files are never touched). Reconnect binds a
+newly picked folder to the existing library folder and rescans: an unlinked entry
+is matched back only on an exact, unique filename + size within that folder
+(identity kept, no duplicate); ambiguous matches are reported and left unlinked,
+never guessed. C11 asks for an owner-confirmed relink wizard for non-exact
+matches; that is still to come. One item plays at a time with a Now playing card.
+Search, paging (first 100 per folder shown), collections, pool and playlists next.

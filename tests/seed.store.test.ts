@@ -112,3 +112,21 @@ test('backup module: exports records only, restores unlinked, strict validation'
     { ...e, sources: [{ ...e.sources[0], kind: 'file' }] },
   ]) assert.throws(() => validateSeedExport(bad), SeedDataError);
 });
+
+test('relink after restore: unique name+size matches get their files back; ambiguous ones are left alone', async () => {
+  const { reconnectSource } = await import('../src/seed/store.ts');
+  const db = await fresh();
+  const s = await addSource(db, TREE, 'Music', { id: 'src', now: NOW });
+  await commitScan(db, s, [...docs, { id: 'd1', name: 'dup.mp3', mime: 'audio/mpeg', size: 5 }, { id: 'd2', name: 'dup.mp3', mime: 'audio/mpeg', size: 5 }], true, { newId, now: NOW });
+  const ids = (await listItems(db)).map(i => i.id).sort();
+  const dst = await fresh();
+  await dst.transaction(async tx => { await replaceSeed(tx, await exportSeed(db)); });
+  const NEW_TREE = 'content://com.android.externalstorage.documents/tree/primary%3AMusic2';
+  await reconnectSource(dst, s, NEW_TREE);
+  const r = await commitScan(dst, s, [{ ...docs[0]!, id: 'new-a' }, { ...docs[1]!, id: 'new-b' }, { id: 'n1', name: 'dup.mp3', mime: 'audio/mpeg', size: 5 }], true, { newId, now: LATER });
+  assert.deepEqual([r.relinked, r.ambiguous, r.added], [2, 1, 0]);
+  const after = await listItems(dst);
+  assert.deepEqual(after.map(i => i.id).sort(), ids, 'no duplicates, identities kept');
+  assert.equal(after.filter(i => i.linked).length, 2);
+  await assert.rejects(reconnectSource(dst, 'ghost', NEW_TREE), /no longer in your library/);
+});

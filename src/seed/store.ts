@@ -22,7 +22,7 @@ export type SeedExport = { sources: SourceRow[]; items: ItemRow[] };
 export type LibraryItem = ItemRow & { available: boolean; linked: boolean };
 
 export type ScannedDoc = { id: string; name: string; mime: string; size: number };
-export type ScanCommit = { added: number; updated: number; missing: number; rejected: number; complete: boolean };
+export type ScanCommit = { added: number; updated: number; relinked: number; ambiguous: number; missing: number; rejected: number; complete: boolean };
 
 export class SeedValidationError extends Error { constructor(m: string) { super(m); this.name = 'SeedValidationError'; } }
 export class SeedLimitError extends Error { constructor(m: string) { super(m); this.name = 'SeedLimitError'; } }
@@ -65,6 +65,17 @@ export async function sourceIdForUri(db: SqlDatabase, treeUri: string): Promise<
   return (await db.getFirst<{ source_id: string }>('SELECT source_id FROM seed_source_bindings WHERE tree_uri = ?', treeUri))?.source_id ?? null;
 }
 
+/** Reconnect a library folder to a newly picked folder on this phone (then rescan to relink entries). */
+export async function reconnectSource(db: SqlDatabase, sourceId: string, treeUri: string): Promise<void> {
+  await db.transaction(async tx => {
+    if (!(await tx.getFirst('SELECT id FROM seed_sources WHERE id = ?', sourceId))) throw new SeedValidationError('That folder is no longer in your library.');
+    const other = await tx.getFirst<{ source_id: string }>('SELECT source_id FROM seed_source_bindings WHERE tree_uri = ?', treeUri);
+    if (other && other.source_id !== sourceId) throw new SeedValidationError('That folder is already connected to another library folder.');
+    await tx.run('DELETE FROM seed_item_bindings WHERE source_id = ?', sourceId);
+    await tx.run('INSERT INTO seed_source_bindings (source_id, tree_uri, scan_generation) VALUES (?, ?, 0) ON CONFLICT(source_id) DO UPDATE SET tree_uri = excluded.tree_uri', sourceId, treeUri);
+  });
+}
+
 /** Device-local folder URI for a source, or null if it isn't connected on this phone. */
 export async function sourceUri(db: SqlDatabase, sourceId: string): Promise<string | null> {
   return (await db.getFirst<{ tree_uri: string }>('SELECT tree_uri FROM seed_source_bindings WHERE source_id = ?', sourceId))?.tree_uri ?? null;
@@ -75,7 +86,7 @@ export async function sourceUri(db: SqlDatabase, sourceId: string): Promise<stri
  * place, identity kept). Only a complete scan marks unseen items unavailable.
  */
 export async function commitScan(db: SqlDatabase, sourceId: string, docs: ScannedDoc[], complete: boolean, opts: { newId: () => string; now: string }): Promise<ScanCommit> {
-  const r: ScanCommit = { added: 0, updated: 0, missing: 0, rejected: 0, complete };
+  const r: ScanCommit = { added: 0, updated: 0, relinked: 0, ambiguous: 0, missing: 0, rejected: 0, complete };
   await db.transaction(async tx => {
     const b = await tx.getFirst<{ scan_generation: number }>('SELECT scan_generation FROM seed_source_bindings WHERE source_id = ?', sourceId);
     if (!b) throw new SeedValidationError('This folder is not connected.');
@@ -97,6 +108,18 @@ export async function commitScan(db: SqlDatabase, sourceId: string, docs: Scanne
         }
         r.updated++;
       } else {
+        // Relink (after a restore or disconnect): an unlinked entry of this folder with
+        // exactly this name and size, and only one such entry, gets its file back with its
+        // identity kept. Ambiguous matches are left alone, never guessed or duplicated.
+        const candidates = await tx.getAll<{ id: string }>(
+          `SELECT i.id FROM seed_items i LEFT JOIN seed_item_bindings b ON b.item_id = i.id
+           WHERE i.source_id = ? AND b.item_id IS NULL AND i.filename = ? AND i.size_bytes IS ? LIMIT 2`, sourceId, name, size);
+        if (candidates.length === 1) {
+          await tx.run('INSERT INTO seed_item_bindings (item_id, source_id, document_id, observed_size, scan_generation, available) VALUES (?, ?, ?, ?, ?, 1)', candidates[0]!.id, sourceId, d.id, size, gen);
+          r.relinked++;
+          continue;
+        }
+        if (candidates.length > 1) { r.ambiguous++; continue; }
         const n = await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM seed_items');
         if ((n?.n ?? 0) >= MAX_ITEMS) throw new SeedLimitError(`Blighted Seed holds at most ${MAX_ITEMS} media entries.`);
         const id = opts.newId();

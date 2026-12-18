@@ -1,0 +1,178 @@
+import * as Crypto from 'expo-crypto';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { RecordsBudgetError } from '../budget';
+import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedPlayerState } from '../seed/seed';
+import {
+  addSource, commitScan, listItems, listSources, playable, reconnectSource, removeItem, removeSource, SeedLimitError, SeedValidationError, sourceUri,
+  type LibraryItem, type ScanCommit, type SourceRow,
+} from '../seed/store';
+import { getDatabase } from '../storage';
+import { colors } from '../theme';
+import { Action, Card, SectionHeading, styles as ui } from '../ui/components';
+import { EmptyEmblem } from '../ui/ornaments';
+
+type Source = SourceRow & { connected: boolean; items: number };
+const SHOW_PER_FOLDER = 100;
+const now = () => new Date().toISOString();
+
+function scanSummary(c: ScanCommit): string {
+  const parts = [`${c.added} added`];
+  if (c.relinked) parts.push(`${c.relinked} reconnected`);
+  if (c.updated) parts.push(`${c.updated} already there`);
+  if (c.missing) parts.push(`${c.missing} no longer found`);
+  if (c.ambiguous) parts.push(`${c.ambiguous} couldn't be matched safely`);
+  if (!c.complete) parts.push('stopped before the whole folder was read');
+  return `${parts.join(', ')}.`;
+}
+
+/** Blighted Seed library (C11 slices 2–4, first pass): folders, entries, play one at a time. */
+export function SeedLibraryScreen() {
+  const [sources, setSources] = useState<Source[] | null>(null);
+  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [problem, setProblem] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<{ kind: 'entry'; item: LibraryItem } | { kind: 'folder'; source: Source } | null>(null);
+  const [player, setPlayer] = useState<SeedPlayerState | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  const reload = useCallback(async () => {
+    try {
+      const db = await getDatabase();
+      setSources(await listSources(db));
+      setItems(await listItems(db));
+    } catch { setProblem('Your media library could not be loaded. Nothing was changed.'); }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+
+  // Player status: poll only while something has been played; re-render only on change.
+  useEffect(() => {
+    if (!seed || !playingId) return;
+    const native = seed;
+    const id = setInterval(() => {
+      void native.playerState().then(n => setPlayer(p => (p && p.playing === n.playing && p.suppressed === n.suppressed && p.lastStop === n.lastStop ? p : n))).catch(() => undefined);
+    }, 500);
+    return () => clearInterval(id);
+  }, [playingId]);
+
+  const run = async (fn: () => Promise<string | void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setProblem(''); setStatus('');
+    try { const m = await fn(); if (m) setStatus(m); await reload(); }
+    catch (e) { setProblem(e instanceof SeedLimitError || e instanceof SeedValidationError || e instanceof RecordsBudgetError ? e.message : seedErrorMessage(e)); }
+    finally { inFlight.current = false; setBusy(false); }
+  };
+
+  const scanInto = async (sourceId: string, uri: string) => {
+    const r = await seed!.scan(uri, SCAN_DEPTH, SCAN_ITEMS);
+    const c = await commitScan(await getDatabase(), sourceId, r.items, !r.truncated && !r.timedOut && r.failedFolders === 0, { newId: () => Crypto.randomUUID(), now: now() });
+    return scanSummary(c);
+  };
+
+  const addFolder = () => run(async () => {
+    const f = await seed!.pickFolder();
+    if (!f) return;
+    const id = await addSource(await getDatabase(), f.uri, f.name, { id: Crypto.randomUUID(), now: now() });
+    return scanInto(id, f.uri);
+  });
+
+  const rescan = (s: Source) => run(async () => {
+    const uri = await sourceUri(await getDatabase(), s.id);
+    if (!uri) throw new Error('not-a-seed-folder');
+    return scanInto(s.id, uri);
+  });
+
+  /** After a restore or disconnect: pick the folder again; entries are matched back to their files. */
+  const reconnect = (s: Source) => run(async () => {
+    const f = await seed!.pickFolder();
+    if (!f) return;
+    await reconnectSource(await getDatabase(), s.id, f.uri);
+    return scanInto(s.id, f.uri);
+  });
+
+  const play = (it: LibraryItem) => run(async () => {
+    const p = await playable(await getDatabase(), it.id);
+    if (!p) throw new SeedValidationError('This file is no longer available. Reconnect it or remove its library entry.');
+    await seed!.play(p.treeUri, p.documentId);
+    setPlayingId(it.id);
+    setPlayer(await seed!.playerState());
+  });
+
+  const stop = () => run(async () => { await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
+
+  if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
+  if (sources === null) return <Text accessibilityLiveRegion="polite" style={ui.muted}>{problem || 'Loading your media library…'}</Text>;
+
+  if (confirm) {
+    const entry = confirm.kind === 'entry';
+    return (
+      <Card>
+        <SectionHeading plain>{entry ? 'Remove this entry from Blighted Seed?' : `Remove “${confirm.source.label}” from Blighted Seed?`}</SectionHeading>
+        <Text style={ui.muted}>{entry ? 'The original file will stay where it is.' : `Its ${confirm.source.items} entr${confirm.source.items === 1 ? 'y' : 'ies'} will be removed from your library. The original files will stay where they are.`}</Text>
+        <View style={ui.actions}>
+          <Action label="Remove" a11yLabel={entry ? 'Confirm remove entry' : 'Confirm remove folder'} disabled={busy} onPress={() => void run(async () => {
+            const db = await getDatabase();
+            if (confirm.kind === 'entry') await removeItem(db, confirm.item.id);
+            else { const uri = await removeSource(db, confirm.source.id); if (uri) { try { seed!.release(uri); } catch { /* already released */ } } }
+            setConfirm(null);
+            return entry ? 'Entry removed.' : 'Folder removed from your library.';
+          })} />
+          <Action label="Cancel" disabled={busy} onPress={() => setConfirm(null)} />
+        </View>
+      </Card>
+    );
+  }
+
+  const playingItem = playingId ? items.find(i => i.id === playingId) : undefined;
+
+  return (
+    <>
+      {problem ? <Card><Text accessibilityRole="alert" style={ui.text}>{problem}</Text></Card> : null}
+      {status ? <Text accessibilityLiveRegion="polite" style={ui.text}>{status}</Text> : null}
+      {player && playingItem ? (
+        <Card ornate>
+          <SectionHeading>Now playing</SectionHeading>
+          <Text style={ui.text}>{playingItem.title ?? playingItem.filename}</Text>
+          <Text accessibilityLiveRegion="polite" style={ui.muted}>{playerStatus(player)}</Text>
+          {player.playing ? <Action label="Stop" a11yLabel="Stop playback" disabled={busy} onPress={() => void stop()} /> : null}
+        </Card>
+      ) : null}
+      {sources.length === 0 ? (
+        <Card ornate>
+          <EmptyEmblem />
+          <SectionHeading>No media yet</SectionHeading>
+          <Text style={ui.muted}>Add a folder of music or videos. Everwilt only reads it; your files are never changed, moved or copied.</Text>
+        </Card>
+      ) : sources.map(s => {
+        const own = items.filter(i => i.source_id === s.id);
+        const shown = own.slice(0, SHOW_PER_FOLDER);
+        return (
+          <Card key={s.id} ornate>
+            <SectionHeading>{s.label}</SectionHeading>
+            <Text style={ui.muted}>{`${own.length} entr${own.length === 1 ? 'y' : 'ies'}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
+            <View style={ui.actions}>
+              {s.connected
+                ? <Action label="Rescan" a11yLabel={`Rescan ${s.label}`} disabled={busy} onPress={() => void rescan(s)} />
+                : <Action label="Reconnect" a11yLabel={`Reconnect ${s.label}`} disabled={busy} onPress={() => void reconnect(s)} />}
+              <Action label="Remove folder" a11yLabel={`Remove folder ${s.label}`} disabled={busy} onPress={() => setConfirm({ kind: 'folder', source: s })} />
+            </View>
+            {shown.map(it => (
+              <View key={it.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
+                <Text style={ui.text}>{it.title ?? it.filename}</Text>
+                <Text style={ui.muted}>{`${it.kind === 'audio' ? 'Audio' : it.kind === 'video' ? 'Video' : 'Media'}${it.available ? '' : ' · not available — reconnect the folder or remove this entry'}`}</Text>
+                <View style={ui.actions}>
+                  {it.available ? <Action label="Play" a11yLabel={`Play ${it.title ?? it.filename}`} disabled={busy} onPress={() => void play(it)} /> : null}
+                  <Action label="Remove" a11yLabel={`Remove ${it.title ?? it.filename}`} disabled={busy} onPress={() => setConfirm({ kind: 'entry', item: it })} />
+                </View>
+              </View>
+            ))}
+            {own.length > shown.length ? <Text style={ui.muted}>{`Showing the first ${SHOW_PER_FOLDER}. Search and paging are coming.`}</Text> : null}
+          </Card>
+        );
+      })}
+      <Action label="Add media folder" a11yLabel="Add folder to Blighted Seed" disabled={busy} onPress={() => void addFolder()} />
+    </>
+  );
+}
