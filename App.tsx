@@ -11,6 +11,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { loadPreferences, savePreferences, storageStatus } from './src/storage';
 import { lastBackupAt } from './src/backupService';
 import { BackupScreen } from './src/screens/BackupScreen';
+import { CalendarScreen } from './src/screens/CalendarScreen';
 import { RestoreScreen } from './src/screens/RestoreScreen';
 import { WiltglassScreen } from './src/screens/WiltglassScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
@@ -103,7 +104,7 @@ function Screen() {
   if (sub === 'wiltglass') body = <WiltglassScreen onClose={closeSub} />;
   else if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
   else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
-  else if (tab === 'calendar') body = <PlaceholderScreen title="Calendar" plan="Planned: local agenda and month views (APP06)." />;
+  else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <PlaceholderScreen title="Library" plan="Planned: neutral reference entries you can add and edit (APP05)." />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
   else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} />;

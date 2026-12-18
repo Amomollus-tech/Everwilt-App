@@ -236,6 +236,8 @@ def backup_and_restore():
     tap(wait_for(desc="Done"))
     scroll_to(prefix="Last successful backup: ")
 
+    calendar_delete()
+    tap(wait_for(desc="Settings"))
     step("restore: change layout, then restore the backup")
     tap(scroll_to(desc="Show Overview", up=True))
     time.sleep(1)  # let the save land before looking for the new heading
@@ -279,6 +281,35 @@ def report_wiltglass_perf():
     for l in log.splitlines():
         if "wiltglass getState" in l:
             print("  perf:", l.split("[everwilt]", 1)[-1].strip())
+
+
+def calendar_create():
+    step("calendar: add a one-off event for today")
+    tap(wait_for(desc="Calendar"))
+    tap(scroll_to(desc="Add event"))
+    wait_for(text="New event")
+    type_into("Title", "Dentist")
+    tap(scroll_to(desc="Save"))
+    wait_for(text="Event saved.", timeout=20)
+    scroll_to(prefix="Dentist")
+
+
+def calendar_delete():
+    step("calendar: delete the event (it is in the backup)")
+    tap(wait_for(desc="Calendar"))
+    tap(scroll_to(text="Dentist"))
+    wait_for(text="Edit event")
+    tap(scroll_to(desc="Delete"))
+    tap(wait_for(desc="Delete"))
+    wait_for(text="Event deleted.", timeout=20)
+    if find(nodes(), prefix="Dentist") is not None:
+        raise AssertionError("Event still listed after delete")
+
+
+def calendar_check_restored():
+    step("calendar: event is back after restore")
+    tap(wait_for(desc="Calendar"))
+    scroll_to(prefix="Dentist")
 
 
 def wiltglass():
@@ -419,7 +450,9 @@ def main():
     launch()
     wait_for(text="Agenda", timeout=60)
 
+    calendar_create()
     backup_and_restore()
+    calendar_check_restored()
     wiltglass()
 
     step("back button on Dashboard leaves the app")
