@@ -14,4 +14,4 @@ Known accepted risk (Dec 2026): `npm audit` reports moderate/high advisories in 
 
 ## Owner test builds
 
-At the owner's request (2026-12-17), pushing a `preview-*` tag publishes a **prerelease** in this private repo with the debug-signed APK attached, only after unit tests, typecheck, doctor, native build and the emulator suite pass. These are test builds for the owner's own phone, not releases. Production signing and real releases remain owner-only.
+At the owner's request (2026-12-17), pushing to the `app/preview` branch publishes a **prerelease** in this private repo with the debug-signed APK attached, only after unit tests, typecheck, doctor, native build and the emulator suite pass. These are test builds for the owner's own phone, not releases. Production signing and real releases remain owner-only.
