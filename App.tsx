@@ -48,6 +48,7 @@ function Screen() {
   lockSettings.current = { on: lockOn, timeoutS: lockTimeout };
   const firstLockCheck = useRef(true);
   const restoredWhileLocked = useRef(false);
+  const everUnlocked = useRef(false);
   const setSubBusy = (b: boolean) => { subBusy.current = b; };
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -154,6 +155,10 @@ function Screen() {
   }, [tab, sub, forgot]);
 
   const cover = locked || !lockKnown;
+  // Until the first unlock there is nothing to preserve, so nothing is rendered behind the lock at all.
+  // After that, covered screens stay mounted (drafts, pickers, audio) but are taken out of layout.
+  if (!cover) everUnlocked.current = true;
+  const renderMain = !cover || everUnlocked.current;
   const needsPrefs = tab === 'dashboard' || tab === 'settings';
   const closeSub = () => { if (!subBusy.current) setSub(null); };
   let body: React.ReactNode;
@@ -169,7 +174,8 @@ function Screen() {
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
-      <View style={styles.fill} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} pointerEvents={cover ? 'none' : 'auto'}>
+      {renderMain ? (
+      <View style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} pointerEvents={cover ? 'none' : 'auto'}>
       <View style={styles.header}>
         <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
         <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
@@ -204,6 +210,7 @@ function Screen() {
         ))}
       </View>
       </View>
+      ) : null}
       {cover ? (
         <View style={styles.cover} accessibilityViewIsModal>
           <View style={styles.header}>
@@ -234,6 +241,7 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   fill: { flex: 1 },
+  hidden: { display: 'none' },
   cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg },
   header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs, gap: space.xxs },
   eyebrow: { color: colors.accent, ...font.eyebrow },
