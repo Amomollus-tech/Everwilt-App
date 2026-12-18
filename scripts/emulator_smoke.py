@@ -425,7 +425,7 @@ if __name__ == "__main__":
     except Exception:
         try:
             print("visible on failure (accessibility tree; screenshots may be blocked by FLAG_SECURE):", visible_texts())
-            print(adb("logcat", "-d", "-s", "ReactNativeJS:V", "AndroidRuntime:E", check=False)[-6000:])
+            print(adb("logcat", "-d", "-s", "ReactNativeJS:V", "AndroidRuntime:E", "EverwiltWiltglass:V", "AudioTrack:V", "AudioFlinger:W", check=False)[-12000:])
             shot("99-failure")
             print(adb("logcat", "-d", "-t", "300", check=False)[-8000:])
         except Exception as e:  # noqa: BLE001

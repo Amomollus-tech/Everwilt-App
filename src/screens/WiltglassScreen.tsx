@@ -88,9 +88,14 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
 
   const start = async () => {
     setProblem('');
+    console.info('[everwilt] wiltglass start requested');
     try {
       await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: rhythmPattern(settings.rhythm), tone: settings.tone, volume: settings.volume });
-    } catch { setProblem('The instrument could not start. Check that another app is not holding the audio.'); }
+      console.info('[everwilt] wiltglass start resolved');
+    } catch (e) {
+      console.info(`[everwilt] wiltglass start failed: ${e instanceof Error ? e.message : String(e)}`);
+      setProblem('The instrument could not start. Check that another app is not holding the audio.');
+    }
   };
 
   if (!engineAvailable) {

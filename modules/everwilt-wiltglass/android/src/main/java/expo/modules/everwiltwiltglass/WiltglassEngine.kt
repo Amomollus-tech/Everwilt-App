@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import java.util.Arrays
 
 /**
@@ -50,10 +51,12 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   }
 
   fun start(c: Config) {
+    Log.i(TAG, "start requested bpm=${c.bpm} beats=${c.beatsPerBar} subs=${c.pattern.size} tone=${c.tone}")
     stop("restarted")
     BeatScheduler.validate(c.bpm, c.beatsPerBar, c.pattern)
     require(c.tone in Voices.TONES) { "unknown tone" }
     requestFocus()
+    Log.i(TAG, "audio focus requested")
     synchronized(lock) {
       scheduler = BeatScheduler(sampleRate, c.bpm, c.beatsPerBar, c.pattern)
       setToneLocked(c.tone)
@@ -71,12 +74,15 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
       .setBufferSizeInBytes(maxOf(minBuf, BUFFER * 4 * 4))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
     val t = builder.build()
+    Log.i(TAG, "track built state=${t.state} minBuf=$minBuf rate=${t.sampleRate}")
     t.setVolume(c.volume.coerceIn(0f, 1f))
     t.play()
+    Log.i(TAG, "track playing playState=${t.playState}")
     track = t
     running = true
     lastEndReason = "running"
     thread = Thread({ loop(t) }, "wiltglass-audio").also { it.start() }
+    Log.i(TAG, "audio thread started")
   }
 
   private fun setToneLocked(name: String) {
@@ -85,7 +91,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   }
 
   private fun loop(t: AudioTrack) {
-    Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+    try { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) } catch (e: Exception) { Log.w(TAG, "could not raise audio thread priority: $e") }
+    Log.i(TAG, "audio loop running")
     val buf = FloatArray(BUFFER)
     val active = ArrayList<Active>()
     var next: BeatScheduler.Event? = null
@@ -123,6 +130,9 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         synchronized(lock) { framesWritten += written }
       }
     } catch (_: InterruptedException) {
+    } catch (e: Throwable) {
+      Log.e(TAG, "audio loop failed", e)
+      stop("audio-error")
     }
   }
 
@@ -232,5 +242,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     focusRequest = null
   }
 
-  companion object { const val BUFFER = 256 }
+  companion object {
+    const val BUFFER = 256
+    const val TAG = "EverwiltWiltglass"
+  }
 }
