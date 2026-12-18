@@ -176,7 +176,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
         <View style={s.tempoRow}>
           <Action label="−10" a11yLabel="Tempo down 10" onPress={() => bump(-10)} />
           <Action label="−1" a11yLabel="Tempo down 1" onPress={() => bump(-1)} />
-          <View accessibilityLabel={`Tempo ${settings.bpm} beats per minute`} style={s.bpmBox}><Text style={s.bpm}>{settings.bpm}</Text><Text style={ui.muted}>BPM</Text></View>
+          <View accessible accessibilityRole="text" accessibilityLabel={`Tempo ${settings.bpm} beats per minute`} style={s.bpmBox}><Text style={s.bpm}>{settings.bpm}</Text><Text style={ui.muted}>BPM</Text></View>
           <Action label="+1" a11yLabel="Tempo up 1" onPress={() => bump(1)} />
           <Action label="+10" a11yLabel="Tempo up 10" onPress={() => bump(10)} />
         </View>

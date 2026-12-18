@@ -392,10 +392,10 @@ def wiltglass():
     tap(scroll_to(desc="Save preset"))
     scroll_to(text="Preset saved.", up=True, max_swipes=10)
     tap(scroll_to(desc="Tempo up 10", up=True, max_swipes=10))
-    scroll_to(desc="Tempo 130 beats per minute", up=True, max_swipes=3)
+    wait_tempo(130)
     tap(scroll_to(desc="Use preset Slow practice"))
     scroll_to(text="Preset loaded. Press Start when you are ready.", up=True, max_swipes=10)
-    scroll_to(desc="Tempo 120 beats per minute", up=True, max_swipes=10)
+    wait_tempo(120)
     tap(scroll_to(desc="Back to dashboard"))
     wait_for(text="Dashboard")
 
@@ -445,6 +445,21 @@ def app_lock():
     wait_for(desc="Dashboard", timeout=60)
     check_no_crash()
 
+
+
+def wait_tempo(bpm, timeout=15):
+    """The tempo readout, by its spoken label or (if merged differently) its visible number."""
+    end = time.time() + timeout
+    while time.time() < end:
+        ns = nodes()
+        if find(ns, desc=f"Tempo {bpm} beats per minute") is not None or find(ns, text=str(bpm)) is not None:
+            return
+        try:
+            scroll_to(up=True, max_swipes=2, desc=f"Tempo {bpm} beats per minute")
+            return
+        except AssertionError:
+            pass
+    raise AssertionError(f"Tempo {bpm} not shown")
 
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
