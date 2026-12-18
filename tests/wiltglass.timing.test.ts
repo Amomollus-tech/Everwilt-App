@@ -147,3 +147,47 @@ test('stopwatch: start/stop/reset, paused time excluded, 1 s floor, hard stop at
   s = stopwatchStart(s, 8000_000); // from stopped restarts at zero
   assert.equal(displayedSeconds(s, 8000_000), 0);
 });
+
+test('tap history remains bounded during a long sequence, including invalid intervals', () => {
+  let s = initialTap();
+  for (let i = 0; i < 10000; i++) s = tap(s, i * 500);
+  assert.equal(s.bpm, 120);
+  assert.equal(s.intervals.length, 4);
+  assert.ok(s.taps.length <= 5);
+  const last = s.taps[s.taps.length - 1]!;
+  for (let i = 1; i <= 100; i++) s = tap(s, last + i * 100);
+  assert.equal(s.bpm, 120);
+  assert.equal(s.intervals.length, 4);
+  assert.ok(s.taps.length <= 5);
+});
+
+test('invalid timestamps and invalid interval estimates are rejected without mutation', () => {
+  for (const n of [NaN, Infinity, -Infinity, -1]) {
+    assert.throws(() => tap(initialTap(), n), RangeError);
+    assert.throws(() => stopwatchStart(initialStopwatch(), n), RangeError);
+  }
+  const armed = tap(initialTap(), 500);
+  assert.throws(() => tap(armed, 499), RangeError);
+  assert.deepEqual(armed.taps, [500]);
+  for (const n of [NaN, Infinity, 0, 239, 2001]) {
+    assert.throws(() => bpmFromIntervalMs(n), RangeError);
+  }
+  assert.throws(() => median([NaN]), RangeError);
+  const running = stopwatchStart(initialStopwatch(), 1000);
+  assert.throws(() => displayedSeconds(running, 999), RangeError);
+  assert.throws(() => stopwatchStop(running, 999), RangeError);
+  assert.throws(() => stopwatchReset(running, 999), RangeError);
+  assert.throws(() => stopwatchTick(running, 999), RangeError);
+});
+
+test('stopwatch reconciles an unticked cap before handling start or reset', () => {
+  const running = stopwatchStart(initialStopwatch(), 1000);
+  const cap = 1000 + 7199_000;
+  assert.equal(displayedSeconds(running, cap - 1), 7198);
+  assert.equal(displayedSeconds(running, cap), 7199);
+  const stopped = stopwatchStart(running, cap);
+  assert.equal(stopped.phase, 'stopped');
+  assert.equal(stopped.elapsedMs, 7199_000);
+  assert.deepEqual(stopwatchReset(running, cap), initialStopwatch());
+  assert.equal(stopwatchStart(stopped, cap + 1).phase, 'running');
+});
