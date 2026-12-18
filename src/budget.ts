@@ -17,7 +17,7 @@ export const RECORDS_BUDGET_BYTES = 16 * 1024 * 1024;
 export const MAX_CALENDAR_ROWS = 20_000;
 
 /** Per-row allowance for JSON keys, numbers, quotes and separators (measured max is well under these). */
-const ROW = { event: 512, exception: 256, entry: 512, tag: 192, link: 128, preferences: 256 } as const;
+const ROW = { event: 512, exception: 256, entry: 512, tag: 192, link: 128, preferences: 256, preset: 256 } as const;
 
 const b = (col: string) => `coalesce(length(CAST(${col} AS BLOB)), 0)`;
 
@@ -29,6 +29,9 @@ const PARTS: Record<string, string> = {
   library_tags: `(SELECT coalesce(sum(${['id', 'label'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.tag} FROM library_tags)`,
   library_entry_tags: `(SELECT coalesce(sum(${['entry_id', 'tag_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.link} FROM library_entry_tags)`,
   preferences: `(SELECT coalesce(sum(${b('value')}), 0) * 2 + count(*) * ${ROW.preferences} FROM preferences)`,
+  wiltglass_presets: `(SELECT coalesce(sum(${['id', 'name', 'settings', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.preset} FROM wiltglass_presets)`,
+  // Only the app_meta row that backups carry (last-used instrument settings).
+  app_meta: `(SELECT coalesce(sum(${b('value')}), 0) * 2 + count(*) * ${ROW.preferences} FROM app_meta WHERE key = 'wiltglass_last_settings')`,
 };
 
 export class RecordsBudgetError extends Error {

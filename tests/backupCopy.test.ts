@@ -26,3 +26,14 @@ test('create errors: weak passphrase states the real rule; others do not leak de
   assert.match(copy.tooShort, /at least 12 characters/);
   assert.doesNotMatch(createErrorMessage(new Error('SQLITE_BUSY at line 3')), /SQLITE/);
 });
+
+test('restore summary and per-module warnings follow the record version (C10)', async () => {
+  const { compatibilityWarnings, containsSummary } = await import('../src/backupCopy.ts');
+  const c = { preferences: 1, calendarEvents: 1, libraryEntries: 2, libraryTags: 1, wiltglassSettings: 0, wiltglassPresets: 3 };
+  assert.equal(containsSummary(c, 4), 'dashboard layout, 1 calendar event, 2 library entries, 1 tag, Wiltglass: default instrument settings, 3 saved presets');
+  assert.equal(containsSummary(c, 1), 'dashboard layout');
+  assert.equal(compatibilityWarnings(4).length, 0);
+  assert.equal(compatibilityWarnings(3).length, 1);
+  assert.match(compatibilityWarnings(3)[0]!, /Wiltglass presets/);
+  assert.equal(compatibilityWarnings(1).length, 3);
+});

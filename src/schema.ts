@@ -76,6 +76,21 @@ export const migrations: readonly Migration[] = [
       );
       CREATE INDEX IF NOT EXISTS library_entry_tags_tag ON library_entry_tags (tag_id);`),
   },
+  {
+    // Digital Wiltglass named presets (ChatGPT C9 step 1). Settings are canonical JSON.
+    version: 5,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS wiltglass_presets (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        settings TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1)
+      );
+    `),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

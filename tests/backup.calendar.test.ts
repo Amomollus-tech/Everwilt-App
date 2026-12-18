@@ -199,3 +199,39 @@ test('G10 property: random legal calendar writes round-trip through backup → r
   assert.deepEqual(after.events.map(e => e.id).sort(), before.events.map(e => e.id).sort());
   assert.deepEqual(after.exceptions, before.exceptions);
 });
+
+test('v4: Wiltglass settings and presets round-trip; older backups reset them; digest covers them', async () => {
+  const { createPreset, SETTINGS_KEY } = await import('../src/wiltglass/presets.ts');
+  const { setMeta } = await import('../src/appMeta.ts');
+  const { DEFAULT_SETTINGS } = await import('../src/wiltglass/model.ts');
+  const { currentDigest } = await import('../src/backupData.ts');
+  const src = await populated();
+  const slow = { ...DEFAULT_SETTINGS, bpm: 72, beatsPerBar: 2, rhythm: 'R7' as const };
+  await createPreset(src, 'Two-beat triplets', slow, { id: 'wp1', now: NOW });
+  await setMeta(src, SETTINGS_KEY, JSON.stringify(slow));
+  const { bytes } = await createBackupFile(src, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  assert.equal(snap.recordSchemaVersion, 4);
+  assert.deepEqual([snap.counts.wiltglassSettings, snap.counts.wiltglassPresets], [1, 1]);
+  const dst = await populated();
+  await createPreset(dst, 'Will be replaced', DEFAULT_SETTINGS, { id: 'gone', now: NOW });
+  const before = await currentDigest(dst);
+  await applySnapshot(dst, snap);
+  assert.notEqual(await currentDigest(dst), before, 'digest sees Wiltglass changes');
+  assert.equal(await currentDigest(dst), await currentDigest(src));
+  // A v3 backup restores with no presets and default settings.
+  const v3 = structuredClone(snap) as unknown as Record<string, any>;
+  v3.recordSchemaVersion = 3; delete v3.data.wiltglass; delete v3.counts.wiltglassSettings; delete v3.counts.wiltglassPresets;
+  const old = parseSnapshot(enc(v3));
+  assert.deepEqual(old.data.wiltglass, { settings: null, presets: [] });
+  await applySnapshot(dst, old);
+  const { exportWiltglass } = await import('../src/wiltglass/presets.ts');
+  assert.deepEqual(await exportWiltglass(dst), { settings: null, presets: [] });
+  // Count mismatch and malformed module are refused before anything changes.
+  const bad = structuredClone(snap) as unknown as Record<string, any>;
+  bad.counts.wiltglassPresets = 5;
+  assert.equal(await code(() => parseSnapshot(enc(bad))), 'invalid-contents');
+  const bad2 = structuredClone(snap) as unknown as Record<string, any>;
+  bad2.data.wiltglass.presets[0].settings.beatsPerBar = 3; // R7 needs even beats
+  assert.equal(await code(() => parseSnapshot(enc(bad2))), 'invalid-contents');
+});

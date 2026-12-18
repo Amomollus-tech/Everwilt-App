@@ -61,13 +61,24 @@ export function validateSettings(s: unknown): InstrumentSettings {
   return { bpm, beatsPerBar: bpb, rhythm, tone: o.tone as Tone, volume: vol, traceOrientation: o.traceOrientation };
 }
 
-/** Reads saved settings, carrying over earlier previews' rhythm names; anything else invalid falls back to defaults. */
-export function decodeSavedSettings(raw: unknown): InstrumentSettings {
+/** Valid settings, or stage-1 settings with a known rhythm name mapped by onsets; otherwise null. No other coercion. */
+export function migrateSavedSettings(raw: unknown): InstrumentSettings | null {
   try { return validateSettings(raw); } catch { /* try legacy below */ }
   if (raw && typeof raw === 'object') {
     const o = raw as Record<string, unknown>;
-    const mapped = typeof o.rhythm === 'string' && Object.hasOwn(LEGACY_RHYTHMS, o.rhythm) ? LEGACY_RHYTHMS[o.rhythm] : 'R0';
-    try { return validateSettings({ ...o, rhythm: mapped }); } catch { /* defaults */ }
+    if (typeof o.rhythm === 'string' && Object.hasOwn(LEGACY_RHYTHMS, o.rhythm)) {
+      try { return validateSettings({ ...o, rhythm: LEGACY_RHYTHMS[o.rhythm] }); } catch { /* not recoverable */ }
+    }
+  }
+  return null;
+}
+
+/** For the working screen: like migrateSavedSettings, but an unknown stage-1 rhythm becomes R0 and anything else unusable becomes defaults. */
+export function decodeSavedSettings(raw: unknown): InstrumentSettings {
+  const m = migrateSavedSettings(raw);
+  if (m) return m;
+  if (raw && typeof raw === 'object') {
+    try { return validateSettings({ ...(raw as Record<string, unknown>), rhythm: 'R0' }); } catch { /* defaults */ }
   }
   return { ...DEFAULT_SETTINGS };
 }

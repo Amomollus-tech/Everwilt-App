@@ -62,3 +62,33 @@ export function createErrorMessage(e: unknown): string {
   if (e instanceof BackupError && e.code === 'too-large') return copy.tooLargeToBackUp;
   return 'A consistent backup could not be created. Your existing records remain available.';
 }
+
+// ---- Restore confirmation (ChatGPT C10 §4) -----------------------------------
+
+type Counts = { preferences: number; calendarEvents: number; libraryEntries: number; libraryTags: number; wiltglassSettings?: number; wiltglassPresets?: number };
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "Contains:" line. Modules a backup's version predates are not listed as zero; warnings cover them. */
+export function containsSummary(c: Counts, recordVersion: number): string {
+  const parts = [c.preferences ? 'dashboard layout' : null];
+  if (recordVersion >= 2) parts.push(plural(c.calendarEvents, 'calendar event', 'calendar events'));
+  if (recordVersion >= 3) parts.push(plural(c.libraryEntries, 'library entry', 'library entries'), plural(c.libraryTags, 'tag', 'tags'));
+  if (recordVersion >= 4) {
+    parts.push(c.wiltglassSettings ? 'Wiltglass instrument settings' : 'Wiltglass: default instrument settings');
+    parts.push(plural(c.wiltglassPresets ?? 0, 'saved preset', 'saved presets'));
+  }
+  return parts.filter(Boolean).join(', ');
+}
+
+/** Every module the backup predates gets its own warning; the version decides, not the date. */
+export function compatibilityWarnings(recordVersion: number): string[] {
+  const w: string[] = [];
+  if (recordVersion < 2) w.push('This backup was made before Calendar records were included. Restoring it will replace your current calendar with an empty calendar.');
+  if (recordVersion < 3) w.push('This backup was made before the Library was added. Restoring it will replace your current library with an empty library.');
+  if (recordVersion < 4) w.push('This backup was made before Wiltglass presets were added. Restoring it will clear your current presets and reset instrument settings.');
+  return w;
+}
+
+export const replacesWiltglass = 'Restoring this backup replaces saved presets and instrument settings along with your other records.';
+export const stopInstrumentFirst = 'Stop the instrument before restoring a backup.';
+export const wiltglassResetAfterRestore = 'Wiltglass has been reset to its default settings. No saved presets were restored.';

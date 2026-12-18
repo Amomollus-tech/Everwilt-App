@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { usePreventScreenCapture } from 'expo-screen-capture';
-import { copy, openErrorMessage } from '../backupCopy';
+import { compatibilityWarnings, containsSummary, copy, openErrorMessage, replacesWiltglass, stopInstrumentFirst, wiltglassResetAfterRestore } from '../backupCopy';
+import { engine } from '../wiltglass/engine';
 import type { Snapshot } from '../backupData';
 import { openBackup, pickBackupFile, restoreIntoFreshDatabase, restoreSnapshot } from '../backupService';
 import { Action, Card, styles } from '../ui/components';
@@ -54,6 +55,9 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
 
   const replace = async () => {
     if (!snap) return;
+    // Restore never happens under a playing instrument, and never starts one (C9 §7).
+    try { if (engine?.getState().running) { setProblem(stopInstrumentFirst); return; } } catch { /* engine unavailable: nothing playing */ }
+    setProblem('');
     setStage('restoring');
     setBusy(true);
     try {
@@ -73,7 +77,7 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
   }
   if (stage === 'done' || stage === 'cancelled' || stage === 'failed' || stage === 'uncertain') {
     const [title, body] = {
-      done: ['Restore complete', copy.restored],
+      done: ['Restore complete', snap && snap.recordSchemaVersion < 4 ? `${copy.restored} ${wiltglassResetAfterRestore}` : copy.restored],
       cancelled: ['Restore cancelled', copy.cancelled],
       failed: ['Restore not completed', 'The restore could not be completed. Your existing records have not changed.'],
       uncertain: ['Restore needs attention', copy.uncertain],
@@ -89,20 +93,21 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
   if (stage === 'confirm' && snap) {
     const created = new Date(snap.exportedAt).toLocaleString();
     const c = snap.counts;
-    const parts = [c.preferences ? 'dashboard layout' : null, `${c.calendarEvents} calendar event${c.calendarEvents === 1 ? '' : 's'}`, `${c.libraryEntries} library entr${c.libraryEntries === 1 ? 'y' : 'ies'}`, `${c.libraryTags} tag${c.libraryTags === 1 ? '' : 's'}`].filter(Boolean);
-    const contains = parts.join(', ');
-    const older = snap.recordSchemaVersion < 3 ? 'This backup was made before the Library was added. Restoring it will replace your current library with an empty library.' : null;
+    const contains = containsSummary(c, snap.recordSchemaVersion);
+    const warnings = compatibilityWarnings(snap.recordSchemaVersion);
     return (
       <>
         <Card>
           <Text accessibilityRole="header" style={styles.heading}>Backup ready to restore</Text>
           <Text style={styles.text}>{`Created: ${created}`}</Text>
           <Text style={styles.text}>{`Contains: ${contains}`}</Text>
-          {older ? <Text style={styles.text}>{older}</Text> : null}
+          {warnings.map(w => <Text key={w} style={styles.text}>{w}</Text>)}
+          {snap.recordSchemaVersion >= 4 ? <Text style={styles.muted}>{replacesWiltglass}</Text> : null}
         </Card>
         <Card>
           <Text accessibilityRole="header" style={styles.heading}>{recovery ? copy.recoveryTitle : copy.replaceTitle}</Text>
           <Text style={styles.muted}>{recovery ? copy.recoveryBody : copy.replaceBody}</Text>
+          {problem ? <Text accessibilityRole="alert" style={styles.text}>{problem}</Text> : null}
           <View style={styles.actions}>
             {!recovery && onBackupFirst ? <Action label="Back up current data" onPress={onBackupFirst} /> : null}
             <Action label="Replace records" onPress={() => void replace()} />

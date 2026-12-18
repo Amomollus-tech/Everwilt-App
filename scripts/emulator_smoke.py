@@ -386,6 +386,16 @@ def wiltglass():
     tap(scroll_to(desc="Quarter"))
     if find(nodes(), desc="3 beats per bar") is None:
         raise AssertionError("Odd beats not re-enabled after leaving the quarter triplet")
+    step("wiltglass: save a preset, change tempo, load the preset (C9/C10)")
+    tap(scroll_to(desc="Save as preset"))
+    type_into("Preset name", "Slow practice")
+    tap(scroll_to(desc="Save preset"))
+    scroll_to(text="Preset saved.", up=True, max_swipes=10)
+    tap(scroll_to(desc="Tempo up 10", up=True, max_swipes=10))
+    scroll_to(desc="Tempo 130 beats per minute", up=True, max_swipes=3)
+    tap(scroll_to(desc="Use preset Slow practice"))
+    scroll_to(text="Preset loaded. Press Start when you are ready.", up=True, max_swipes=10)
+    scroll_to(desc="Tempo 120 beats per minute", up=True, max_swipes=10)
     tap(scroll_to(desc="Back to dashboard"))
     wait_for(text="Dashboard")
 

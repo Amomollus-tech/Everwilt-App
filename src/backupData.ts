@@ -6,10 +6,11 @@ import { exportCalendar, fromRow, MAX_EVENTS, type CalendarExceptionRow, type Ca
 import { exportLibrary, LibraryDataError, replaceLibrary, validateLibraryExport, type LibraryExport } from './library/store.ts';
 import { decodePreferences } from './preferences.ts';
 import { schemaVersion } from './schema.ts';
+import { exportWiltglass, replaceWiltglass, validateWiltglassExport, WiltglassDataError, type WiltglassExport } from './wiltglass/presets.ts';
 
 /** Version of the logical record layout inside a backup (independent of SQLite schema). */
-/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). */
-export const RECORD_SCHEMA_VERSION = 3;
+/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). 4: + wiltglass (settings, presets). */
+export const RECORD_SCHEMA_VERSION = 4;
 
 export type Snapshot = {
   kind: 'everwilt-logical-backup';
@@ -18,8 +19,8 @@ export type Snapshot = {
   appVersion: string;
   exportId: string;
   exportedAt: string;
-  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] }; library: LibraryExport };
-  counts: { preferences: number; calendarEvents: number; calendarExceptions: number; libraryEntries: number; libraryTags: number; libraryLinks: number };
+  data: { preferences: string | null; calendar: { events: CalendarRow[]; exceptions: CalendarExceptionRow[] }; library: LibraryExport; wiltglass: WiltglassExport };
+  counts: { preferences: number; calendarEvents: number; calendarExceptions: number; libraryEntries: number; libraryTags: number; libraryLinks: number; wiltglassSettings: number; wiltglassPresets: number };
 };
 
 export type BackupMeta = { appVersion: string; exportId: string; exportedAt: string };
@@ -32,15 +33,17 @@ export async function buildSnapshot(db: SqlDatabase, meta: BackupMeta): Promise<
     const row = await tx.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
     const calendar = await exportCalendar(tx);
     const library = await exportLibrary(tx);
+    const wiltglass = await exportWiltglass(tx);
     snap = {
       kind: 'everwilt-logical-backup',
       recordSchemaVersion: RECORD_SCHEMA_VERSION,
       dbSchemaVersion,
       ...meta,
-      data: { preferences: row?.value ?? null, calendar, library },
+      data: { preferences: row?.value ?? null, calendar, library, wiltglass },
       counts: {
         preferences: row ? 1 : 0, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length,
         libraryEntries: library.entries.length, libraryTags: library.tags.length, libraryLinks: library.links.length,
+        wiltglassSettings: wiltglass.settings ? 1 : 0, wiltglassPresets: wiltglass.presets.length,
       },
     };
   });
@@ -79,6 +82,12 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     try { library = validateLibraryExport(data.library); } catch (e) { if (e instanceof LibraryDataError) invalid('Library records in the backup are invalid'); throw e; }
     if (counts.libraryEntries !== library.entries.length || counts.libraryTags !== library.tags.length || counts.libraryLinks !== library.links.length) invalid('Library record count does not match');
   }
+  // Before v4 there was no Wiltglass module: restoring resets settings and clears presets (C9 §7).
+  let wiltglass: WiltglassExport = { settings: null, presets: [] };
+  if (s.recordSchemaVersion >= 4) {
+    try { wiltglass = validateWiltglassExport(data.wiltglass); } catch (e) { if (e instanceof WiltglassDataError) invalid('Wiltglass settings or presets in the backup are invalid'); throw e; }
+    if (counts.wiltglassSettings !== (wiltglass.settings ? 1 : 0) || counts.wiltglassPresets !== wiltglass.presets.length) invalid('Wiltglass record count does not match');
+  }
   return {
     kind: 'everwilt-logical-backup',
     recordSchemaVersion: s.recordSchemaVersion,
@@ -86,10 +95,11 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
     appVersion: s.appVersion as string,
     exportId: s.exportId as string,
     exportedAt: s.exportedAt as string,
-    data: { preferences: prefs, calendar, library },
+    data: { preferences: prefs, calendar, library, wiltglass },
     counts: {
       preferences: prefs === null ? 0 : 1, calendarEvents: calendar.events.length, calendarExceptions: calendar.exceptions.length,
       libraryEntries: library.entries.length, libraryTags: library.tags.length, libraryLinks: library.links.length,
+      wiltglassSettings: wiltglass.settings ? 1 : 0, wiltglassPresets: wiltglass.presets.length,
     },
   };
 }
@@ -163,11 +173,12 @@ export async function applySnapshot(db: SqlDatabase, snap: Snapshot): Promise<vo
       await tx.run('INSERT INTO calendar_exceptions (series_id, original_key, kind, replacement_id) VALUES (?, ?, ?, ?)', x.series_id, x.original_key, x.kind, x.replacement_id);
     }
     await replaceLibrary(tx, snap.data.library);
+    await replaceWiltglass(tx, snap.data.wiltglass);
     await assertWithinBudget(tx); // same ceiling as live writes, so restored data can be backed up again
-    const check = await tx.getFirst<{ p: number; e: number; x: number; le: number; lt: number; ll: number }>(
-      'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll');
+    const check = await tx.getFirst<{ p: number; e: number; x: number; le: number; lt: number; ll: number; wp: number }>(
+      'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll, (SELECT count(*) FROM wiltglass_presets) AS wp');
     const c = snap.counts;
-    if (check?.p !== c.preferences || check.e !== c.calendarEvents || check.x !== c.calendarExceptions || check.le !== c.libraryEntries || check.lt !== c.libraryTags || check.ll !== c.libraryLinks) throw new Error('Restore verification failed');
+    if (check?.p !== c.preferences || check.e !== c.calendarEvents || check.x !== c.calendarExceptions || check.le !== c.libraryEntries || check.lt !== c.libraryTags || check.ll !== c.libraryLinks || check.wp !== c.wiltglassPresets) throw new Error('Restore verification failed');
     // Exact equality of every authoritative record, not just counts.
     if (canonicalData(await readCurrentData(tx)) !== canonicalData(snap.data)) throw new Error('Restore verification failed: records differ');
   });
@@ -193,7 +204,14 @@ export function canonicalData(d: Snapshot['data']): string {
     libraryEntries: sortBy(d.library.entries, e => e.id).map(e => pick(r(e), ENTRY_COLUMNS)),
     libraryTags: sortBy(d.library.tags, t => t.id).map(t => [t.id, t.label]),
     libraryLinks: sortBy(d.library.links, l => `${l.entry_id}\u0000${l.tag_id}`).map(l => [l.entry_id, l.tag_id]),
+    // Missing (pre-v4) and empty Wiltglass data compare equal: both mean defaults and no presets.
+    wiltglassSettings: d.wiltglass?.settings ? canonicalSettingsTuple(d.wiltglass.settings) : null,
+    wiltglassPresets: sortBy(d.wiltglass?.presets ?? [], p => p.id).map(p => [p.id, p.name, canonicalSettingsTuple(p.settings), p.created_at, p.updated_at, p.revision]),
   });
+}
+
+function canonicalSettingsTuple(s: WiltglassExport['presets'][number]['settings']): unknown[] {
+  return [s.bpm, s.beatsPerBar, s.rhythm, s.tone, s.volume, s.traceOrientation];
 }
 
 export function dataDigest(d: Snapshot['data']): string {
@@ -203,7 +221,7 @@ export function dataDigest(d: Snapshot['data']): string {
 /** Everything currently stored, read inside the caller's transaction. */
 export async function readCurrentData(tx: SqlDatabase): Promise<Snapshot['data']> {
   const row = await tx.getFirst<{ value: string }>('SELECT value FROM preferences WHERE id = 1');
-  return { preferences: row?.value ?? null, calendar: await exportCalendar(tx), library: await exportLibrary(tx) };
+  return { preferences: row?.value ?? null, calendar: await exportCalendar(tx), library: await exportLibrary(tx), wiltglass: await exportWiltglass(tx) };
 }
 
 /** Consistent digest of current data (one read transaction). */

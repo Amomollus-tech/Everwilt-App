@@ -54,3 +54,16 @@ device). On by default at weekly; Settings → Data & backups offers weekly, eve
 interval; with no backup yet, it counts from first use, so a fresh install isn't
 nagged on day one. "Not now" hides it for one interval. A system notification
 would need POST_NOTIFICATIONS and a new dependency; that needs an owner decision.
+
+## D-WG-PRESETS Wiltglass named presets + logical records v4 (ChatGPT C9 step 1, C10 copy)
+
+SQLite schema v5 adds `wiltglass_presets`. Backups move to logical record
+version 4 with a `wiltglass` module: last-used instrument settings (or null)
+and presets; validated strictly (exact keys, no coercion), covered by the
+restore digest, counts and the records budget. Restoring a v1–v3 backup clears
+presets and resets instrument settings, with per-module warnings. The v<4
+warning drops C9's "recordings" clause because recordings don't exist yet; it
+is restored when the recorder ships. Up to 100 presets; names 1–60 characters
+(≤ 240 bytes), unique by NFC + lowercase. Presets load only while the
+instrument is stopped; loading copies values and never starts playback. Restore
+is refused while the instrument is playing or paused.

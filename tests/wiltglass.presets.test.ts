@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { SqlDatabase } from '../src/db.ts';
+import { setMeta } from '../src/appMeta.ts';
+import { migrate } from '../src/schema.ts';
+import { serialAdapter } from '../src/sqlAdapter.ts';
+import { DEFAULT_SETTINGS } from '../src/wiltglass/model.ts';
+import {
+  createPreset, deletePreset, exportWiltglass, listPresets, MAX_PRESETS, PresetLimitError, PresetMissingError, PresetStaleError,
+  PresetValidationError, renamePreset, replaceWiltglass, SETTINGS_KEY, updatePresetSettings, validateWiltglassExport, WiltglassDataError,
+} from '../src/wiltglass/presets.ts';
+
+const NOW = '2026-12-18T12:00:00.000Z';
+const LATER = '2026-12-18T13:00:00.000Z';
+
+async function fresh(): Promise<SqlDatabase> {
+  const raw = new DatabaseSync(':memory:');
+  const db = serialAdapter({
+    execAsync: async (sql: string) => { raw.exec(sql); },
+    runAsync: async (sql: string, ...p: unknown[]) => { raw.prepare(sql).run(...(p as never[])); return {} as never; },
+    getFirstAsync: async (sql: string, ...p: unknown[]) => (raw.prepare(sql).get(...(p as never[])) ?? null) as never,
+    getAllAsync: async (sql: string, ...p: unknown[]) => raw.prepare(sql).all(...(p as never[])) as never,
+    closeAsync: async () => { raw.close(); },
+  } as never);
+  await migrate(db);
+  return db;
+}
+
+const slow = { ...DEFAULT_SETTINGS, bpm: 72, rhythm: 'R3' as const, beatsPerBar: 3 };
+
+test('create, list by name, and copy semantics', async () => {
+  const db = await fresh();
+  await createPreset(db, '  Warm-up ', slow, { id: 'p2', now: NOW });
+  await createPreset(db, 'Ballad', DEFAULT_SETTINGS, { id: 'p1', now: NOW });
+  const list = await listPresets(db);
+  assert.deepEqual(list.map(p => p.name), ['Ballad', 'Warm-up']);
+  assert.deepEqual(list[1]!.settings, slow);
+  assert.equal(list[1]!.revision, 1);
+});
+
+test('names: required, unique ignoring case and composition, bounded, no control characters', async () => {
+  const db = await fresh();
+  await createPreset(db, 'Café', slow, { id: 'a', now: NOW });
+  await assert.rejects(createPreset(db, '   ', slow, { id: 'b', now: NOW }), /Enter a preset name/);
+  await assert.rejects(createPreset(db, 'CAFE\u0301', slow, { id: 'b', now: NOW }), /already exists/);
+  await assert.rejects(createPreset(db, 'x'.repeat(61), slow, { id: 'b', now: NOW }), /60 characters or fewer/);
+  await assert.rejects(createPreset(db, 'tab\there', slow, { id: 'b', now: NOW }), PresetValidationError);
+  await assert.rejects(createPreset(db, 'half \uD800', slow, { id: 'b', now: NOW }), /unsupported characters/);
+  await assert.rejects(createPreset(db, 'Bad combo', { ...slow, rhythm: 'R7' }, { id: 'b', now: NOW }), /incompatible/);
+});
+
+test('rename and update are explicit, revisioned, and no-ops write nothing', async () => {
+  const db = await fresh();
+  const p = await createPreset(db, 'Practice', slow, { id: 'p', now: NOW });
+  assert.equal((await renamePreset(db, 'p', 1, 'Practice', LATER)).revision, 1);
+  const r = await renamePreset(db, 'p', 1, 'Daily practice', LATER);
+  assert.equal(r.revision, 2);
+  assert.deepEqual(r.settings, p.settings, 'rename keeps settings');
+  await assert.rejects(renamePreset(db, 'p', 1, 'Again', LATER), PresetStaleError);
+  assert.equal(await updatePresetSettings(db, 'p', 2, slow, LATER), false);
+  assert.equal(await updatePresetSettings(db, 'p', 2, { ...slow, bpm: 80 }, LATER), true);
+  const after = (await listPresets(db))[0]!;
+  assert.equal(after.revision, 3);
+  assert.equal(after.settings.bpm, 80);
+  await assert.rejects(deletePreset(db, 'p', 2), PresetStaleError);
+  await deletePreset(db, 'p', 3);
+  await assert.rejects(deletePreset(db, 'p', 3), PresetMissingError);
+});
+
+test(`at most ${MAX_PRESETS} presets`, async () => {
+  const db = await fresh();
+  for (let i = 0; i < MAX_PRESETS; i++) await createPreset(db, `P${i}`, slow, { id: `id${i}`, now: NOW });
+  await assert.rejects(createPreset(db, 'One more', slow, { id: 'x', now: NOW }), PresetLimitError);
+});
+
+test('export/validate/replace round-trip, strict validation, settings migration', async () => {
+  const db = await fresh();
+  await createPreset(db, 'Ballad', slow, { id: 'p1', now: NOW });
+  await setMeta(db, SETTINGS_KEY, JSON.stringify({ bpm: 96, beatsPerBar: 3, rhythm: 'triplets', tone: 'bell', volume: 0.5, traceOrientation: 'vertical' }));
+  const w = await exportWiltglass(db);
+  assert.equal(w.settings?.rhythm, 'R3', 'stage-1 settings exported as their C6 equivalent');
+  const parsed = validateWiltglassExport(JSON.parse(JSON.stringify(w)));
+  const dst = await fresh();
+  await dst.transaction(async tx => { await replaceWiltglass(tx, parsed); });
+  assert.deepEqual(await exportWiltglass(dst), w);
+  for (const bad of [
+    { ...w, extra: 1 },
+    { ...w, presets: [{ ...w.presets[0], settings: { ...slow, bpm: 999 } }] },
+    { ...w, presets: [{ ...w.presets[0], name: ' Ballad' }] },
+    { ...w, presets: [w.presets[0], { ...w.presets[0], id: 'p2', name: 'BALLAD' }] },
+    { ...w, settings: { ...slow, extra: true } },
+    { ...w, presets: [{ ...w.presets[0], revision: 0 }] },
+  ]) assert.throws(() => validateWiltglassExport(bad), WiltglassDataError);
+  // Null settings on restore = app defaults (key removed), never stale settings left behind.
+  await dst.transaction(async tx => { await replaceWiltglass(tx, { settings: null, presets: [] }); });
+  assert.deepEqual(await exportWiltglass(dst), { settings: null, presets: [] });
+});

@@ -7,6 +7,7 @@ import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwat
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { colors, font, minTouch, radius, space } from '../theme';
 import { Action, Card, styles as ui } from '../ui/components';
+import { WiltglassPresets } from './WiltglassPresets';
 
 /** Monotonic milliseconds for tap tempo and the stopwatch (never wall-clock time). */
 const mono = () => globalThis.performance?.now?.() ?? Date.now();
@@ -213,6 +214,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           <Chip label="Vertical" selected={settings.traceOrientation === 'vertical'} onPress={() => apply({ ...settings, traceOrientation: 'vertical' })} />
         </View>
       </Card>
+      <WiltglassPresets settings={settings} playing={state.running} onUse={next => apply(next)} />
       <Stopwatch />
       <Text style={ui.muted}>{`Beats this session: ${state.primaryCount}. Sounds played: ${state.primaryCount + state.subdivisionCount}. Audio underruns: ${state.underruns}. Preview: timing is sample-scheduled; output latency is not yet measured. Rhythm sound on silent first beats is not yet checked against the hardware.`}</Text>
       <Action label="Back to dashboard" onPress={onClose} />
