@@ -27,6 +27,27 @@ export function Trace({ lit, vertical, reducedMotion, beat }: { lit: number; ver
   );
 }
 
+/** Only this small component re-renders at frame rate, and only while playing. */
+function LiveTrace({ vertical, reducedMotion, active }: { vertical: boolean; reducedMotion: boolean; active: boolean }) {
+  const [view, setView] = useState({ lit: 0, beat: -1 });
+  useEffect(() => {
+    const eng = engine;
+    if (!eng || !active) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      try {
+        const st = eng.getState();
+        const lit = traceIndex(st.beat, st.phase);
+        setView(v => (v.lit === lit && v.beat === st.beat ? v : { lit, beat: st.beat }));
+      } catch { /* keep last frame */ }
+      timer = setTimeout(tick, 33);
+    };
+    tick();
+    return () => { if (timer) clearTimeout(timer); };
+  }, [active]);
+  return <Trace lit={view.lit} vertical={vertical} reducedMotion={reducedMotion} beat={view.beat} />;
+}
+
 export function WiltglassScreen({ onClose }: { onClose: () => void }) {
   const [settings, setSettings] = useState<InstrumentSettings>(DEFAULT_SETTINGS);
   const [state, setState] = useState<Pick<EngineState, 'running' | 'paused' | 'beat' | 'activeMs' | 'primaryCount' | 'underruns' | 'endReason'> & { lit: number }>({ running: false, paused: false, beat: -1, activeMs: 0, primaryCount: 0, underruns: 0, endReason: 'none', lit: 0 });
@@ -51,7 +72,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     void (async () => { try { await saveInstrumentSettings(await getDatabase(), settings); } catch { /* non-fatal */ } })();
   }, [settings]);
 
-  // Visual phase comes from the native audio clock: ~30 Hz while playing, 2 Hz when idle.
+  // Status (buttons, elapsed, counts) at 2 Hz; the trace polls on its own at 30 Hz.
   useEffect(() => {
     const eng = engine;
     if (!eng) return;
@@ -70,13 +91,12 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
         return;
       }
       if (samples < 60) { total += Date.now() - t0; if (++samples === 60) console.info(`[everwilt] wiltglass getState avg ${(total / 60).toFixed(2)} ms`); }
-      const lit = traceIndex(st.beat, st.phase);
-      const key = `${st.running}|${st.paused}|${st.beat}|${lit}|${Math.floor(st.activeMs / 1000)}|${st.endReason}`;
+      const key = `${st.running}|${st.paused}|${Math.floor(st.activeMs / 1000)}|${st.primaryCount}|${st.endReason}`;
       if (key !== last) {
         last = key;
-        setState({ running: st.running, paused: st.paused, beat: st.beat, activeMs: st.activeMs, primaryCount: st.primaryCount, underruns: st.underruns, endReason: st.endReason, lit });
+        setState({ running: st.running, paused: st.paused, beat: st.beat, activeMs: st.activeMs, primaryCount: st.primaryCount, underruns: st.underruns, endReason: st.endReason, lit: 0 });
       }
-      timer = setTimeout(safeTick, st.running && !st.paused ? 33 : 500);
+      timer = setTimeout(safeTick, 500);
     };
     // A render error must never stop the polling chain.
     const safeTick = () => { try { tick(); } catch (e) { console.info(`[everwilt] wiltglass tick failed: ${e instanceof Error ? e.message : String(e)}`); timer = setTimeout(safeTick, 500); } };
@@ -119,7 +139,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     <>
       <Card>
         <Text accessibilityRole="header" style={ui.heading}>Digital Wiltglass</Text>
-        <Trace lit={state.lit} vertical={settings.traceOrientation === 'vertical'} reducedMotion={reducedMotion} beat={state.beat} />
+        <LiveTrace vertical={settings.traceOrientation === 'vertical'} reducedMotion={reducedMotion} active={state.running && !state.paused} />
         <View style={s.tempoRow}>
           <Action label="−10" a11yLabel="Tempo down 10" onPress={() => bump(-10)} />
           <Action label="−1" a11yLabel="Tempo down 1" onPress={() => bump(-1)} />

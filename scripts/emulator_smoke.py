@@ -34,6 +34,7 @@ def adb(*args, check=True, capture=True):
 
 def nodes():
     for _ in range(5):
+        adb("shell", "rm", "-f", "/sdcard/ui.xml", check=False)  # never parse a stale dump
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
         if "<hierarchy" in xml:
@@ -284,27 +285,40 @@ def wiltglass():
     step("wiltglass: open from dashboard widget, start, beats advance")
     tap(scroll_to(desc="Open Wiltglass"))
     wait_for(text="Digital Wiltglass")
-    tap(scroll_to(desc="Start"))
-    wait_any([{"desc": "Pause"}], timeout=20)
-    time.sleep(5)
+    # While the trace animates the UI is never idle, so uiautomator can't dump it.
+    # Start/Pause/Resume share one slot: remember it, act by position, verify when paused.
+    start = scroll_to(desc="Start")
+    sx, sy = center(start)
+    adb("logcat", "-c", check=False)
+    tap(start)
+    time.sleep(6)
+    log = adb("logcat", "-d", "-s", "ReactNativeJS:V", "EverwiltWiltglass:V", check=False)
+    if "wiltglass start resolved" not in log:
+        raise AssertionError("Engine start did not resolve")
+    stats = [l.split("EverwiltWiltglass: ", 1)[-1] for l in log.splitlines() if "stats written=" in l]
+    print("  engine:", stats[-1] if stats else "(no stats yet)")
+    step("wiltglass: pause (by position), verify counts while idle")
+    adb("shell", "input", "tap", str(sx), str(sy))
+    wait_for(desc="Resume", timeout=20)
+    elapsed = find(nodes(), prefix="Elapsed ")
+    if elapsed is None or "(paused)" not in (elapsed.get("text") or ""):
+        raise AssertionError(f"Expected paused state, saw {elapsed.get('text') if elapsed is not None else None!r}")
+    print("  ", elapsed.get("text"))
     n = scroll_to(prefix="Beats this session: ", max_swipes=10)
     text = n.get("text")
     print("  ", text)
     report_wiltglass_perf()
     beats = int(re.search(r"Beats this session: (\d+)", text).group(1))
-    if beats < 5:
-        raise AssertionError(f"Expected beats to advance at 120 BPM, got {beats}")
-    step("wiltglass: pause, resume, stop")
-    tap(scroll_to(up=True, desc="Pause", max_swipes=10))
-    scroll_to(prefix="Elapsed ")
-    wait_any([{"prefix": "Elapsed "}], timeout=5)
-    paused = find(nodes(), prefix="Elapsed ")
-    if "(paused)" not in (paused.get("text") or ""):
-        raise AssertionError(f"Expected paused state, saw {paused.get('text')!r}")
-    tap(wait_for(desc="Resume"))
-    time.sleep(1)
-    tap(wait_for(desc="Stop"))
-    wait_for(desc="Start")
+    if beats < 8:
+        raise AssertionError(f"Expected at least 8 beats after ~6 s at 120 BPM, got {beats}")
+    step("wiltglass: resume, then stop")
+    resume = scroll_to(up=True, desc="Resume", max_swipes=10)
+    rx, ry = center(resume)
+    stop_node = find(nodes(), desc="Stop")
+    tap(resume)
+    time.sleep(2)
+    adb("shell", "input", "tap", *map(str, center(stop_node)))
+    wait_for(desc="Start", timeout=20)
     check_no_crash()
     tap(scroll_to(desc="Back to dashboard"))
     wait_for(text="Dashboard")
