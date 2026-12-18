@@ -122,9 +122,9 @@ test('applySnapshot verifies exact records and rolls back on mismatch', async ()
   const dst = await populated();
   await createEvent(dst, { kind: 'allday', title: 'Keep me', startDate: '2027-03-01', spanDays: 1 }, { id: 'keep', now: NOW });
   const before = await currentDigest(dst);
-  // A snapshot whose library entry can't round-trip exactly (revision as string) must not leave partial state.
+  // A snapshot that can't round-trip exactly must not leave partial state.
   const bad = structuredClone(snap) as unknown as Record<string, any>;
-  bad.data.calendar.events[0].revision = '1';
+  bad.data.calendar.events[0].notes = 42; // stored as text '42' by SQLite, so it can't round-trip exactly
   await assert.rejects(applySnapshot(dst, bad as unknown as Snapshot));
   assert.equal(await currentDigest(dst), before);
 });
