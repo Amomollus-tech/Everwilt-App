@@ -11,6 +11,7 @@ class StartConfig : Record {
   @Field val bpm: Double = 120.0
   @Field val beatsPerBar: Int = 4
   @Field val pattern: List<Double> = listOf(0.0)
+  @Field val cycleBeats: Int = 1
   @Field val tone: String = "click"
   @Field val volume: Double = 0.8
 }
@@ -28,14 +29,14 @@ class EverwiltWiltglassModule : Module() {
     Name("EverwiltWiltglass")
 
     AsyncFunction("start") { c: StartConfig ->
-      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.tone, c.volume.toFloat()))
+      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.cycleBeats, c.tone, c.volume.toFloat()))
     }
     Function("pause") { engine().pause() }
     Function("resume") { engine().resume() }
     Function("stop") { engine?.stop("stopped") ?: Unit }
     Function("setTempo") { bpm: Double -> engine().setTempo(bpm) }
     Function("setBeatsPerBar") { n: Int -> engine().setBeatsPerBar(n) }
-    Function("setPattern") { p: List<Double> -> engine().setPattern(p.toDoubleArray()) }
+    Function("setRhythm") { p: List<Double>, cycleBeats: Int, beatsPerBar: Int -> engine().setRhythm(p.toDoubleArray(), cycleBeats, beatsPerBar) }
     Function("setTone") { t: String -> engine().setTone(t) }
     Function("setVolume") { v: Double -> engine().setVolume(v.toFloat()) }
     Function("getState") { engine().state() }

@@ -2,16 +2,31 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getDatabase } from '../storage';
 import { engine, engineAvailable, type EngineState } from '../wiltglass/engine';
-import { clampBpm, DEFAULT_SETTINGS, formatElapsed, RHYTHMS, rhythmPattern, TapTempo, TONES, TRACE_LIGHTS, traceIndex, type InstrumentSettings } from '../wiltglass/model';
+import { clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONES, TRACE_LIGHTS, traceIndex, type InstrumentSettings } from '../wiltglass/model';
+import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwatchStart, stopwatchStop, stopwatchTick, tap as tapTempo, type StopwatchState } from '../wiltglass/timing';
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { colors, font, minTouch, radius, space } from '../theme';
 import { Action, Card, styles as ui } from '../ui/components';
 
-function Chip({ label, selected, onPress, a11y }: { label: string; selected: boolean; onPress: () => void; a11y?: string }) {
+/** Monotonic milliseconds for tap tempo and the stopwatch (never wall-clock time). */
+const mono = () => globalThis.performance?.now?.() ?? Date.now();
+
+function endReasonMessage(reason: string): string | null {
+  switch (reason) {
+    case 'audio-focus-lost': return 'Stopped because another app took the audio.';
+    case 'audio-focus-paused': return 'Paused because another app needed the audio for a moment. Press Resume when ready.';
+    case 'audio-focus-denied': return 'Another app is using the audio, so the instrument did not start.';
+    case 'audio-error': case 'audio-stalled': return 'Stopped because the audio output stopped responding.';
+    case 'audio-unavailable': return 'Audio output is not available right now.';
+    default: return null;
+  }
+}
+
+function Chip({ label, selected, onPress, a11y, disabled }: { label: string; selected: boolean; onPress: () => void; a11y?: string; disabled?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} accessibilityState={{ selected }} onPress={onPress}
-      style={[s.chip, selected && s.chipOn]}>
-      <Text style={[s.chipText, selected && s.chipTextOn]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} accessibilityState={{ selected, disabled: !!disabled }} disabled={disabled} onPress={onPress}
+      style={[s.chip, selected && s.chipOn, disabled && s.chipOff]}>
+      <Text style={[s.chipText, selected && s.chipTextOn, disabled && s.chipTextOff]}>{label}</Text>
     </Pressable>
   );
 }
@@ -50,10 +65,10 @@ function LiveTrace({ vertical, reducedMotion, active }: { vertical: boolean; red
 
 export function WiltglassScreen({ onClose }: { onClose: () => void }) {
   const [settings, setSettings] = useState<InstrumentSettings>(DEFAULT_SETTINGS);
-  const [state, setState] = useState<Pick<EngineState, 'running' | 'paused' | 'beat' | 'activeMs' | 'primaryCount' | 'underruns' | 'endReason'> & { lit: number }>({ running: false, paused: false, beat: -1, activeMs: 0, primaryCount: 0, underruns: 0, endReason: 'none', lit: 0 });
+  const [state, setState] = useState<Pick<EngineState, 'running' | 'paused' | 'beat' | 'activeMs' | 'primaryCount' | 'subdivisionCount' | 'underruns' | 'endReason'>>({ running: false, paused: false, beat: -1, activeMs: 0, primaryCount: 0, subdivisionCount: 0, underruns: 0, endReason: 'none' });
   const [reducedMotion, setReducedMotion] = useState(false);
   const [problem, setProblem] = useState('');
-  const tapper = useRef(new TapTempo());
+  const tapper = useRef(initialTap());
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -91,10 +106,10 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
         return;
       }
       if (samples < 60) { total += Date.now() - t0; if (++samples === 60) console.info(`[everwilt] wiltglass getState avg ${(total / 60).toFixed(2)} ms`); }
-      const key = `${st.running}|${st.paused}|${Math.floor(st.activeMs / 1000)}|${st.primaryCount}|${st.endReason}`;
+      const key = `${st.running}|${st.paused}|${Math.floor(st.activeMs / 1000)}|${st.primaryCount}|${st.subdivisionCount}|${st.endReason}`;
       if (key !== last) {
         last = key;
-        setState({ running: st.running, paused: st.paused, beat: st.beat, activeMs: st.activeMs, primaryCount: st.primaryCount, underruns: st.underruns, endReason: st.endReason, lit: 0 });
+        setState({ running: st.running, paused: st.paused, beat: st.beat, activeMs: st.activeMs, primaryCount: st.primaryCount, subdivisionCount: st.subdivisionCount, underruns: st.underruns, endReason: st.endReason });
       }
       timer = setTimeout(safeTick, 500);
     };
@@ -108,9 +123,9 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     setSettings(next);
     if (!engine || !state.running) return;
     try {
+      const r = rhythmSpec(next.rhythm);
       engine.setTempo(next.bpm);
-      engine.setBeatsPerBar(next.beatsPerBar);
-      engine.setPattern(rhythmPattern(next.rhythm));
+      engine.setRhythm(r.pattern, r.cycleBeats, next.beatsPerBar);
       engine.setTone(next.tone);
       engine.setVolume(next.volume);
     } catch { setProblem('That setting could not be applied.'); }
@@ -120,12 +135,29 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     setProblem('');
     console.info('[everwilt] wiltglass start requested');
     try {
-      await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: rhythmPattern(settings.rhythm), tone: settings.tone, volume: settings.volume });
+      const r = rhythmSpec(settings.rhythm);
+      await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: settings.tone, volume: settings.volume });
       console.info('[everwilt] wiltglass start resolved');
     } catch (e) {
-      console.info(`[everwilt] wiltglass start failed: ${e instanceof Error ? e.message : String(e)}`);
-      setProblem('The instrument could not start. Check that another app is not holding the audio.');
+      const msg = e instanceof Error ? e.message : String(e);
+      console.info(`[everwilt] wiltglass start failed: ${msg}`);
+      setProblem(endReasonMessage(msg.includes('audio-focus-denied') ? 'audio-focus-denied' : msg.includes('audio-unavailable') ? 'audio-unavailable' : '') ?? 'The instrument could not start.');
     }
+  };
+
+  const resume = () => {
+    setProblem('');
+    try { engine!.resume(); } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setProblem(endReasonMessage(msg.includes('audio-focus-denied') ? 'audio-focus-denied' : '') ?? 'The instrument could not resume.');
+    }
+  };
+
+  const onTap = () => {
+    try {
+      tapper.current = tapTempo(tapper.current, mono());
+      if (tapper.current.bpm !== null) apply({ ...settings, bpm: tapper.current.bpm });
+    } catch { tapper.current = initialTap(); }
   };
 
   if (!engineAvailable) {
@@ -133,7 +165,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
   }
 
   const bump = (d: number) => apply({ ...settings, bpm: clampBpm(settings.bpm + d) });
-  const interrupted = !state.running && (state.endReason === 'audio-focus-lost' || state.endReason === 'audio-error');
+  const notice = endReasonMessage(state.endReason);
 
   return (
     <>
@@ -148,19 +180,26 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           <Action label="+10" a11yLabel="Tempo up 10" onPress={() => bump(10)} />
         </View>
         <View style={ui.actions}>
-          <Action label="Tap" a11yLabel="Tap tempo" onPress={() => { const b = tapper.current.tap(Date.now()); if (b) apply({ ...settings, bpm: b }); }} />
-          {!state.running ? <Action label="Start" onPress={() => void start()} /> : state.paused ? <Action label="Resume" onPress={() => engine!.resume()} /> : <Action label="Pause" onPress={() => engine!.pause()} />}
+          <Action label="Tap" a11yLabel="Tap tempo" onPress={onTap} />
+          {!state.running ? <Action label="Start" onPress={() => void start()} /> : state.paused ? <Action label="Resume" onPress={resume} /> : <Action label="Pause" onPress={() => engine!.pause()} />}
           <Action label="Stop" disabled={!state.running} onPress={() => engine!.stop()} />
         </View>
         <Text style={ui.text}>{`Elapsed ${formatElapsed(state.activeMs)}${state.paused ? ' (paused)' : ''}`}</Text>
-        {interrupted ? <Text accessibilityRole="alert" style={ui.text}>Stopped because another app took the audio.</Text> : null}
+        {notice && !problem && (!state.running || state.paused) ? <Text accessibilityRole="alert" style={ui.text}>{notice}</Text> : null}
         {problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : null}
       </Card>
       <Card>
         <Text style={ui.heading}>Beat</Text>
-        <View style={s.chips}>{Array.from({ length: 9 }, (_, n) => <Chip key={n} label={String(n)} a11y={n === 0 ? 'No accent' : `${n} beats per bar`} selected={settings.beatsPerBar === n} onPress={() => apply({ ...settings, beatsPerBar: n })} />)}</View>
+        <View style={s.chips}>{Array.from({ length: 9 }, (_, n) => {
+          const off = incompatibility(settings.rhythm, n) !== null;
+          return <Chip key={n} label={String(n)} a11y={`${n === 0 ? 'No accent' : `${n} beats per bar`}${off ? ', unavailable with the quarter triplet' : ''}`} selected={settings.beatsPerBar === n} disabled={off} onPress={() => apply({ ...settings, beatsPerBar: n })} />;
+        })}</View>
         <Text style={ui.heading}>Rhythm</Text>
-        <View style={s.chips}>{RHYTHMS.map(r => <Chip key={r.id} label={r.label} selected={settings.rhythm === r.id} onPress={() => apply({ ...settings, rhythm: r.id })} />)}</View>
+        <View style={s.chips}>{RHYTHMS.map(r => {
+          const off = incompatibility(r.id, settings.beatsPerBar) !== null;
+          return <Chip key={r.id} label={r.label} a11y={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
+        })}</View>
+        {incompatibility('R7', settings.beatsPerBar) ? <Text style={ui.muted}>{incompatibility('R7', settings.beatsPerBar)}</Text> : null}
         <Text style={ui.heading}>Tone</Text>
         <View style={s.chips}>{TONES.map(t => <Chip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={settings.tone === t} onPress={() => apply({ ...settings, tone: t })} />)}</View>
         <Text style={ui.heading}>{`Volume ${Math.round(settings.volume * 100)}%`}</Text>
@@ -174,9 +213,37 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           <Chip label="Vertical" selected={settings.traceOrientation === 'vertical'} onPress={() => apply({ ...settings, traceOrientation: 'vertical' })} />
         </View>
       </Card>
-      <Text style={ui.muted}>{`Beats this session: ${state.primaryCount}. Audio underruns: ${state.underruns}. Preview: timing is sample-scheduled; output latency is not yet measured.`}</Text>
+      <Stopwatch />
+      <Text style={ui.muted}>{`Beats this session: ${state.primaryCount}. Sounds played: ${state.primaryCount + state.subdivisionCount}. Audio underruns: ${state.underruns}. Preview: timing is sample-scheduled; output latency is not yet measured. Rhythm sound on silent first beats is not yet checked against the hardware.`}</Text>
       <Action label="Back to dashboard" onPress={onClose} />
     </>
+  );
+}
+
+/** DM110-style stopwatch: independent of the metronome, monotonic, stops at 1:59:59. */
+function Stopwatch() {
+  const [sw, setSw] = useState<StopwatchState>(initialStopwatch());
+  const [, setFrame] = useState(0);
+  useEffect(() => {
+    if (sw.phase !== 'running') return;
+    const id = setInterval(() => {
+      setSw(cur => { const next = stopwatchTick(cur, mono()); return next === cur ? cur : next; });
+      setFrame(f => f + 1);
+    }, 250);
+    return () => clearInterval(id);
+  }, [sw.phase]);
+  const secs = displayedSeconds(sw, mono());
+  const running = sw.phase === 'running';
+  return (
+    <Card>
+      <Text style={ui.heading}>Stopwatch</Text>
+      <Text accessibilityLabel={`Stopwatch ${formatElapsed(secs * 1000)}${sw.phase === 'stopped' ? ', reached the limit' : ''}`} style={s.bpm}>{formatElapsed(secs * 1000)}</Text>
+      {sw.phase === 'stopped' ? <Text style={ui.muted}>Stopped at the 1:59:59 limit.</Text> : null}
+      <View style={ui.actions}>
+        <Action label={running ? 'Stop timing' : 'Start timing'} a11yLabel={running ? 'Stop stopwatch' : 'Start stopwatch'} onPress={() => setSw(cur => (cur.phase === 'running' ? stopwatchStop(cur, mono()) : stopwatchStart(cur, mono())))} />
+        <Action label="Reset" a11yLabel="Reset stopwatch" disabled={sw.phase === 'idle'} onPress={() => setSw(cur => stopwatchReset(cur, mono()))} />
+      </View>
+    </Card>
   );
 }
 
@@ -194,4 +261,6 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   chipText: { color: colors.text, ...font.button },
   chipTextOn: { color: colors.onAccent },
+  chipOff: { borderStyle: 'dashed', opacity: 0.55 },
+  chipTextOff: { color: colors.muted },
 });

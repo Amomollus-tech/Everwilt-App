@@ -1,15 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampBpm, DEFAULT_SETTINGS, formatElapsed, RHYTHMS, rhythmPattern, TapTempo, traceIndex, validateSettings } from '../src/wiltglass/model.ts';
+import { clampBpm, decodeSavedSettings, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, traceIndex, validateSettings } from '../src/wiltglass/model.ts';
 
-test('every rhythm starts on the beat with increasing offsets inside one beat', () => {
+test('the C6 catalogue drives the engine: eight patterns, offsets inside their cycle', () => {
+  assert.deepEqual(RHYTHMS.map(r => r.id), ['R0', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']);
   for (const r of RHYTHMS) {
-    assert.equal(r.pattern[0], 0, r.id);
-    for (let i = 1; i < r.pattern.length; i++) assert.ok(r.pattern[i] > r.pattern[i - 1] && r.pattern[i] < 1, r.id);
-    assert.ok(r.pattern.length <= 12);
+    const { pattern, cycleBeats } = rhythmSpec(r.id);
+    assert.ok(cycleBeats === 1 || cycleBeats === 2);
+    for (let i = 0; i < pattern.length; i++) {
+      assert.ok(pattern[i]! >= 0 && pattern[i]! < cycleBeats, r.id);
+      if (i) assert.ok(pattern[i]! > pattern[i - 1]!, r.id);
+    }
   }
-  assert.equal(new Set(RHYTHMS.map(r => r.id)).size, RHYTHMS.length);
-  assert.deepEqual(rhythmPattern('triplets'), [0, 1 / 3, 2 / 3]);
+  assert.deepEqual(rhythmSpec('R2'), { pattern: [0.5], cycleBeats: 1 }); // leading rest kept
+  assert.deepEqual(rhythmSpec('R7'), { pattern: [0, 2 / 3, 4 / 3], cycleBeats: 2 });
+});
+
+test('quarter triplet pairs only with even beats, with a readable reason', () => {
+  for (let b = 0; b <= 8; b++) assert.equal(incompatibility('R7', b) === null, b % 2 === 0, `beats ${b}`);
+  for (let b = 0; b <= 8; b++) assert.equal(incompatibility('R3', b), null);
+  assert.match(incompatibility('R7', 3)!, /0, 2, 4, 6 or 8/);
+  assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, rhythm: 'R7', beatsPerBar: 3 }), /incompatible/);
+});
+
+test('saved settings from earlier previews keep their values; rhythm names map to C6', () => {
+  const old = { bpm: 96, beatsPerBar: 3, rhythm: 'triplets', tone: 'bell', volume: 0.5, traceOrientation: 'vertical' };
+  assert.deepEqual(decodeSavedSettings(old), { ...old, rhythm: 'R3' });
+  assert.equal(decodeSavedSettings({ ...old, rhythm: 'quintuplets' }).rhythm, 'R0'); // no C6 equivalent
+  assert.equal(decodeSavedSettings({ ...old, rhythm: 'swing' }).rhythm, 'R4');
+  assert.deepEqual(decodeSavedSettings({ ...old, bpm: 999 }), DEFAULT_SETTINGS);
+  assert.deepEqual(decodeSavedSettings('nonsense'), DEFAULT_SETTINGS);
+  assert.deepEqual(decodeSavedSettings({ ...DEFAULT_SETTINGS, rhythm: 'R6' }), { ...DEFAULT_SETTINGS, rhythm: 'R6' });
 });
 
 test('tempo is clamped to 30-250', () => {
@@ -29,18 +50,6 @@ test('trace sweeps out and back, landing on the ends at each beat', () => {
   const seen = new Set<number>();
   for (let k = 0; k < 100; k++) seen.add(traceIndex(0, k / 100));
   assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5, 6]);
-});
-
-test('tap tempo: median of intervals, resets after a pause, ignores one stray tap', () => {
-  const t = new TapTempo();
-  assert.equal(t.tap(0), null);
-  assert.equal(t.tap(500), null);
-  assert.equal(t.tap(1000), 120);
-  assert.equal(t.tap(1300), 120);   // stray early tap; median keeps 120
-  assert.equal(t.tap(2000), 120);
-  assert.equal(t.tap(10_000), null); // >2 s gap: new sequence
-  assert.equal(t.tap(11_000), null);
-  assert.equal(t.tap(12_000), 60);
 });
 
 test('settings validation rejects anything outside the instrument range', () => {

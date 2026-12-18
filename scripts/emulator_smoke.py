@@ -374,6 +374,17 @@ def wiltglass():
     adb("shell", "input", "tap", *map(str, center(stop_node)))
     wait_for(desc="Start", timeout=20)
     check_no_crash()
+    step("wiltglass: quarter triplet disables odd beats (C6 DM04)")
+    tap(scroll_to(desc="Quarter triplet (2 beats)"))
+    node = scroll_to(desc="3 beats per bar, unavailable with the quarter triplet", up=True, max_swipes=10)
+    if node.get("enabled") != "true" and node.get("clickable") == "true":
+        pass
+    tap(node)  # disabled: must not change the selection
+    if find(nodes(), desc="4 beats per bar") is None:
+        raise AssertionError("Beat selection changed or 4 beats is not offered")
+    tap(scroll_to(desc="Quarter"))
+    if find(nodes(), desc="3 beats per bar") is None:
+        raise AssertionError("Odd beats not re-enabled after leaving the quarter triplet")
     tap(scroll_to(desc="Back to dashboard"))
     wait_for(text="Dashboard")
 

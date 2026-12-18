@@ -9,28 +9,56 @@ import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import java.util.ArrayDeque
 import java.util.Arrays
 
+/** Thrown to JS as a rejected start/resume; the message is a stable code. */
+class WiltglassStartException(code: String) : IllegalStateException(code)
+
 /**
- * One instrument engine: an AudioTrack stream fed by a dedicated audio thread that
- * mixes synthesized voices at sample-exact positions from [BeatScheduler]. The
- * visual phase is derived from the track's own playback head, not a second timer.
- * Audio focus loss stops (permanent) or pauses (transient); it never auto-resumes.
+ * One instrument engine (review R5 #4/#5/#6).
+ *
+ * Lifecycle: every start or resume creates a [Session] that owns its AudioTrack,
+ * writer thread, focus request and playback clock. Control operations
+ * (start/pause/resume/stop/focus callbacks) are serialized on [control]. Shared
+ * state (scheduler, counts, trace ring) is mutated only under [lock] and only by
+ * the session that is [current]; an old writer that hasn't exited yet can't touch
+ * the next session. Pause ends the session (track released, focus abandoned) and
+ * keeps settings and counts; resume starts a new one on a fresh beat. Focus must
+ * be granted before anything plays; loss stops (permanent) or pauses (transient)
+ * and never auto-resumes.
  */
 class WiltglassEngine(private val audioManager: AudioManager?, private val sampleRate: Int = 48_000) {
-  data class Config(val bpm: Double, val beatsPerBar: Int, val pattern: DoubleArray, val tone: String, val volume: Float)
+  data class Config(
+    val bpm: Double, val beatsPerBar: Int, val pattern: DoubleArray, val cycleBeats: Int,
+    val tone: String, val volume: Float,
+  )
 
   private class Active(val samples: FloatArray, var pos: Int, var delay: Int)
 
+  private inner class Session(val gen: Long) {
+    var track: AudioTrack? = null
+    var thread: Thread? = null
+    var focus: AudioFocusRequest? = null
+    var focusListener: AudioManager.OnAudioFocusChangeListener? = null
+    @Volatile var cancelled = false
+    /** Frames fully accepted by this session's track. */
+    var framesWritten = 0L
+    val head = HeadClock()
+    val startedAt = SystemClock.elapsedRealtime()
+    /** Scheduled onsets not yet played: frame, and 1 for primary / 0 for subdivision. */
+    val pendingOnsets = ArrayDeque<LongArray>()
+  }
+
+  private val control = Any()
   private val lock = Any()
-  private var track: AudioTrack? = null
-  private var thread: Thread? = null
-  @Volatile private var running = false
-  @Volatile private var paused = false
+  private var gens = 0L
+  private var current: Session? = null
+  private var paused = false
   private var scheduler: BeatScheduler? = null
   private var tone = "click"
+  private var volume = 0.8f
   private var voices: Map<Voices.Role, FloatArray> = emptyMap()
-  private var framesWritten = 0L
 
   private val ring = 64
   private val beatFrame = LongArray(ring)
@@ -38,88 +66,156 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   private val beatLen = DoubleArray(ring)
   private var beatsRecorded = 0L
 
-  private var activeMs = 0L
-  private var segmentStart = 0L
-  private var focusRequest: AudioFocusRequest? = null
+  private var audiblePrimary = 0L
+  private var audibleSubdivision = 0L
+  private var activeMsBefore = 0L
   private var lastEndReason = "none"
 
-  private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+  // ---- control -------------------------------------------------------------
+
+  fun start(c: Config) = synchronized(control) {
+    Log.i(TAG, "start requested bpm=${c.bpm} beats=${c.beatsPerBar} onsets=${c.pattern.size} cycle=${c.cycleBeats} tone=${c.tone}")
+    // Validate before touching the running session (G7 #1): a bad request changes nothing.
+    BeatScheduler.validate(c.bpm, c.beatsPerBar, c.pattern, c.cycleBeats)
+    require(c.tone in Voices.TONES) { "unknown tone" }
+    endCurrent("restarted", keepPaused = false)
+    synchronized(lock) {
+      scheduler = BeatScheduler(sampleRate, c.bpm, c.beatsPerBar, c.pattern, c.cycleBeats)
+      setToneLocked(c.tone)
+      volume = c.volume.coerceIn(0f, 1f)
+      audiblePrimary = 0L; audibleSubdivision = 0L; activeMsBefore = 0L
+      paused = false
+    }
+    begin()
+  }
+
+  fun pause() = synchronized(control) {
+    if (current == null || paused) return@synchronized
+    endCurrent("paused", keepPaused = true)
+  }
+
+  /** Resumes on a fresh beat with the same settings and counts. Throws if focus is denied. */
+  fun resume() = synchronized(control) {
+    if (current != null || !paused) return@synchronized
+    synchronized(lock) { scheduler?.rebase(0) }
+    begin() // stays paused if this throws
+    synchronized(lock) { paused = false }
+  }
+
+  fun stop(reason: String = "stopped") = synchronized(control) {
+    if (current == null && !paused) return@synchronized
+    endCurrent(reason, keepPaused = false)
+  }
+
+  private fun onFocusChange(gen: Long, change: Int) = synchronized(control) {
+    if (current?.gen != gen) return@synchronized // a retired session's callback
     when (change) {
-      AudioManager.AUDIOFOCUS_LOSS -> stop("audio-focus-lost")
-      AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> pause()
+      AudioManager.AUDIOFOCUS_LOSS -> endCurrent("audio-focus-lost", keepPaused = false)
+      AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> endCurrent("audio-focus-paused", keepPaused = true)
     }
   }
 
-  fun start(c: Config) {
-    Log.i(TAG, "start requested bpm=${c.bpm} beats=${c.beatsPerBar} subs=${c.pattern.size} tone=${c.tone}")
-    stop("restarted")
-    BeatScheduler.validate(c.bpm, c.beatsPerBar, c.pattern)
-    require(c.tone in Voices.TONES) { "unknown tone" }
-    requestFocus()
-    Log.i(TAG, "audio focus requested")
-    synchronized(lock) {
-      scheduler = BeatScheduler(sampleRate, c.bpm, c.beatsPerBar, c.pattern)
-      setToneLocked(c.tone)
-      framesWritten = 0L
-      lastStatsAt = 0L
-      beatsRecorded = 0L
-      activeMs = 0L
-      segmentStart = SystemClock.elapsedRealtime()
-      paused = false
+  /** Creates and starts a session. On any failure everything it acquired is released. Caller holds [control]. */
+  private fun begin() {
+    val s = Session(++gens)
+    try {
+      s.track = buildTrack()
+      if (!requestFocus(s)) throw WiltglassStartException("audio-focus-denied")
+      synchronized(lock) {
+        beatsRecorded = 0L
+        current = s
+        lastEndReason = "running"
+      }
+      s.track!!.play()
+      s.thread = Thread({ loop(s) }, "wiltglass-audio-${s.gen}").also { it.start() }
+      Log.i(TAG, "session ${s.gen} playing")
+    } catch (e: Throwable) {
+      synchronized(lock) {
+        if (current === s) current = null
+        lastEndReason = (e as? WiltglassStartException)?.message ?: "start-failed"
+      }
+      s.cancelled = true
+      s.thread?.interrupt()
+      if (s.thread == null) releaseTrack(s) // otherwise the writer releases it on exit
+      abandonFocus(s)
+      Log.w(TAG, "session ${s.gen} failed to start: $e")
+      throw e
     }
+  }
+
+  /** Retires the current session. The writer thread releases its own track when it exits. Caller holds [control]. */
+  private fun endCurrent(reason: String, keepPaused: Boolean) {
+    val s: Session?
+    synchronized(lock) {
+      s = current
+      current = null
+      if (s != null) activeMsBefore += SystemClock.elapsedRealtime() - s.startedAt
+      paused = keepPaused && (s != null || paused)
+      lastEndReason = reason
+    }
+    if (s == null) return
+    s.cancelled = true
+    try { s.track?.pause(); s.track?.flush() } catch (_: IllegalStateException) {} // unblocks a blocking write
+    s.thread?.interrupt()
+    if (s.thread !== Thread.currentThread()) s.thread?.join(500)
+    if (s.thread?.isAlive == true) Log.w(TAG, "session ${s.gen} writer still exiting; it can no longer change shared state")
+    abandonFocus(s)
+  }
+
+  // ---- writer --------------------------------------------------------------
+
+  private fun buildTrack(): AudioTrack {
     val minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+    if (minBuf <= 0) throw WiltglassStartException("audio-unavailable")
     val builder = AudioTrack.Builder()
-      .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+      .setAudioAttributes(attributes())
       .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
       .setTransferMode(AudioTrack.MODE_STREAM)
       .setBufferSizeInBytes(maxOf(minBuf, BUFFER * 4 * 4))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
     val t = builder.build()
-    Log.i(TAG, "track built state=${t.state} minBuf=$minBuf rate=${t.sampleRate}")
-    t.setVolume(c.volume.coerceIn(0f, 1f))
-    t.play()
-    Log.i(TAG, "track playing playState=${t.playState}")
-    track = t
-    running = true
-    lastEndReason = "running"
-    thread = Thread({ loop(t) }, "wiltglass-audio").also { it.start() }
-    Log.i(TAG, "audio thread started")
+    if (t.state != AudioTrack.STATE_INITIALIZED) { t.release(); throw WiltglassStartException("audio-unavailable") }
+    t.setVolume(volume)
+    return t
   }
 
-  private val maxAhead = sampleRate / 10L
-  private var lastStatsAt = 0L
-
-  private fun headFrames(t: AudioTrack): Long = try { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL } catch (_: IllegalStateException) { 0L }
-
-  private fun setToneLocked(name: String) {
-    tone = name
-    voices = Voices.Role.values().associateWith { Voices.render(name, it, sampleRate) }
+  private fun releaseTrack(s: Session) {
+    val t = s.track ?: return
+    s.track = null
+    try { t.pause(); t.flush() } catch (_: IllegalStateException) {}
+    t.release()
   }
 
-  private fun loop(t: AudioTrack) {
+  private fun headOf(s: Session, t: AudioTrack): Long =
+    try { s.head.extend(t.playbackHeadPosition.toLong()) } catch (_: IllegalStateException) { s.head.extend(0L) }
+
+  private fun loop(s: Session) {
+    val t = s.track ?: return
     try { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) } catch (e: Exception) { Log.w(TAG, "could not raise audio thread priority: $e") }
-    Log.i(TAG, "audio loop running")
     val buf = FloatArray(BUFFER)
     val active = ArrayList<Active>()
     var next: BeatScheduler.Event? = null
+    var lastStatsAt = 0L
     try {
-      while (running) {
-        if (paused) { Thread.sleep(5); next = null; active.clear(); continue }
+      outer@ while (!s.cancelled) {
         Arrays.fill(buf, 0f)
         synchronized(lock) {
-          val s = scheduler ?: return
-          if (next == null) next = s.next()
-          val end = framesWritten + BUFFER
+          if (current !== s) break@outer
+          val sch = scheduler ?: break@outer
+          if (next == null) next = sch.next()
+          val end = s.framesWritten + BUFFER
           while (next!!.frame < end) {
             val e = next!!
-            val role = if (e.accent) Voices.Role.ACCENT else if (e.primary) Voices.Role.BEAT else Voices.Role.SUB
-            active.add(Active(voices.getValue(role), 0, (e.frame - framesWritten).toInt().coerceAtLeast(0)))
-            if (e.primary) {
+            if (e.kind == BeatScheduler.Kind.MARK) {
               val i = (beatsRecorded % ring).toInt()
-              beatFrame[i] = e.frame; beatNumber[i] = e.beat; beatLen[i] = s.beatLength
+              beatFrame[i] = e.frame; beatNumber[i] = e.beat; beatLen[i] = e.beatLength
               beatsRecorded++
+            } else {
+              val role = if (e.accent) Voices.Role.ACCENT else if (e.primary) Voices.Role.BEAT else Voices.Role.SUB
+              active.add(Active(voices.getValue(role), 0, (e.frame - s.framesWritten).toInt().coerceAtLeast(0)))
+              s.pendingOnsets.addLast(longArrayOf(e.frame, if (e.primary) 1L else 0L))
             }
-            next = s.next()
+            next = sch.next()
           }
         }
         val it = active.iterator()
@@ -131,129 +227,163 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
           if (v.pos >= v.samples.size) it.remove()
         }
         for (i in 0 until BUFFER) buf[i] = buf[i].coerceIn(-1f, 1f)
-        val written = t.write(buf, 0, BUFFER, AudioTrack.WRITE_BLOCKING)
-        if (written < 0) { stop("audio-error"); return }
-        synchronized(lock) { framesWritten += written }
+        // Write the whole buffer: a short write keeps the remainder instead of dropping it.
+        var off = 0
+        var stalledSince = 0L
+        while (off < BUFFER) {
+          if (s.cancelled) break@outer
+          val w = t.write(buf, off, BUFFER - off, AudioTrack.WRITE_BLOCKING)
+          if (w < 0) { fail(s, "audio-error"); break@outer }
+          if (w == 0) {
+            val now = SystemClock.elapsedRealtime()
+            if (stalledSince == 0L) stalledSince = now else if (now - stalledSince > 1000) { fail(s, "audio-stalled"); break@outer }
+            Thread.sleep(2)
+          } else { off += w; stalledSince = 0L }
+        }
+        synchronized(lock) {
+          if (current !== s) break@outer
+          s.framesWritten += BUFFER
+        }
         // Some outputs (e.g. emulator null sinks) accept data faster than real
-        // time; never run more than MAX_AHEAD frames ahead of actual playback.
-        var head = headFrames(t)
-        while (running && !paused && framesWritten - head > maxAhead) { Thread.sleep(2); head = headFrames(t) }
-        if (framesWritten - lastStatsAt >= sampleRate * 5L) {
-          lastStatsAt = framesWritten
-          Log.i(TAG, "stats written=$framesWritten head=$head ahead=${framesWritten - head} underruns=${t.underrunCount}")
+        // time; never run more than maxAhead frames ahead of actual playback.
+        var head = headOf(s, t)
+        drainAudible(s, head)
+        while (!s.cancelled && s.framesWritten - head > maxAhead) { Thread.sleep(2); head = headOf(s, t) }
+        if (s.framesWritten - lastStatsAt >= sampleRate * 5L) {
+          lastStatsAt = s.framesWritten
+          Log.i(TAG, "stats gen=${s.gen} written=${s.framesWritten} head=$head underruns=${t.underrunCount}")
         }
       }
     } catch (_: InterruptedException) {
     } catch (e: Throwable) {
       Log.e(TAG, "audio loop failed", e)
-      stop("audio-error")
+      fail(s, "audio-error")
+    } finally {
+      releaseTrack(s)
     }
   }
 
-  fun pause() {
+  /** Writer-side failure: ends only its own session, never a newer one. Doesn't take [control]. */
+  private fun fail(s: Session, reason: String) {
+    val mine: Boolean
     synchronized(lock) {
-      if (!running || paused) return
-      paused = true
-      activeMs += SystemClock.elapsedRealtime() - segmentStart
+      mine = current === s
+      if (mine) {
+        current = null
+        paused = false
+        activeMsBefore += SystemClock.elapsedRealtime() - s.startedAt
+        lastEndReason = reason
+      }
     }
-    track?.pause()
+    s.cancelled = true
+    if (mine) abandonFocus(s)
   }
 
-  /** Resumes with a fresh beat on the next buffer; counts and settings are kept. */
-  fun resume() {
-    synchronized(lock) {
-      if (!running || !paused) return
-      scheduler?.rebase(framesWritten)
-      segmentStart = SystemClock.elapsedRealtime()
-      requestFocus()
-      paused = false
+  /** Counts onsets once the playback head has actually passed them. */
+  private fun drainAudible(s: Session, head: Long) = synchronized(lock) {
+    if (current !== s) return@synchronized
+    while (true) {
+      val o = s.pendingOnsets.peekFirst() ?: break
+      if (o[0] > head) break
+      s.pendingOnsets.removeFirst()
+      if (o[1] == 1L) audiblePrimary++ else audibleSubdivision++
     }
-    track?.play()
   }
 
-  fun stop(reason: String = "stopped") {
-    val th: Thread?
-    val t: AudioTrack?
-    synchronized(lock) {
-      if (!running) return
-      running = false
-      if (!paused) activeMs += SystemClock.elapsedRealtime() - segmentStart
-      paused = false
-      th = thread; t = track
-      thread = null; track = null
-      lastEndReason = reason
-    }
-    th?.interrupt()
-    if (th != null && th !== Thread.currentThread()) th.join(500)
-    try { t?.pause(); t?.flush() } catch (_: IllegalStateException) {}
-    t?.release()
-    abandonFocus()
+  private val maxAhead = sampleRate / 10L
+
+  // ---- settings ------------------------------------------------------------
+
+  private fun setToneLocked(name: String) {
+    tone = name
+    voices = Voices.Role.values().associateWith { Voices.render(name, it, sampleRate) }
   }
 
   fun setTempo(bpm: Double) = synchronized(lock) { scheduler?.setTempo(bpm) ?: Unit }
   fun setBeatsPerBar(n: Int) = synchronized(lock) { scheduler?.setBeatsPerBar(n) ?: Unit }
-  fun setPattern(p: DoubleArray) = synchronized(lock) { scheduler?.setPattern(p) ?: Unit }
+  fun setRhythm(p: DoubleArray, cycleBeats: Int, beatsPerBar: Int) = synchronized(lock) { scheduler?.setRhythm(p, cycleBeats, beatsPerBar) ?: Unit }
   fun setTone(name: String) { require(name in Voices.TONES) { "unknown tone" }; synchronized(lock) { setToneLocked(name) } }
-  fun setVolume(v: Float) { track?.setVolume(v.coerceIn(0f, 1f)) }
+  fun setVolume(v: Float) {
+    val t = synchronized(lock) { volume = v.coerceIn(0f, 1f); current?.track }
+    try { t?.setVolume(volume) } catch (_: IllegalStateException) {}
+  }
 
   fun state(): Map<String, Any?> {
-    val t = track
+    val s = synchronized(lock) { current }
+    val head = s?.track?.let { t -> headOf(s, t) } ?: 0L
+    if (s != null) drainAudible(s, head)
     synchronized(lock) {
-      val s = scheduler
-      val head = try { t?.playbackHeadPosition?.toLong()?.and(0xFFFFFFFFL) ?: 0L } catch (_: IllegalStateException) { 0L }
+      val sch = scheduler
+      val live = current === s && s != null
       var beat = -1L
       var phase = 0.0
-      val n = minOf(beatsRecorded, ring.toLong()).toInt()
-      for (k in 0 until n) {
-        val i = ((beatsRecorded - 1 - k) % ring).toInt()
-        if (beatFrame[i] <= head) {
-          beat = beatNumber[i]
-          phase = ((head - beatFrame[i]) / beatLen[i]).coerceIn(0.0, 0.999)
-          break
+      if (live) {
+        val n = minOf(beatsRecorded, ring.toLong()).toInt()
+        for (k in 0 until n) {
+          val i = ((beatsRecorded - 1 - k) % ring).toInt()
+          if (beatFrame[i] <= head) {
+            beat = beatNumber[i]
+            phase = ((head - beatFrame[i]) / beatLen[i]).coerceIn(0.0, 0.999)
+            break
+          }
         }
       }
-      val elapsed = activeMs + if (running && !paused) SystemClock.elapsedRealtime() - segmentStart else 0L
+      val elapsed = activeMsBefore + if (live) SystemClock.elapsedRealtime() - s!!.startedAt else 0L
       return mapOf(
-        "running" to running,
+        "running" to (live || paused),
         "paused" to paused,
-        "bpm" to s?.bpm,
-        "beatsPerBar" to s?.beatsPerBar,
+        "bpm" to sch?.bpm,
+        "beatsPerBar" to sch?.beatsPerBar,
         "tone" to tone,
         "beat" to beat,
         "phase" to phase,
-        "primaryCount" to (s?.primaryCount ?: 0L),
-        "subdivisionCount" to (s?.subdivisionCount ?: 0L),
+        "primaryCount" to audiblePrimary,
+        "subdivisionCount" to audibleSubdivision,
+        "scheduledPrimary" to (sch?.scheduledPrimary ?: 0L),
+        "scheduledSubdivision" to (sch?.scheduledSubdivision ?: 0L),
         "activeMs" to elapsed,
         "sampleRate" to sampleRate,
-        "underruns" to (try { t?.underrunCount ?: 0 } catch (_: IllegalStateException) { 0 }),
+        "underruns" to (try { s?.track?.underrunCount ?: 0 } catch (_: IllegalStateException) { 0 }),
         "endReason" to lastEndReason,
+        "session" to (s?.gen ?: 0L),
       )
     }
   }
 
-  private fun requestFocus() {
-    val am = audioManager ?: return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+  // ---- focus ---------------------------------------------------------------
+
+  private fun attributes() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+
+  /** One focus request per session; returns true only when granted. */
+  private fun requestFocus(s: Session): Boolean {
+    val am = audioManager ?: return true // no audio service (tests): nothing to share with
+    val gen = s.gen
+    val listener = AudioManager.OnAudioFocusChangeListener { change -> onFocusChange(gen, change) }
+    s.focusListener = listener
+    val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        .setOnAudioFocusChangeListener(focusListener)
+        .setAudioAttributes(attributes())
+        .setOnAudioFocusChangeListener(listener)
         .build()
-      focusRequest = req
+      s.focus = req
       am.requestAudioFocus(req)
     } else {
       @Suppress("DEPRECATION")
-      am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+      am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
     }
+    Log.i(TAG, "session ${s.gen} focus result=$result")
+    return result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
   }
 
-  private fun abandonFocus() {
+  private fun abandonFocus(s: Session) {
     val am = audioManager ?: return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) focusRequest?.let { am.abandonAudioFocusRequest(it) }
-    else {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) s.focus?.let { am.abandonAudioFocusRequest(it) }
+    else s.focusListener?.let {
       @Suppress("DEPRECATION")
-      am.abandonAudioFocus(focusListener)
+      am.abandonAudioFocus(it)
     }
-    focusRequest = null
+    s.focus = null
+    s.focusListener = null
   }
 
   companion object {
