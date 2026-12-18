@@ -24,6 +24,12 @@ The CI emulator job (`scripts/emulator_smoke.py`) already automates steps 2–4 
 | 11c | Hide a widget, then Restore from backup → choose the file → wrong passphrase | "This backup could not be opened…"; layout unchanged | ☐ |
 | 11d | Same file, correct passphrase → Replace records | "Restore complete"; layout matches the backup; still correct after reopening | ☐ |
 | 11e | Try to screenshot while a passphrase screen is open | Blocked or black (screen protection) | ☐ |
+| 11f | Settings → App lock → Turn on, enter a passphrase twice | "App lock is on." | ☐ |
+| 11g | Swipe the app away and reopen | Only "Everwilt is locked" shows; nothing else visible or reachable with TalkBack | ☐ |
+| 11h | Open recent apps while the lock is on | Everwilt's preview is blank | ☐ |
+| 11i | Unlock, set "Lock again… Right away", press Home, reopen | Locked again; anything you were typing is still there after unlocking | ☐ |
+| 11j | Enter a wrong passphrase 5 times | A wait appears ("try again in 30 seconds"); it is still there after reopening the app | ☐ |
+| 11k | Settings → Turn off app lock with the current passphrase | "App lock is off."; reopening goes straight to the dashboard | ☐ |
 | 12 | Uninstall | Removes cleanly | ☐ |
 
 If you see "Your saved dashboard layout could not be read", use **Reset layout**; nothing resets on its own. Report the step number, what you saw, and a screenshot if you can.

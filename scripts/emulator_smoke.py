@@ -184,6 +184,7 @@ def type_into(desc, value):
 
 
 PASSPHRASE = "garden-ledger-2026"
+LOCK_PASS = "lockpass42"
 
 
 def report_kdf(require_native=True):
@@ -389,6 +390,40 @@ def wiltglass():
     wait_for(text="Dashboard")
 
 
+def app_lock():
+    step("app lock: turn on in Settings")
+    tap(wait_for(desc="Settings"))
+    tap(scroll_to(desc="Turn on app lock"))
+    type_into("New app passphrase", LOCK_PASS)
+    type_into("Enter it again", LOCK_PASS)
+    tap(scroll_to(desc="Confirm turn on app lock"))
+    wait_for(text="App lock is on.", timeout=60)
+    step("app lock: relaunch shows only the lock screen")
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    wait_for(text="Everwilt is locked", timeout=60)
+    if find(nodes(), desc="Dashboard") is not None or find(nodes(), text="Agenda") is not None:
+        raise AssertionError("App content is reachable behind the lock screen")
+    step("app lock: wrong passphrase is refused")
+    type_into("App passphrase", "wrongpass1")
+    tap(scroll_to(desc="Unlock"))
+    wait_for(text="That passphrase is not right.", timeout=60)
+    step("app lock: right passphrase unlocks")
+    type_into("App passphrase", LOCK_PASS)
+    tap(scroll_to(desc="Unlock"))
+    wait_for(desc="Dashboard", timeout=60)
+    step("app lock: turn off")
+    tap(wait_for(desc="Settings"))
+    tap(scroll_to(desc="Turn off app lock"))
+    type_into("Current app passphrase", LOCK_PASS)
+    tap(scroll_to(desc="Confirm turn off app lock"))
+    wait_for(text="App lock is off.", timeout=60)
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    wait_for(desc="Dashboard", timeout=60)
+    check_no_crash()
+
+
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in log and "FATAL EXCEPTION" in log:
@@ -490,6 +525,7 @@ def main():
     calendar_check_restored()
     library_check_restored()
     wiltglass()
+    app_lock()
 
     step("back button on Dashboard leaves the app")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

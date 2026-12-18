@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import * as ScreenCapture from 'expo-screen-capture';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { onBack, tabLabel, tabs, homeTab, type TabId } from './src/navigation';
 import { defaults, type Preferences } from './src/preferences';
@@ -17,6 +18,9 @@ import { RestoreScreen } from './src/screens/RestoreScreen';
 import { WiltglassScreen } from './src/screens/WiltglassScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
 import { RecoveryConflictError, RecoveryInProgressError } from './src/recovery';
+import { clearLockAfterRestore, DEFAULT_TIMEOUT, lockStatus, shouldRelock, type LockTimeout } from './src/lock/lock';
+import { ForgotLock, LockScreen } from './src/screens/LockScreen';
+import { getDatabase } from './src/storage';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
 
@@ -32,6 +36,18 @@ function Screen() {
   const [recoverable, setRecoverable] = useState(false);
   const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery' | 'wiltglass'>(null);
   const subBusy = useRef(false);
+  // App lock (C2 decision 1). `lockKnown` keeps every record off screen until the lock state is read.
+  const [lockOn, setLockOn] = useState(false);
+  const [lockTimeout, setLockTimeoutState] = useState<LockTimeout>(DEFAULT_TIMEOUT);
+  const [locked, setLocked] = useState(false);
+  const [lockKnown, setLockKnown] = useState(false);
+  const [forgot, setForgot] = useState<null | 'explain' | 'restore'>(null);
+  const lockedRef = useRef(false);
+  lockedRef.current = locked;
+  const lockSettings = useRef({ on: false, timeoutS: DEFAULT_TIMEOUT as LockTimeout });
+  lockSettings.current = { on: lockOn, timeoutS: lockTimeout };
+  const firstLockCheck = useRef(true);
+  const restoredWhileLocked = useRef(false);
   const setSubBusy = (b: boolean) => { subBusy.current = b; };
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -44,6 +60,12 @@ function Screen() {
       const p = await loadPreferences();
       const st = await storageStatus();
       const lb = await lastBackupAt();
+      const ls = await lockStatus(await getDatabase());
+      if (alive.current) {
+        setLockOn(ls.enabled); setLockTimeoutState(ls.timeoutS);
+        if (firstLockCheck.current && ls.enabled) setLocked(true); // same render batch as the data below
+        firstLockCheck.current = false;
+      }
       if (alive.current) { setPrefs(p); setLastBackup(lb); setStorageLine(`Storage: encrypted on this device (SQLCipher ${st.cipherVersion}; verified unreadable without key)`); }
     } catch (e) {
       if (!alive.current) return;
@@ -70,7 +92,7 @@ function Screen() {
       }
     } finally {
       lock.current = false;
-      if (alive.current) setBusy(false);
+      if (alive.current) { setBusy(false); setLockKnown(true); }
     }
   };
 
@@ -94,8 +116,32 @@ function Screen() {
     return () => { alive.current = false; };
   }, []);
 
+  // Relock after the chosen time away. Measured on a monotonic clock.
+  useEffect(() => {
+    let awayAt: number | null = null;
+    const now = () => globalThis.performance?.now?.() ?? Date.now();
+    const sub = AppState.addEventListener('change', st => {
+      if (st === 'background') awayAt = now();
+      else if (st === 'active' && awayAt !== null) {
+        const { on, timeoutS } = lockSettings.current;
+        if (shouldRelock(on, timeoutS, now() - awayAt)) setLocked(true);
+        awayAt = null;
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  // While the lock is on, hide the app in recents and block screenshots.
+  useEffect(() => {
+    void (lockOn ? ScreenCapture.preventScreenCaptureAsync('app-lock') : ScreenCapture.allowScreenCaptureAsync('app-lock')).catch(() => undefined);
+  }, [lockOn]);
+
   useEffect(() => {
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (lockedRef.current) {
+        if (forgot) { setForgot(f => (f === 'restore' ? 'explain' : null)); return true; }
+        return false; // leave the app
+      }
       if (sub) {
         if (!subBusy.current) setSub(null);
         return true;
@@ -105,8 +151,9 @@ function Screen() {
       return r.handled;
     });
     return () => handler.remove();
-  }, [tab, sub]);
+  }, [tab, sub, forgot]);
 
+  const cover = locked || !lockKnown;
   const needsPrefs = tab === 'dashboard' || tab === 'settings';
   const closeSub = () => { if (!subBusy.current) setSub(null); };
   let body: React.ReactNode;
@@ -117,11 +164,12 @@ function Screen() {
   else if (tab === 'library') body = <LibraryScreen />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
   else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} />;
-  else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} />;
+  else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} lockChanged={(on, t) => { setLockOn(on); setLockTimeoutState(t); }} />;
 
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
+      <View style={styles.fill} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} pointerEvents={cover ? 'none' : 'auto'}>
       <View style={styles.header}>
         <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
         <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
@@ -155,6 +203,26 @@ function Screen() {
           </Pressable>
         ))}
       </View>
+      </View>
+      {cover ? (
+        <View style={styles.cover} accessibilityViewIsModal>
+          <View style={styles.header}>
+            <Text style={styles.eyebrow}>EVERWILT</Text>
+          </View>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {!lockKnown ? <ActivityIndicator accessibilityLabel="Opening Everwilt" color={colors.accent} />
+              : forgot === 'explain' ? <ForgotLock onRestore={() => setForgot('restore')} onBack={() => setForgot(null)} />
+              : forgot === 'restore' ? (
+                <RestoreScreen recovery={false} setBusy={() => undefined}
+                  onRestored={() => { restoredWhileLocked.current = true; void (async () => { try { await clearLockAfterRestore(await getDatabase()); setLockOn(false); } catch { restoredWhileLocked.current = false; } })(); }}
+                  onClose={() => {
+                    if (restoredWhileLocked.current) { restoredWhileLocked.current = false; setForgot(null); setLocked(false); void load(); }
+                    else setForgot('explain');
+                  }} />
+              ) : <LockScreen onUnlocked={() => setLocked(false)} onForgot={() => setForgot('explain')} />}
+          </ScrollView>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -165,6 +233,8 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  fill: { flex: 1 },
+  cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg },
   header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs, gap: space.xxs },
   eyebrow: { color: colors.accent, ...font.eyebrow },
   heading: { color: colors.text, ...font.title },

@@ -1,0 +1,73 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Text } from 'react-native';
+import { LockWaitError, LockWrongError, verifyLock } from '../lock/lock';
+import { formatWait, lockDeps } from '../lock/lockService';
+import { getDatabase } from '../storage';
+import { Action, Card, styles as ui } from '../ui/components';
+import { PassphraseField } from '../ui/PassphraseField';
+
+/** Shown instead of the whole app while locked. Nothing behind it is rendered. */
+export function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; onForgot: () => void }) {
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [waitUntil, setWaitUntil] = useState(0);
+  const [, setTick] = useState(0);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    if (waitUntil <= Date.now()) return;
+    const id = setInterval(() => { setTick(t => t + 1); if (Date.now() >= waitUntil) clearInterval(id); }, 1000);
+    return () => clearInterval(id);
+  }, [waitUntil]);
+
+  const remaining = Math.max(0, waitUntil - Date.now());
+
+  const unlock = async () => {
+    if (busy || !pass || remaining > 0) return;
+    setBusy(true); setMessage('');
+    try {
+      await verifyLock(await getDatabase(), pass, Date.now(), lockDeps);
+      if (!alive.current) return;
+      setPass('');
+      onUnlocked();
+    } catch (e) {
+      if (!alive.current) return;
+      setPass('');
+      if (e instanceof LockWaitError || (e instanceof LockWrongError && e.waitMs > 0)) {
+        setWaitUntil(Date.now() + e.waitMs);
+        setMessage(e instanceof LockWaitError ? 'Too many wrong tries.' : 'That passphrase is not right.');
+      } else if (e instanceof LockWrongError) {
+        setMessage('That passphrase is not right.');
+      } else {
+        setMessage('Could not check the passphrase. Try again.');
+      }
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={ui.heading}>Everwilt is locked</Text>
+      <PassphraseField label="App passphrase" value={pass} onChange={setPass} editable={!busy} onSubmit={() => void unlock()} />
+      {message ? <Text accessibilityRole="alert" style={ui.text}>{message}</Text> : null}
+      {remaining > 0 ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{`You can try again in ${formatWait(remaining)}.`}</Text> : null}
+      <Action label={busy ? 'Checking…' : 'Unlock'} disabled={busy || !pass || remaining > 0} onPress={() => void unlock()} />
+      <Action label="Forgot passphrase?" onPress={onForgot} />
+    </Card>
+  );
+}
+
+/** No reset service: the only way past a forgotten lock is replacing the data with a backup. */
+export function ForgotLock({ onRestore, onBack }: { onRestore: () => void; onBack: () => void }) {
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={ui.heading}>Forgot the app passphrase?</Text>
+      <Text style={ui.text}>There is no way to reset it or look it up.</Text>
+      <Text style={ui.muted}>If you have a backup file and its backup passphrase, you can restore it. That replaces everything currently in the app with the backup and turns the lock off. Anything added since that backup is lost.</Text>
+      <Action label="Restore from a backup" onPress={onRestore} />
+      <Action label="Back" onPress={onBack} />
+    </Card>
+  );
+}

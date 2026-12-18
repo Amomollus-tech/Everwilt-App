@@ -1,3 +1,5 @@
+import type { LockTimeout } from '../lock/lock';
+import { AppLockCard } from './AppLockCard';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { defaults, move, toggle, type Preferences } from '../preferences';
@@ -5,7 +7,7 @@ import { widgetInfo } from '../widgets';
 import { copy } from '../backupCopy';
 import { Action, Card, styles } from '../ui/components';
 
-export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void }) {
+export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore, lockChanged }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void; lockChanged: (enabled: boolean, timeoutS: LockTimeout) => void }) {
   return (
     <>
       <Text style={styles.muted}>Edit your dashboard. Changes are stored on this device.</Text>
@@ -35,6 +37,7 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
           <Action label="Restore from backup" disabled={busy} onPress={openRestore} />
         </View>
       </Card>
+      <AppLockCard onChanged={lockChanged} />
       <Text style={styles.muted}>Preview build: demonstration data only. External integrations are not connected.</Text>
     </>
   );

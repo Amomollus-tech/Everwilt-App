@@ -24,3 +24,21 @@ API doesn't expose fsync, so a power cut (not an app crash) right after a write
 could lose the latest marker update; the steps are written so that replaying
 from the previous marker is still safe. Logic lives in `src/recovery.ts` with
 fault injection at every mutating step (`tests/recovery.test.ts`).
+
+## D-LOCK-1 App lock (C2 decision 1)
+
+Optional, off by default, turned on in Settings. An app passphrase (≥ 6
+characters) is stored only as an Argon2id hash (m=19456, t=2, p=1, 16-byte salt)
+inside the encrypted database; it gates the UI and does not encrypt anything
+itself. Locks at launch and after a chosen time in the background (right away,
+1, 5 or 15 minutes; default 1). The lock screen covers the app instead of
+unmounting it, so drafts, a pending backup picker and a playing metronome
+survive; content behind it is hidden from accessibility and touch. While on,
+FLAG_SECURE hides the app in recents and blocks screenshots. Five free tries,
+then a wait of 30 s doubling to 1 h, persisted across restarts; each try is
+counted before the check runs. No reset service: a forgotten passphrase can only
+be cleared by restoring a backup (which needs the backup passphrase) and that
+replaces the current data. No biometric unlock yet: it needs the USE_BIOMETRIC
+permission, which CI blocks, and a new dependency; that needs an owner decision.
+Known limits: the wait uses the wall clock, so changing the device time can
+shorten it; the lock does not protect against someone with root/ADB access.
