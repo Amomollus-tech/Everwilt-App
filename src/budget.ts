@@ -21,15 +21,15 @@ const ROW = { event: 512, exception: 256, entry: 512, tag: 192, link: 128, prefe
 
 const b = (col: string) => `coalesce(length(CAST(${col} AS BLOB)), 0)`;
 
-// Static SQL only: column names are fixed here, values never interpolated.
-const SQL = `SELECT
-  (SELECT coalesce(sum(${['id', 'title', 'notes', 'location', 'kind', 'start_local', 'tz', 'start_date', 'rule', 'series_id', 'original_key', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.event} FROM calendar_events) +
-  (SELECT coalesce(sum(${['series_id', 'original_key', 'kind', 'replacement_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.exception} FROM calendar_exceptions) +
-  (SELECT coalesce(sum(${['id', 'title', 'summary', 'notes', 'source_label', 'source_url', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.entry} FROM library_entries) +
-  (SELECT coalesce(sum(${['id', 'label'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.tag} FROM library_tags) +
-  (SELECT coalesce(sum(${['entry_id', 'tag_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.link} FROM library_entry_tags) +
-  (SELECT coalesce(sum(${b('value')}), 0) * 2 + count(*) * ${ROW.preferences} FROM preferences)
-  AS bytes`;
+// Static SQL only: table and column names are fixed here, values never interpolated.
+const PARTS: Record<string, string> = {
+  calendar_events: `(SELECT coalesce(sum(${['id', 'title', 'notes', 'location', 'kind', 'start_local', 'tz', 'start_date', 'rule', 'series_id', 'original_key', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.event} FROM calendar_events)`,
+  calendar_exceptions: `(SELECT coalesce(sum(${['series_id', 'original_key', 'kind', 'replacement_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.exception} FROM calendar_exceptions)`,
+  library_entries: `(SELECT coalesce(sum(${['id', 'title', 'summary', 'notes', 'source_label', 'source_url', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.entry} FROM library_entries)`,
+  library_tags: `(SELECT coalesce(sum(${['id', 'label'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.tag} FROM library_tags)`,
+  library_entry_tags: `(SELECT coalesce(sum(${['entry_id', 'tag_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.link} FROM library_entry_tags)`,
+  preferences: `(SELECT coalesce(sum(${b('value')}), 0) * 2 + count(*) * ${ROW.preferences} FROM preferences)`,
+};
 
 export class RecordsBudgetError extends Error {
   readonly bytes: number;
@@ -40,8 +40,12 @@ export class RecordsBudgetError extends Error {
   }
 }
 
+/** Counts only tables that exist, so a write during or before a migration still works. */
 export async function recordsBytes(tx: SqlDatabase): Promise<number> {
-  return (await tx.getFirst<{ bytes: number }>(SQL))?.bytes ?? 0;
+  const present = await tx.getAll<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
+  const parts = present.map(r => PARTS[r.name]).filter((x): x is string => !!x);
+  if (!parts.length) return 0;
+  return (await tx.getFirst<{ bytes: number }>(`SELECT ${parts.join(' + ')} AS bytes`))?.bytes ?? 0;
 }
 
 /** Call inside the write's transaction, after the write: throwing rolls it back. */
