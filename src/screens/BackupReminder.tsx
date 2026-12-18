@@ -53,7 +53,7 @@ export function ReminderSetting() {
       <Text style={ui.muted}>Backup reminder on the dashboard</Text>
       <View style={ui.actions}>
         {REMINDER_INTERVALS.map(d => (
-          <ChoiceChip key={d} label={label(d)} selected={s.intervalDays === d} a11yLabel={`Backup reminder ${label(d).toLowerCase()}${s.intervalDays === d ? ', selected' : ''}`}
+          <ChoiceChip key={d} label={label(d)} selected={s.intervalDays === d} a11yLabel={`Backup reminder ${label(d).toLowerCase()}`}
             onPress={() => void (async () => {
               const next = { intervalDays: d, snoozedUntil: null };
               try { await saveReminder(await getDatabase(), next); setS(next); setProblem(''); } catch { setProblem('That could not be saved.'); }

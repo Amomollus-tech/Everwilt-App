@@ -25,8 +25,12 @@ export function Action({ label, a11yLabel, onPress, disabled = false }: { label:
  */
 export function Card({ children, ornate = false }: { children: ReactNode; ornate?: boolean }) {
   const show = useOrnamentsVisible() && ornate;
+  // A SectionHeading first child keeps clear of the corner itself; anything else
+  // gets the card's right edge reserved instead (Grok G17 #1).
+  const first = React.Children.toArray(children)[0];
+  const headed = React.isValidElement(first) && first.type === SectionHeading;
   return (
-    <View style={[styles.card, show && styles.cardOrnate]}>
+    <View style={[styles.card, show && styles.cardOrnate, show && !headed && styles.cardReserve]}>
       {show ? <Ornament name="cardCorner" height={CORNER} style={styles.corner} /> : null}
       {children}
     </View>
@@ -73,6 +77,7 @@ export const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   buttonText: { color: colors.text, ...font.button, textAlign: 'center' },
   cardOrnate: { overflow: 'hidden' },
+  cardReserve: { paddingRight: space.md + CORNER - 8 },
   corner: { position: 'absolute', top: -4, right: -4, transform: [{ scaleX: -1 }] },
   // Headings keep clear of an ornate card's corner (the only part it can overlap).
   headingWrap: { gap: 2, paddingRight: CORNER - 8 },

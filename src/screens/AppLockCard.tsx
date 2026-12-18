@@ -64,7 +64,7 @@ export function AppLockCard({ onChanged }: { onChanged: (enabled: boolean, timeo
           <Text style={ui.muted}>Lock again after leaving the app</Text>
           <View style={ui.actions}>
             {LOCK_TIMEOUTS.map(t => (
-              <ChoiceChip key={t} label={timeoutLabel(t)} selected={status.timeoutS === t} a11yLabel={`${timeoutLabel(t)}${status.timeoutS === t ? ', selected' : ''}`} disabled={busy}
+              <ChoiceChip key={t} label={timeoutLabel(t)} selected={status.timeoutS === t} a11yLabel={timeoutLabel(t)} disabled={busy}
                 onPress={() => void run(async () => setLockTimeout(await getDatabase(), t), 'Saved.')} />
             ))}
           </View>
