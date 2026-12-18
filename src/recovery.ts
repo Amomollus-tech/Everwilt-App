@@ -24,7 +24,7 @@ export interface KeyStore {
   delete(id: string): Promise<void>;
 }
 
-export type RecoveryPhase = 'started' | 'key-preserved' | 'moving' | 'set-aside';
+export type RecoveryPhase = 'started' | 'key-preserved' | 'moving' | 'set-aside' | 'verified';
 export type RecoveryMarker = { v: 1; id: string; phase: RecoveryPhase; moved: string[]; partials: number };
 
 export const DB_FILES = ['everwilt.db', 'everwilt.db-wal', 'everwilt.db-shm', 'everwilt.db-journal'] as const;
@@ -44,7 +44,7 @@ export function parseMarker(json: string | null): RecoveryMarker | null {
   try { m = JSON.parse(json); } catch { throw new RecoveryConflictError('Recovery marker is unreadable'); }
   const o = m as Record<string, unknown>;
   if (!o || o.v !== 1 || typeof o.id !== 'string' || !/^[0-9]{14}-[0-9a-f]{8}$/.test(o.id)
-    || !['started', 'key-preserved', 'moving', 'set-aside'].includes(o.phase as string)
+    || !['started', 'key-preserved', 'moving', 'set-aside', 'verified'].includes(o.phase as string)
     || !Array.isArray(o.moved) || !Number.isInteger(o.partials)) throw new RecoveryConflictError('Recovery marker is invalid');
   return o as unknown as RecoveryMarker;
 }
@@ -80,6 +80,7 @@ async function moveSetAside(fs: RecoveryFiles, keys: KeyStore, keyId: string, ta
  */
 export async function setAsideUnreadable(fs: RecoveryFiles, keys: KeyStore, keyId: string, newId: () => string): Promise<RecoveryMarker> {
   let m = await pendingRecovery(fs);
+  if (m?.phase === 'verified') throw new RecoveryConflictError('The previous restore finished; reopen the app');
   if (!m) {
     m = { v: 1, id: newId(), phase: 'started', moved: [], partials: 0 };
     await fs.writeMarker(JSON.stringify(m));
@@ -129,11 +130,16 @@ export async function setAsidePartial(fs: RecoveryFiles, keys: KeyStore, keyId: 
   await moveSetAside(fs, keys, keyId, `partial-${m.id}-${m.partials}`);
 }
 
-/** Called only after the restored database has been verified. */
+/**
+ * Called only after the restored database has been verified. Records 'verified'
+ * first, so a crash before the marker is removed keeps the good restore: the
+ * next launch just finishes (Grok G11 #3) instead of setting it aside.
+ */
 export async function finishRecovery(fs: RecoveryFiles): Promise<void> {
   const m = await pendingRecovery(fs);
   if (!m) return;
-  if (m.phase !== 'set-aside') throw new RecoveryConflictError('Recovery is not complete');
+  if (m.phase !== 'set-aside' && m.phase !== 'verified') throw new RecoveryConflictError('Recovery is not complete');
+  if (m.phase === 'set-aside') await fs.writeMarker(JSON.stringify({ ...m, phase: 'verified' }));
   await fs.deleteMarker();
 }
 

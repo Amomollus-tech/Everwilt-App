@@ -43,6 +43,9 @@ export class CalendarDataError extends Error {
 const codePoints = (s: string) => [...s].length;
 const MAX_EVENTS = MAX_CALENDAR_ROWS;
 
+/** Half of a UTF-16 pair on its own can't be stored or backed up faithfully. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 function cleanText(v: unknown, field: string, max: number, required: boolean): string | null {
   if (v === undefined || v === null || v === '') {
     if (required) throw new CalendarValidationError(field, 'Required');
@@ -52,6 +55,7 @@ function cleanText(v: unknown, field: string, max: number, required: boolean): s
   const t = v.normalize('NFC').trim();
   if (required && !t) throw new CalendarValidationError(field, 'Required');
   if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(t)) throw new CalendarValidationError(field, 'Contains control characters');
+  if (LONE_SURROGATE.test(t)) throw new CalendarValidationError(field, 'Contains characters that are not allowed');
   if (codePoints(t) > max) throw new CalendarValidationError(field, `Use at most ${max} characters`);
   return t || null;
 }

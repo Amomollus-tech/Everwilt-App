@@ -1,3 +1,4 @@
+import { assertWithinBudget } from './budget.ts';
 import type { SqlDatabase } from './db.ts';
 import { decodePreferences, defaults, encodePreferences, type Preferences } from './preferences.ts';
 
@@ -21,9 +22,13 @@ export async function readPreferences(db: SqlDatabase): Promise<Preferences> {
 
 export async function writePreferences(db: SqlDatabase, p: Preferences): Promise<void> {
   const encoded = encodePreferences(p);
-  await db.run(
-    'INSERT INTO preferences (id, value) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value',
-    1,
-    encoded,
-  );
+  // Same records budget as every other growing write (Grok G11 #1).
+  await db.transaction(async tx => {
+    await tx.run(
+      'INSERT INTO preferences (id, value) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value',
+      1,
+      encoded,
+    );
+    await assertWithinBudget(tx);
+  });
 }

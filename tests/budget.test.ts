@@ -64,3 +64,10 @@ test('cancellations are capped like events', async () => {
   });
   await assert.rejects(cancelOccurrence(db, 's', '2027-01-02'), /at most/);
 });
+
+test('lone surrogates are refused at input (G11), paired ones are fine', async () => {
+  const db = await fresh();
+  await assert.rejects(createEntry(db, { title: 'Bad \uD800 half', summary: null, notes: null, sourceLabel: null, sourceUrl: null, tagIds: [] }, { id: 'x', now: NOW }), /not allowed/);
+  await assert.rejects(createEvent(db, { kind: 'allday', title: '\uDC00 bad', startDate: '2027-01-01', spanDays: 1 }, { id: 'y', now: NOW }), /not allowed/);
+  await createEntry(db, { title: 'Clef 𝄞 ok', summary: null, notes: null, sourceLabel: null, sourceUrl: null, tagIds: [] }, { id: 'z', now: NOW });
+});

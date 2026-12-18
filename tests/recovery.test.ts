@@ -114,3 +114,21 @@ test('recovery ids are unique per call and well-formed', () => {
   assert.throws(() => recoveryId(new Date(), 'xyz'));
   assert.deepEqual([...DB_FILES], ['everwilt.db', 'everwilt.db-wal', 'everwilt.db-shm', 'everwilt.db-journal']);
 });
+
+test('a verified restore survives a crash before the marker is removed (G11 #3)', async () => {
+  const { finishRecovery, setAsideUnreadable: aside } = await import('../src/recovery.ts');
+  const w = world({ 'everwilt.db': 'MAIN' }, 'K1');
+  await aside(w.fs, w.ks, KEY, () => ID);
+  w.files.set('everwilt.db', 'RESTORED'); // restore wrote and verified the new DB
+  const del = w.fs.deleteMarker;
+  w.fs.deleteMarker = async () => { throw new Crash('crash before marker delete'); };
+  await assert.rejects(finishRecovery(w.fs), Crash);
+  w.fs.deleteMarker = del;
+  assert.equal((await pendingRecovery(w.fs))?.phase, 'verified');
+  // A new set-aside must not treat the verified DB as unreadable or partial.
+  await assert.rejects(aside(w.fs, w.ks, KEY, () => ID), /finished/);
+  await assert.rejects(setAsidePartial(w.fs, w.ks, KEY), /No recovery in progress/);
+  await finishRecovery(w.fs);
+  assert.equal(await pendingRecovery(w.fs), null);
+  assert.equal(w.files.get('everwilt.db'), 'RESTORED');
+});

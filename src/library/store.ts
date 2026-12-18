@@ -48,6 +48,8 @@ export const fold = (s: string) => s.normalize('NFC').toLowerCase();
 const cp = (s: string) => [...s].length;
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+/** Half of a UTF-16 pair on its own can't be stored or backed up faithfully. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 function text(v: unknown, field: string, max: number, opts: { required?: boolean; multiline?: boolean } = {}): string | null {
   if (v === undefined || v === null) { if (opts.required) throw new LibraryValidationError(field, 'Required'); return null; }
@@ -55,7 +57,7 @@ function text(v: unknown, field: string, max: number, opts: { required?: boolean
   const n = v.normalize('NFC');
   const t = opts.multiline ? n.replace(/^\s+$/, '') : n.trim();
   if (!t) { if (opts.required) throw new LibraryValidationError(field, field === 'title' ? `Enter a title (1–${max} characters).` : 'Required'); return null; }
-  if (CONTROL.test(t) || (!opts.multiline && /[\r\n]/.test(t))) throw new LibraryValidationError(field, 'Contains characters that are not allowed');
+  if (CONTROL.test(t) || LONE_SURROGATE.test(t) || (!opts.multiline && /[\r\n]/.test(t))) throw new LibraryValidationError(field, 'Contains characters that are not allowed');
   if (cp(t) > max) throw new LibraryValidationError(field, field === 'title' ? `Enter a title (1–${max} characters).` : `Use at most ${max} characters`);
   return opts.multiline ? n : t;
 }

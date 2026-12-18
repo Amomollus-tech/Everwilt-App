@@ -125,7 +125,12 @@ let recoveryOpen = false;
 
 async function initialize(): Promise<{ db: SqlDatabase; status: StorageStatus }> {
   // An interrupted restore must be finished first; never open or create data around it.
-  if (!recoveryOpen && (await pendingRecovery(recoveryFiles))) throw new RecoveryInProgressError();
+  if (!recoveryOpen) {
+    const pending = await pendingRecovery(recoveryFiles);
+    // A restore that verified but crashed before clearing its marker is complete.
+    if (pending?.phase === 'verified') await finishRecovery(recoveryFiles);
+    else if (pending) throw new RecoveryInProgressError();
+  }
   const key = await databaseKey();
   const native = await openDatabaseAsync(DB_NAME);
   const db = serialAdapter(native);
@@ -176,7 +181,16 @@ async function closeConnection(): Promise<void> {
  * returns whether the result verified; only then is the recovery marked done.
  * Refuses if the current data actually opens.
  */
-export async function recoverInto(write: (db: SqlDatabase) => Promise<boolean>): Promise<boolean> {
+let recoveryChain: Promise<unknown> = Promise.resolve();
+
+/** One recovery at a time in this process (Grok G11 #2); a second launch is already safe via the marker. */
+export function recoverInto(write: (db: SqlDatabase) => Promise<boolean>): Promise<boolean> {
+  const run = recoveryChain.then(() => recoverIntoOnce(write), () => recoverIntoOnce(write));
+  recoveryChain = run.catch(() => undefined);
+  return run;
+}
+
+async function recoverIntoOnce(write: (db: SqlDatabase) => Promise<boolean>): Promise<boolean> {
   if (!(await pendingRecovery(recoveryFiles))) {
     try {
       await database();

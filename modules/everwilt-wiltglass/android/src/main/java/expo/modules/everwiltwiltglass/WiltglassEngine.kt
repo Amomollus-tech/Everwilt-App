@@ -121,12 +121,15 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     val s = Session(++gens)
     try {
       s.track = buildTrack()
-      if (!requestFocus(s)) throw WiltglassStartException("audio-focus-denied")
+      // Publish before asking for focus, so a loss delivered synchronously during
+      // the request (Grok G11 #4) finds this session and retires it.
       synchronized(lock) {
         beatsRecorded = 0L
         current = s
         lastEndReason = "running"
       }
+      if (!requestFocus(s)) throw WiltglassStartException("audio-focus-denied")
+      if (s.cancelled) throw WiltglassStartException("audio-focus-lost")
       s.track!!.play()
       s.thread = Thread({ loop(s) }, "wiltglass-audio-${s.gen}").also { it.start() }
       Log.i(TAG, "session ${s.gen} playing")
