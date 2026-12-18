@@ -9,7 +9,24 @@ type Native = {
   folders(): SeedFolder[];
   scan(uri: string, maxDepth: number, maxItems: number): Promise<SeedScan>;
   release(uri: string): void;
+  /** Slice 1b (Media3 measurement): play one scanned document. */
+  play(treeUri: string, documentId: string): Promise<void>;
+  stopPlayback(): Promise<void>;
+  playerState(): Promise<SeedPlayerState>;
 };
+export type SeedPlayerState = { playing: boolean; positionMs?: number; durationMs?: number; lastStop: string; error?: string | null };
+
+export function playerStatus(s: SeedPlayerState): string {
+  if (s.playing) return 'Playing';
+  switch (s.lastStop) {
+    case 'audio-focus-lost': return 'Stopped: Wiltglass or another app took the audio.';
+    case 'headphones-removed': return 'Paused: headphones were disconnected.';
+    case 'ended': return 'Finished.';
+    case 'error': return 'This file could not be played.';
+    case 'playing': return 'Starting…';
+    default: return 'Not playing.';
+  }
+}
 
 export const seed = requireOptionalNativeModule<Native>('EverwiltSeed');
 export const SCAN_DEPTH = 4;

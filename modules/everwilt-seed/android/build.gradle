@@ -18,5 +18,7 @@ android {
 }
 
 dependencies {
+  // Slice 1b measurement only (owner decision pending): local playback from content URIs.
+  implementation 'androidx.media3:media3-exoplayer:1.4.1'
   testImplementation 'junit:junit:4.13.2'
 }
