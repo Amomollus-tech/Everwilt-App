@@ -1,3 +1,4 @@
+import { assertWithinBudget } from '../budget.ts';
 import type { SqlDatabase } from '../db.ts';
 
 /**
@@ -153,6 +154,7 @@ export async function createEntry(db: SqlDatabase, input: EntryInput, opts: { id
       opts.id, e.title, fold(e.title), e.summary, e.notes, e.sourceLabel, e.sourceUrl, opts.now, opts.now, key,
     );
     await setLinks(tx, opts.id, e.tagIds);
+    await assertWithinBudget(tx);
   });
   return (await getEntry(db, opts.id))!;
 }
@@ -173,6 +175,7 @@ export async function updateEntry(db: SqlDatabase, id: string, expectedRevision:
       e.title, fold(e.title), e.summary, e.notes, e.sourceLabel, e.sourceUrl, opts.now, key, id, expectedRevision,
     );
     await setLinks(tx, id, e.tagIds);
+    await assertWithinBudget(tx);
   });
   return (await getEntry(db, id))!;
 }
@@ -199,6 +202,7 @@ export async function createTag(db: SqlDatabase, label: string, id: string): Pro
     if ((n?.n ?? 0) >= LIMITS.tags) throw new LibraryLimitError(`The library can have at most ${LIMITS.tags} tags.`);
     if (await tx.getFirst('SELECT id FROM library_tags WHERE name_key = ?', t.key)) throw new LibraryValidationError('tag', 'A tag with this name already exists.');
     await tx.run('INSERT INTO library_tags (id, label, name_key) VALUES (?, ?, ?)', id, t.label, t.key);
+    await assertWithinBudget(tx);
   });
   return { id, label: t.label, count: 0 };
 }
@@ -222,6 +226,7 @@ export async function renameTag(db: SqlDatabase, id: string, label: string): Pro
     if (clash && clash.id !== id) throw new LibraryValidationError('tag', 'A tag with this name already exists.');
     await tx.run('UPDATE library_tags SET label = ?, name_key = ? WHERE id = ?', t.label, t.key, id);
     await refreshSearchKeysForTag(tx, id);
+    await assertWithinBudget(tx);
   });
 }
 

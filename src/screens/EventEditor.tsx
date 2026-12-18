@@ -1,3 +1,4 @@
+import { RecordsBudgetError } from '../budget';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { expand, type Freq, type Rule } from '../calendar/recurrence';
@@ -127,7 +128,7 @@ export function EventEditor({ title, initial, displayTz, onSave, onCancel, onDel
       if (e instanceof ExceptionsWouldBeOrphanedError) setConfirm({ kind: 'orphan', count: e.count });
       else if (e instanceof AmbiguousTimeError) setProblem('That time happens twice on this date. Choose the earlier or later one below.');
       else if (e instanceof NonexistentTimeError || e instanceof CalendarValidationError) setProblem(e.message);
-      else if (e instanceof StaleEditError) setProblem(e.message);
+      else if (e instanceof StaleEditError || e instanceof RecordsBudgetError) setProblem(e.message);
       else setProblem('The event could not be saved. Your draft is still here; try again.');
     } finally {
       setBusy(false);

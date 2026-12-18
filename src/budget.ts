@@ -1,0 +1,51 @@
+/**
+ * Cross-module records budget (review R5 #8, C5 16 MiB logical aggregate).
+ *
+ * Every write that can grow the records checks, inside its own transaction,
+ * that everything a backup would carry still fits. The measure is a
+ * conservative upper bound on the backup's JSON size, computed in SQLite
+ * without loading rows: twice the UTF-8 bytes of every exported text value
+ * (JSON escaping at most doubles text, since stores reject control characters
+ * other than tab/newline/CR) plus a fixed allowance per row for keys, numbers
+ * and punctuation. Restore applies the same check, so a backup that restores
+ * can always be backed up again.
+ */
+import type { SqlDatabase } from './db.ts';
+
+export const RECORDS_BUDGET_BYTES = 16 * 1024 * 1024;
+/** Hard cap on calendar rows of each kind (events incl. moved occurrences; exceptions). */
+export const MAX_CALENDAR_ROWS = 20_000;
+
+/** Per-row allowance for JSON keys, numbers, quotes and separators (measured max is well under these). */
+const ROW = { event: 512, exception: 256, entry: 512, tag: 192, link: 128, preferences: 256 } as const;
+
+const b = (col: string) => `coalesce(length(CAST(${col} AS BLOB)), 0)`;
+
+// Static SQL only: column names are fixed here, values never interpolated.
+const SQL = `SELECT
+  (SELECT coalesce(sum(${['id', 'title', 'notes', 'location', 'kind', 'start_local', 'tz', 'start_date', 'rule', 'series_id', 'original_key', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.event} FROM calendar_events) +
+  (SELECT coalesce(sum(${['series_id', 'original_key', 'kind', 'replacement_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.exception} FROM calendar_exceptions) +
+  (SELECT coalesce(sum(${['id', 'title', 'summary', 'notes', 'source_label', 'source_url', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.entry} FROM library_entries) +
+  (SELECT coalesce(sum(${['id', 'label'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.tag} FROM library_tags) +
+  (SELECT coalesce(sum(${['entry_id', 'tag_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.link} FROM library_entry_tags) +
+  (SELECT coalesce(sum(${b('value')}), 0) * 2 + count(*) * ${ROW.preferences} FROM preferences)
+  AS bytes`;
+
+export class RecordsBudgetError extends Error {
+  readonly bytes: number;
+  constructor(bytes: number) {
+    super('Your records have reached the size one backup can hold. Shorten or remove some entries or events before adding more.');
+    this.name = 'RecordsBudgetError';
+    this.bytes = bytes;
+  }
+}
+
+export async function recordsBytes(tx: SqlDatabase): Promise<number> {
+  return (await tx.getFirst<{ bytes: number }>(SQL))?.bytes ?? 0;
+}
+
+/** Call inside the write's transaction, after the write: throwing rolls it back. */
+export async function assertWithinBudget(tx: SqlDatabase): Promise<void> {
+  const bytes = await recordsBytes(tx);
+  if (bytes > RECORDS_BUDGET_BYTES) throw new RecordsBudgetError(bytes);
+}

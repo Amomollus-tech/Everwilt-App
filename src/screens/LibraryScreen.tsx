@@ -1,3 +1,4 @@
+import { RecordsBudgetError } from '../budget';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -201,7 +202,7 @@ function Editor({ entry, onDone, onCancel }: { entry: Entry | null; onDone: (msg
         : await createEntry(db, input, { id: Crypto.randomUUID(), now: new Date().toISOString() });
       onDone('Entry saved.', saved.id);
     } catch (e) {
-      setProblem(e instanceof LibraryValidationError || e instanceof LibraryLimitError || e instanceof LibraryStaleError ? e.message : 'The entry could not be saved. Your draft is still here.');
+      setProblem(e instanceof LibraryValidationError || e instanceof LibraryLimitError || e instanceof LibraryStaleError || e instanceof RecordsBudgetError ? e.message : 'The entry could not be saved. Your draft is still here.');
     } finally {
       setBusy(false);
     }

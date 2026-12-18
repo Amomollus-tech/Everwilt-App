@@ -1,3 +1,4 @@
+import { assertWithinBudget, MAX_CALENDAR_ROWS } from '../budget.ts';
 import type { SqlDatabase } from '../db.ts';
 import { expand, MAX_ALLDAY_SPAN, MAX_TIMED_MIN, validateRule, type Exception, type Rule, type Seed } from './recurrence.ts';
 import {
@@ -40,7 +41,7 @@ export class CalendarDataError extends Error {
 }
 
 const codePoints = (s: string) => [...s].length;
-const MAX_EVENTS = 20_000;
+const MAX_EVENTS = MAX_CALENDAR_ROWS;
 
 function cleanText(v: unknown, field: string, max: number, required: boolean): string | null {
   if (v === undefined || v === null || v === '') {
@@ -139,6 +140,7 @@ export async function createEvent(db: SqlDatabase, input: EventInput, opts: { id
     const n = await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM calendar_events');
     if ((n?.n ?? 0) >= MAX_EVENTS) throw new CalendarValidationError('limit', `The calendar holds at most ${MAX_EVENTS} events`);
     await insert(tx, opts.id, e, opts.now, { seriesId: null, originalKey: null });
+    await assertWithinBudget(tx);
   });
   return (await getEvent(db, opts.id))!;
 }
@@ -165,6 +167,7 @@ export async function updateEvent(db: SqlDatabase, id: string, expectedRevision:
       e.title, e.notes ?? null, e.location ?? null, e.kind, p.start_local, p.tz, p.fold, p.duration_min, p.start_date, p.span_days,
       e.rule ? JSON.stringify(e.rule) : null, opts.now, id, expectedRevision,
     );
+    await assertWithinBudget(tx);
   });
   return (await getEvent(db, id))!;
 }
@@ -213,11 +216,18 @@ async function loadSeries(tx: SqlDatabase, seriesId: string, key: string): Promi
   return e;
 }
 
+async function assertExceptionRoom(tx: SqlDatabase): Promise<void> {
+  const n = await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM calendar_exceptions');
+  if ((n?.n ?? 0) >= MAX_EVENTS) throw new CalendarValidationError('limit', `The calendar holds at most ${MAX_EVENTS} changed occurrences`);
+}
+
 /** "This occurrence" delete: a cancellation exception; the series itself is untouched. */
 export async function cancelOccurrence(db: SqlDatabase, seriesId: string, key: string): Promise<void> {
   await db.transaction(async tx => {
     await loadSeries(tx, seriesId, key);
+    await assertExceptionRoom(tx);
     await tx.run("INSERT INTO calendar_exceptions (series_id, original_key, kind) VALUES (?, ?, 'cancelled')", seriesId, key);
+    await assertWithinBudget(tx);
   });
 }
 
@@ -226,8 +236,12 @@ export async function replaceOccurrence(db: SqlDatabase, seriesId: string, key: 
   const e = validateEventInput({ ...input, rule: null });
   await db.transaction(async tx => {
     await loadSeries(tx, seriesId, key);
+    await assertExceptionRoom(tx);
+    const n = await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM calendar_events');
+    if ((n?.n ?? 0) >= MAX_EVENTS) throw new CalendarValidationError('limit', `The calendar holds at most ${MAX_EVENTS} events`);
     await insert(tx, opts.id, e, opts.now, { seriesId, originalKey: key });
     await tx.run("INSERT INTO calendar_exceptions (series_id, original_key, kind, replacement_id) VALUES (?, ?, 'replaced', ?)", seriesId, key, opts.id);
+    await assertWithinBudget(tx);
   });
   return (await getEvent(db, opts.id))!;
 }

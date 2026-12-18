@@ -1,3 +1,4 @@
+import { assertWithinBudget } from './budget.ts';
 import type { SqlDatabase } from './db.ts';
 import { sha256 } from '@noble/hashes/sha2';
 import { BackupError, decryptBackup, encryptBackup, MAX_FILE, MAX_HEADER, type DeriveKey, type KdfPolicy } from './backupFormat.ts';
@@ -162,6 +163,7 @@ export async function applySnapshot(db: SqlDatabase, snap: Snapshot): Promise<vo
       await tx.run('INSERT INTO calendar_exceptions (series_id, original_key, kind, replacement_id) VALUES (?, ?, ?, ?)', x.series_id, x.original_key, x.kind, x.replacement_id);
     }
     await replaceLibrary(tx, snap.data.library);
+    await assertWithinBudget(tx); // same ceiling as live writes, so restored data can be backed up again
     const check = await tx.getFirst<{ p: number; e: number; x: number; le: number; lt: number; ll: number }>(
       'SELECT (SELECT count(*) FROM preferences) AS p, (SELECT count(*) FROM calendar_events) AS e, (SELECT count(*) FROM calendar_exceptions) AS x, (SELECT count(*) FROM library_entries) AS le, (SELECT count(*) FROM library_tags) AS lt, (SELECT count(*) FROM library_entry_tags) AS ll');
     const c = snap.counts;

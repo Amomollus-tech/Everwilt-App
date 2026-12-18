@@ -377,8 +377,8 @@ def wiltglass():
     step("wiltglass: quarter triplet disables odd beats (C6 DM04)")
     tap(scroll_to(desc="Quarter triplet (2 beats)"))
     node = scroll_to(desc="3 beats per bar, unavailable with the quarter triplet", up=True, max_swipes=10)
-    if node.get("enabled") != "true" and node.get("clickable") == "true":
-        pass
+    if node.get("enabled") == "true":
+        raise AssertionError("Odd beat count should be disabled with the quarter triplet")
     tap(node)  # disabled: must not change the selection
     if find(nodes(), desc="4 beats per bar") is None:
         raise AssertionError("Beat selection changed or 4 beats is not offered")
