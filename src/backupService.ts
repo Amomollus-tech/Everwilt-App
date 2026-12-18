@@ -7,7 +7,7 @@ import { applySnapshot, createBackupFile, currentDigest, dataDigest, openBackupF
 import { BackupError, MAX_FILE, type DeriveKey } from './backupFormat.ts';
 import { deriveArgon2id } from './kdf.ts';
 import { TransactionRollbackError } from './sqlAdapter.ts';
-import { getDatabase, setAsideUnreadableDatabase } from './storage.ts';
+import { getDatabase, recoverInto } from './storage.ts';
 import { APP_VERSION } from './version.ts';
 
 const SAF = LegacyFS.StorageAccessFramework;
@@ -156,13 +156,15 @@ export async function restoreSnapshot(snapshot: Snapshot): Promise<RestoreOutcom
 
 /** Recovery restore when current data cannot be opened: set old data aside, then restore into a fresh DB. */
 export async function restoreIntoFreshDatabase(snapshot: Snapshot): Promise<RestoreOutcome> {
-  await setAsideUnreadableDatabase();
   try {
-    await applySnapshot(await getDatabase(), snapshot);
+    const ok = await recoverInto(async db => {
+      try { await applySnapshot(db, snapshot); } catch { return false; }
+      return verifyRestored(snapshot);
+    });
+    return ok ? 'restored' : 'uncertain';
   } catch {
     return 'uncertain';
   }
-  return (await verifyRestored(snapshot)) ? 'restored' : 'uncertain';
 }
 
 async function verifyRestored(snapshot: Snapshot): Promise<boolean> {

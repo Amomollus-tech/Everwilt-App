@@ -16,6 +16,7 @@ import { LibraryScreen } from './src/screens/LibraryScreen';
 import { RestoreScreen } from './src/screens/RestoreScreen';
 import { WiltglassScreen } from './src/screens/WiltglassScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
+import { RecoveryConflictError, RecoveryInProgressError } from './src/recovery';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
 
@@ -55,6 +56,11 @@ function Screen() {
       } else if (e instanceof EncryptedDatabaseUnreadableError) {
         setRecoverable(true);
         setError('Your encrypted data could not be opened. Try again, or restore from a backup. Nothing has been deleted.');
+      } else if (e instanceof RecoveryInProgressError) {
+        setRecoverable(true);
+        setError('A restore was interrupted before it finished. Restore from your backup again to finish. Your old data has been kept aside; nothing has been deleted.');
+      } else if (e instanceof RecoveryConflictError) {
+        setError('A previous restore left files Everwilt cannot safely sort out on its own. Nothing has been deleted. Do not clear app data; keep this build installed until this is fixed.');
       } else if (e instanceof EncryptionUnavailableError) {
         setError('This build cannot encrypt data, so nothing was stored. Install an official build.');
       } else if (e instanceof UnsupportedSchemaError) {

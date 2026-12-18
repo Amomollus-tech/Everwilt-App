@@ -10,6 +10,16 @@ import { readPreferences, writePreferences } from './preferencesStore.ts';
 import { migrate } from './schema.ts';
 import { serialAdapter } from './sqlAdapter.ts';
 import {
+  finishRecovery,
+  pendingRecovery,
+  RecoveryInProgressError,
+  recoveryId,
+  setAsidePartial,
+  setAsideUnreadable,
+  type KeyStore,
+  type RecoveryFiles,
+} from './recovery.ts';
+import {
   EncryptedDatabaseUnreadableError,
   EncryptionUnavailableError,
   isNotADatabaseError,
@@ -68,9 +78,54 @@ async function assertUnreadableWithoutKey(): Promise<void> {
   if (!isNotADatabaseError(outcome)) throw new EncryptionUnavailableError();
 }
 
+const MARKER = 'everwilt.recovery.json';
+const MARKER_TMP = 'everwilt.recovery.json.tmp';
+const uri = (name: string) => `file://${dbPath(name)}`;
+const fileExists = async (name: string) => (await LegacyFS.getInfoAsync(uri(name))).exists;
+
+/**
+ * Marker writes go to a temp file first; the old marker is removed only once the
+ * new one is fully written, then the temp is renamed into place. So at any
+ * instant either the marker or a complete temp holds the latest durable state.
+ */
+const recoveryFiles: RecoveryFiles = {
+  exists: fileExists,
+  move: (from, to) => LegacyFS.moveAsync({ from: uri(from), to: uri(to) }),
+  async readMarker() {
+    if (await fileExists(MARKER)) return LegacyFS.readAsStringAsync(uri(MARKER));
+    if (!(await fileExists(MARKER_TMP))) return null;
+    const tmp = await LegacyFS.readAsStringAsync(uri(MARKER_TMP));
+    try { JSON.parse(tmp); return tmp; } catch {
+      // No marker and a torn temp can only be an interrupted *first* write: nothing moved yet.
+      await LegacyFS.deleteAsync(uri(MARKER_TMP), { idempotent: true });
+      return null;
+    }
+  },
+  async writeMarker(json) {
+    await LegacyFS.writeAsStringAsync(uri(MARKER_TMP), json);
+    if ((await LegacyFS.readAsStringAsync(uri(MARKER_TMP))) !== json) throw new Error('Could not write the recovery marker');
+    await LegacyFS.deleteAsync(uri(MARKER), { idempotent: true });
+    await LegacyFS.moveAsync({ from: uri(MARKER_TMP), to: uri(MARKER) });
+  },
+  async deleteMarker() {
+    await LegacyFS.deleteAsync(uri(MARKER_TMP), { idempotent: true });
+    await LegacyFS.deleteAsync(uri(MARKER), { idempotent: true });
+  },
+};
+
+const keyStore: KeyStore = {
+  get: id => SecureStore.getItemAsync(id),
+  set: (id, v) => SecureStore.setItemAsync(id, v),
+  delete: id => SecureStore.deleteItemAsync(id),
+};
+
 let connection: Promise<{ db: SqlDatabase; status: StorageStatus }> | undefined;
+/** True only while recovery restore is writing into the fresh database. */
+let recoveryOpen = false;
 
 async function initialize(): Promise<{ db: SqlDatabase; status: StorageStatus }> {
+  // An interrupted restore must be finished first; never open or create data around it.
+  if (!recoveryOpen && (await pendingRecovery(recoveryFiles))) throw new RecoveryInProgressError();
   const key = await databaseKey();
   const native = await openDatabaseAsync(DB_NAME);
   const db = serialAdapter(native);
@@ -108,34 +163,43 @@ export async function getDatabase(): Promise<SqlDatabase> {
   return (await database()).db;
 }
 
-/**
- * Only for restore when the current data cannot be opened (missing key or
- * unreadable file). Moves the database files and any existing key aside under
- * timestamped names. Nothing is deleted, so the old data stays recoverable.
- * Refuses if the database actually opens.
- */
-export async function setAsideUnreadableDatabase(): Promise<{ stamp: string }> {
-  try {
-    await database();
-    throw new Error('Current data opens normally; refusing to set it aside');
-  } catch (e) {
-    if (!(e instanceof MissingDatabaseKeyError) && !(e instanceof EncryptedDatabaseUnreadableError)) throw e;
-  }
+async function closeConnection(): Promise<void> {
+  const c = connection;
   connection = undefined;
-  const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-  for (const suffix of ['', '-wal', '-shm', '-journal']) {
-    const from = `file://${dbPath(DB_NAME + suffix)}`;
-    const info = await LegacyFS.getInfoAsync(from);
-    if (info.exists) await LegacyFS.moveAsync({ from, to: `file://${dbPath(`${DB_NAME}.unreadable-${stamp}${suffix}`)}` });
+  if (c) await c.then(x => x.db.close(), () => undefined).catch(() => undefined);
+}
+
+/**
+ * Recovery restore when the current data cannot be opened (missing key or
+ * unreadable file). Crash-safe and resumable (see recovery.ts): old files and
+ * keys are moved aside, never deleted. `write` fills the fresh database and
+ * returns whether the result verified; only then is the recovery marked done.
+ * Refuses if the current data actually opens.
+ */
+export async function recoverInto(write: (db: SqlDatabase) => Promise<boolean>): Promise<boolean> {
+  if (!(await pendingRecovery(recoveryFiles))) {
+    try {
+      await database();
+      throw new Error('Current data opens normally; refusing to set it aside');
+    } catch (e) {
+      if (!(e instanceof MissingDatabaseKeyError) && !(e instanceof EncryptedDatabaseUnreadableError)) throw e;
+    }
   }
-  const oldKey = await SecureStore.getItemAsync(KEY_ID);
-  if (oldKey !== null) {
-    await SecureStore.setItemAsync(`${KEY_ID}.unreadable-${stamp}`, oldKey);
-    if ((await SecureStore.getItemAsync(`${KEY_ID}.unreadable-${stamp}`)) !== oldKey) throw new Error('Could not preserve the old key');
-    await SecureStore.deleteItemAsync(KEY_ID);
+  await closeConnection();
+  const rand = toHex(await Crypto.getRandomBytesAsync(4));
+  await setAsideUnreadable(recoveryFiles, keyStore, KEY_ID, () => recoveryId(new Date(), rand));
+  // A fresh database left by an earlier interrupted attempt is moved aside too.
+  await setAsidePartial(recoveryFiles, keyStore, KEY_ID);
+  recoveryOpen = true;
+  let ok = false;
+  try {
+    ok = await write(await getDatabase());
+  } finally {
+    recoveryOpen = false;
   }
-  if (exists(DB_NAME)) throw new Error('Database file is still present after moving it aside');
-  return { stamp };
+  if (ok) await finishRecovery(recoveryFiles);
+  else await closeConnection(); // marker stays; the next attempt sets this partial data aside
+  return ok;
 }
 
 export async function storageStatus(): Promise<StorageStatus> {
