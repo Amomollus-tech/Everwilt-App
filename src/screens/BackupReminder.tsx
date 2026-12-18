@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { firstUse, loadReminder, REMINDER_INTERVALS, reminderDue, saveReminder, snooze, type ReminderDue, type ReminderInterval, type ReminderSettings } from '../backupReminder';
 import { getDatabase } from '../storage';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading, ChoiceChip } from '../ui/components';
 
 /** Dashboard banner; renders nothing unless a reminder is due. */
 export function BackupReminderBanner({ lastBackup, refreshKey, onBackup }: { lastBackup: string | null; refreshKey: number; onBackup: () => void }) {
@@ -24,8 +24,8 @@ export function BackupReminderBanner({ lastBackup, refreshKey, onBackup }: { las
   if (!due || !settings) return null;
   const text = due.kind === 'never' ? "You haven't made a backup yet." : `Your last backup was ${due.days} days ago.`;
   return (
-    <Card>
-      <Text accessibilityRole="header" style={ui.heading}>Backup reminder</Text>
+    <Card ornate>
+      <SectionHeading>Backup reminder</SectionHeading>
       <Text style={ui.text}>{text}</Text>
       <Text style={ui.muted}>A backup is the only way to get your records back if this phone is lost or reset.</Text>
       <View style={ui.actions}>
@@ -53,7 +53,7 @@ export function ReminderSetting() {
       <Text style={ui.muted}>Backup reminder on the dashboard</Text>
       <View style={ui.actions}>
         {REMINDER_INTERVALS.map(d => (
-          <Action key={d} label={`${s.intervalDays === d ? '✓ ' : ''}${label(d)}`} a11yLabel={`Backup reminder ${label(d).toLowerCase()}${s.intervalDays === d ? ', selected' : ''}`}
+          <ChoiceChip key={d} label={label(d)} selected={s.intervalDays === d} a11yLabel={`Backup reminder ${label(d).toLowerCase()}${s.intervalDays === d ? ', selected' : ''}`}
             onPress={() => void (async () => {
               const next = { intervalDays: d, snoozedUntil: null };
               try { await saveReminder(await getDatabase(), next); setS(next); setProblem(''); } catch { setProblem('That could not be saved.'); }

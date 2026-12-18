@@ -9,7 +9,7 @@ import {
 } from '../library/store';
 import { getDatabase } from '../storage';
 import { colors, font, minTouch, radius, space } from '../theme';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
 
 type View_ = { kind: 'list' } | { kind: 'detail'; id: string } | { kind: 'edit'; entry: Entry | null } | { kind: 'tags' };
 const SORTS: { key: SortKey; label: string }[] = [
@@ -91,7 +91,7 @@ export function LibraryScreen() {
       {items && items.length === 0 ? (
         <Card>
           {!filtering ? <EmptyEmblem /> : null}
-          <Text style={ui.heading}>{filtering ? 'No matching entries' : 'Your library is empty'}</Text>
+          <SectionHeading plain>{filtering ? 'No matching entries' : 'Your library is empty'}</SectionHeading>
           <Text style={ui.muted}>{filtering ? 'Try another search or clear your filters.' : 'Add a note or reference to keep it here.'}</Text>
           {filtering ? <Action label="Clear search and filters" onPress={() => { setQuery(''); setTagFilter([]); }} /> : <Action label="Add entry" onPress={() => setView({ kind: 'edit', entry: null })} />}
         </Card>
@@ -99,7 +99,7 @@ export function LibraryScreen() {
       {items?.map(e => (
         <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${e.title}${e.summary ? `. ${e.summary}` : ''}`} onPress={() => { setNotice(''); setView({ kind: 'detail', id: e.id }); }}
           style={({ pressed }) => [s.card, pressed && { backgroundColor: colors.elevated }]}>
-          <Text style={ui.heading}>{e.title}</Text>
+          <SectionHeading>{e.title}</SectionHeading>
           {e.summary ? <Text style={ui.muted} numberOfLines={2}>{e.summary}</Text> : null}
           {e.sourceLabel ? <Text style={ui.muted}>{e.sourceLabel}</Text> : null}
           {e.tagLabels.length ? <Text style={s.tags}>{e.tagLabels.slice(0, 3).join(' · ')}{e.tagLabels.length > 3 ? ` +${e.tagLabels.length - 3}` : ''}</Text> : null}
@@ -124,7 +124,7 @@ function Detail({ id, notice, onBack, onEdit, onDeleted }: { id: string; notice:
   if (confirm === 'delete') {
     return (
       <Card>
-        <Text accessibilityRole="header" style={ui.heading}>Delete this entry?</Text>
+        <SectionHeading plain>Delete this entry?</SectionHeading>
         <Text style={ui.text}>This removes the entry and its tags from your library. Other entries and tags will stay.</Text>
         <View style={ui.actions}>
           <Action label="Cancel" onPress={() => setConfirm(null)} />
@@ -139,7 +139,7 @@ function Detail({ id, notice, onBack, onEdit, onDeleted }: { id: string; notice:
   if (confirm === 'link' && e.sourceUrl) {
     return (
       <Card>
-        <Text accessibilityRole="header" style={ui.heading}>Open link?</Text>
+        <SectionHeading plain>Open link?</SectionHeading>
         <Text style={ui.text}>{`This opens ${urlHost(e.sourceUrl)} outside Everwilt.`}</Text>
         <View style={ui.actions}>
           <Action label="Cancel" onPress={() => setConfirm(null)} />
@@ -152,8 +152,8 @@ function Detail({ id, notice, onBack, onEdit, onDeleted }: { id: string; notice:
   return (
     <>
       {notice ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{notice}</Text> : null}
-      <Card>
-        <Text accessibilityRole="header" style={ui.heading}>{e.title}</Text>
+      <Card ornate>
+        <SectionHeading>{e.title}</SectionHeading>
         {e.summary ? <Text style={ui.text}>{e.summary}</Text> : null}
         {e.notes ? <Text style={ui.muted} selectable>{e.notes}</Text> : null}
         {e.sourceLabel ? <Text style={ui.muted}>{`Source: ${e.sourceLabel}`}</Text> : null}
@@ -213,7 +213,7 @@ function Editor({ entry, onDone, onCancel }: { entry: Entry | null; onDone: (msg
   if (confirmDiscard) {
     return (
       <Card>
-        <Text accessibilityRole="header" style={ui.heading}>Discard unsaved changes?</Text>
+        <SectionHeading plain>Discard unsaved changes?</SectionHeading>
         <View style={ui.actions}><Action label="Keep editing" onPress={() => setConfirmDiscard(false)} /><Action label="Discard" onPress={onCancel} /></View>
       </Card>
     );
@@ -222,15 +222,15 @@ function Editor({ entry, onDone, onCancel }: { entry: Entry | null; onDone: (msg
   return (
     <>
       <Card>
-        <Text accessibilityRole="header" style={ui.heading}>{entry ? 'Edit entry' : 'New entry'}</Text>
+        <SectionHeading plain>{entry ? 'Edit entry' : 'New entry'}</SectionHeading>
         <Field label="Title" value={d.title} onChange={v => set({ title: v })} />
         <Field label="Summary (optional)" value={d.summary} onChange={v => set({ summary: v })} />
         <Field label="Notes (optional)" value={d.notes} onChange={v => set({ notes: v })} multiline />
         <Field label="Source (optional)" value={d.sourceLabel} onChange={v => set({ sourceLabel: v })} />
         <Field label="Web address (optional)" value={d.sourceUrl} onChange={v => set({ sourceUrl: v })} />
       </Card>
-      <Card>
-        <Text style={ui.heading}>Tags</Text>
+      <Card ornate>
+        <SectionHeading>Tags</SectionHeading>
         {tagOptions.length === 0 ? <Text style={ui.muted}>No tags yet. Create a tag to organize your entries.</Text> : null}
         <View style={s.chips}>
           {tagOptions.map(t => <Chip key={t.id} label={t.label} a11y={`Tag ${t.label}`} selected={d.tagIds.includes(t.id)} onPress={() => set({ tagIds: d.tagIds.includes(t.id) ? d.tagIds.filter(x => x !== t.id) : [...d.tagIds, t.id] })} />)}
@@ -267,7 +267,7 @@ function ManageTags({ onBack }: { onBack: () => void }) {
   if (confirmDel) {
     return (
       <Card>
-        <Text accessibilityRole="header" style={ui.heading}>{`Remove “${confirmDel.label}”?`}</Text>
+        <SectionHeading plain>{`Remove “${confirmDel.label}”?`}</SectionHeading>
         <Text style={ui.text}>{`Remove this tag from ${confirmDel.count} entr${confirmDel.count === 1 ? 'y' : 'ies'}? The entries will stay in your library.`}</Text>
         <View style={ui.actions}>
           <Action label="Cancel" onPress={() => setConfirmDel(null)} />
@@ -278,8 +278,8 @@ function ManageTags({ onBack }: { onBack: () => void }) {
   }
   return (
     <>
-      <Card>
-        <Text accessibilityRole="header" style={ui.heading}>Tags</Text>
+      <Card ornate>
+        <SectionHeading>Tags</SectionHeading>
         {tags && tags.length === 0 ? <Text style={ui.muted}>No tags yet. Create a tag to organize your entries.</Text> : null}
         {tags?.map(t => editing?.id === t.id ? (
           <View key={t.id} style={{ gap: space.xs }}>

@@ -30,7 +30,7 @@ export function WiltglassWidget({ onOpen }: { onOpen: () => void }) {
   };
 
   return (
-    <Card>
+    <Card ornate>
       <Text style={ui.muted}>Digital Wiltglass</Text>
       {!engineAvailable ? <Text style={ui.text}>Instrument unavailable in this build</Text> : (
         <>

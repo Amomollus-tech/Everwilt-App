@@ -7,7 +7,7 @@ import { Text, View } from 'react-native';
 import { defaults, move, toggle, type Preferences } from '../preferences';
 import { widgetInfo } from '../widgets';
 import { copy } from '../backupCopy';
-import { Action, Card, styles } from '../ui/components';
+import { Action, Card, styles, SectionHeading } from '../ui/components';
 
 export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore, lockChanged }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void; lockChanged: (enabled: boolean, timeoutS: LockTimeout) => void }) {
   return (
@@ -18,7 +18,7 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
         const hidden = prefs.hidden.includes(id);
         return (
           <Card key={id}>
-            <Text style={styles.heading}>{title}{hidden ? ' (hidden)' : ''}</Text>
+            <SectionHeading plain>{title}{hidden ? ' (hidden)' : ''}</SectionHeading>
             <View style={styles.actions}>
               <Action label={hidden ? 'Show' : 'Hide'} a11yLabel={`${hidden ? 'Show' : 'Hide'} ${title}`} disabled={busy} onPress={() => update(toggle(prefs, id))} />
               <Action label="Move up" a11yLabel={`Move ${title} up`} disabled={busy || i === 0} onPress={() => update(move(prefs, id, -1))} />
@@ -28,8 +28,8 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
         );
       })}
       <Action label="Restore default layout" disabled={busy} onPress={() => update(defaults())} />
-      <Card>
-        <Text accessibilityRole="header" style={styles.heading}>{copy.title}</Text>
+      <Card ornate>
+        <SectionHeading>{copy.title}</SectionHeading>
         {storageLine ? <Text style={styles.text}>{storageLine}</Text> : null}
         <Text style={styles.muted}>{copy.explain}</Text>
         <Text style={styles.text}>{lastBackup ? `Last successful backup: ${new Date(lastBackup).toLocaleString()}` : copy.noBackup}</Text>

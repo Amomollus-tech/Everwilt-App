@@ -19,7 +19,7 @@ export function LibraryWidget({ refreshKey }: { refreshKey: number }) {
     return () => { alive = false; };
   }, [refreshKey]);
   return (
-    <Card>
+    <Card ornate>
       <Text style={ui.muted}>Reference library</Text>
       {st.kind === 'loading' ? <Text style={ui.muted}>Loading…</Text> : st.kind === 'error' ? <Text style={ui.text}>Library unavailable</Text> : (
         <>

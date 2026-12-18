@@ -9,7 +9,7 @@ import {
 import { addDays, formatDate, offsetMinutes, parseDate, parseLocal, resolveLocal, startOfDay, toLocal, weekdayMon0, type Fold } from '../calendar/time';
 import { dateLabel, shortDateLabel, timeLabel } from '../calendar/view';
 import { colors, font, minTouch, radius, space } from '../theme';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
 
 type RepeatKind = 'never' | Freq;
 type EndKind = 'never' | 'count' | 'until';
@@ -143,7 +143,7 @@ export function EventEditor({ title, initial, displayTz, onSave, onCancel, onDel
         : ['Delete?', deleteLabel ?? 'Delete this event.', 'Delete'];
     return (
       <Card>
-        <Text accessibilityRole="header" style={ui.heading}>{heading}</Text>
+        <SectionHeading plain>{heading}</SectionHeading>
         <Text style={ui.text}>{body}</Text>
         <View style={ui.actions}>
           <Action label="Keep editing" onPress={() => setConfirm(null)} />
@@ -159,8 +159,8 @@ export function EventEditor({ title, initial, displayTz, onSave, onCancel, onDel
 
   return (
     <>
-      <Card>
-        <Text accessibilityRole="header" style={ui.heading}>{title}</Text>
+      <Card ornate>
+        <SectionHeading>{title}</SectionHeading>
         <Field label="Title" value={d.title} onChange={v => set({ title: v })} placeholder="What is it?" />
         <View style={s.chips}>
           <Chip label="Timed" selected={!d.allDay} onPress={() => set({ allDay: false })} />
@@ -189,8 +189,8 @@ export function EventEditor({ title, initial, displayTz, onSave, onCancel, onDel
         ) : null}
       </Card>
       {!lockRepeat ? (
-        <Card>
-          <Text style={ui.heading}>Repeat</Text>
+        <Card ornate>
+          <SectionHeading>Repeat</SectionHeading>
           <View style={s.chips}>
             {(['never', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as RepeatKind[]).map(k => (
               <Chip key={k} label={k === 'never' ? 'Never' : k[0] + k.slice(1).toLowerCase()} selected={d.repeat === k} onPress={() => set({ repeat: k })} />

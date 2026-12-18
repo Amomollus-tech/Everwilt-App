@@ -5,7 +5,7 @@ import { Text, TextInput, View } from 'react-native';
 import { RecordsBudgetError } from '../budget';
 import { getDatabase } from '../storage';
 import { colors, font, minTouch, radius, space } from '../theme';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
 import { RHYTHM_LABELS, type InstrumentSettings } from '../wiltglass/model';
 import {
   createPreset, deletePreset, listPresets, MAX_NAME_CHARS, PresetLimitError, PresetMissingError, PresetStaleError, PresetValidationError,
@@ -86,8 +86,8 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
   };
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={ui.heading}>Presets</Text>
+    <Card ornate>
+      <SectionHeading>Presets</SectionHeading>
       <Text style={ui.muted}>Save and reuse your instrument settings.</Text>
       {status ? <Text accessibilityLiveRegion="polite" style={ui.text}>{status}</Text> : null}
 

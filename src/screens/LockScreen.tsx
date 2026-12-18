@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { LockWaitError, LockWrongError, verifyLock } from '../lock/lock';
 import { formatWait, lockDeps } from '../lock/lockService';
 import { getDatabase } from '../storage';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
 
 /** Monotonic: changing the device clock can't shorten a wait shown on this screen (G12 #2). */
@@ -51,8 +51,8 @@ export function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; o
   };
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={ui.heading}>Everwilt is locked</Text>
+    <Card ornate>
+      <SectionHeading>Everwilt is locked</SectionHeading>
       <PassphraseField label="App passphrase" value={pass} onChange={setPass} editable={!busy} onSubmit={() => void unlock()} />
       {message ? <Text accessibilityRole="alert" style={ui.text}>{message}</Text> : null}
       {remaining > 0 ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{`You can try again in ${formatWait(remaining)}.`}</Text> : null}
@@ -66,7 +66,7 @@ export function LockScreen({ onUnlocked, onForgot }: { onUnlocked: () => void; o
 export function ForgotLock({ onRestore, onBack }: { onRestore: () => void; onBack: () => void }) {
   return (
     <Card>
-      <Text accessibilityRole="header" style={ui.heading}>Forgot the app passphrase?</Text>
+      <SectionHeading plain>Forgot the app passphrase?</SectionHeading>
       <Text style={ui.text}>There is no way to reset it or look it up.</Text>
       <Text style={ui.muted}>If you have a backup file and its backup passphrase, you can restore it. That replaces everything currently in the app with the backup and turns the lock off. Anything added since that backup is lost.</Text>
       <Action label="Restore from a backup" onPress={onRestore} />

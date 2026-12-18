@@ -2,7 +2,7 @@ import { EmptyEmblem } from '../ui/ornaments';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedFolder, type SeedPlayerState, type SeedScan } from '../seed/seed';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
 
 /** Scan results for this app session only (memory, never stored), so leaving Settings doesn't lose them. */
 const sessionScans: Record<string, SeedScan> = {};
@@ -59,8 +59,8 @@ export function SeedSpikeCard() {
   };
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={ui.heading}>Media folders (test)</Text>
+    <Card ornate>
+      <SectionHeading>Media folders (test)</SectionHeading>
       <Text style={ui.muted}>Preview of Blighted Seed folder access. Everwilt only reads the folders you pick and never changes or copies your files. Nothing is added to your records yet.</Text>
       {problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : null}
       {folders.length === 0 ? <><EmptyEmblem size={64} /><Text style={ui.text}>No media folders connected.</Text></> : folders.map((f, i) => {

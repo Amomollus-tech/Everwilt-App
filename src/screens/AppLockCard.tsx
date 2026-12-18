@@ -6,7 +6,7 @@ import {
 } from '../lock/lock';
 import { formatWait, lockDeps } from '../lock/lockService';
 import { getDatabase } from '../storage';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading, ChoiceChip } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
 
 const timeoutLabel = (t: LockTimeout) => (t === 0 ? 'Right away' : t === 60 ? 'After 1 minute' : `After ${t / 60} minutes`);
@@ -49,11 +49,11 @@ export function AppLockCard({ onChanged }: { onChanged: (enabled: boolean, timeo
     }
   };
 
-  if (!status) return <Card><Text style={ui.heading}>App lock</Text>{problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : <Text style={ui.muted}>Loading…</Text>}</Card>;
+  if (!status) return <Card ornate><SectionHeading>App lock</SectionHeading>{problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : <Text style={ui.muted}>Loading…</Text>}</Card>;
 
   return (
-    <Card>
-      <Text accessibilityRole="header" style={ui.heading}>App lock</Text>
+    <Card ornate>
+      <SectionHeading>App lock</SectionHeading>
       <Text style={ui.text}>{status.enabled ? `On · locks ${timeoutLabel(status.timeoutS).toLowerCase()} in the background` : 'Off'}</Text>
       <Text style={ui.muted}>Asks for a passphrase when you open Everwilt. While it is on, the app is hidden in the recent-apps view and screenshots are blocked. There is no reset: if you forget it, the only way back in is restoring a backup, which replaces what is in the app.</Text>
       {done ? <Text accessibilityLiveRegion="polite" style={ui.text}>{done}</Text> : null}
@@ -64,7 +64,7 @@ export function AppLockCard({ onChanged }: { onChanged: (enabled: boolean, timeo
           <Text style={ui.muted}>Lock again after leaving the app</Text>
           <View style={ui.actions}>
             {LOCK_TIMEOUTS.map(t => (
-              <Action key={t} label={`${status.timeoutS === t ? '✓ ' : ''}${timeoutLabel(t)}`} a11yLabel={`${timeoutLabel(t)}${status.timeoutS === t ? ', selected' : ''}`} disabled={busy}
+              <ChoiceChip key={t} label={timeoutLabel(t)} selected={status.timeoutS === t} a11yLabel={`${timeoutLabel(t)}${status.timeoutS === t ? ', selected' : ''}`} disabled={busy}
                 onPress={() => void run(async () => setLockTimeout(await getDatabase(), t), 'Saved.')} />
             ))}
           </View>

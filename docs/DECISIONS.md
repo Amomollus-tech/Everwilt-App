@@ -105,3 +105,19 @@ handled by Media3 and the Wiltglass engine through the system focus stack:
 emulator-verified that starting Wiltglass stops media playback and starting
 media stops Wiltglass, with no auto-resume (G15 race cases 1; the others are
 pending). Owner device test of folder access: correct file counts reported.
+
+## D-ART-2 Ornaments as a design system, not stickers (owner feedback)
+
+Owner: the ornaments are reusable assets and should be used as such, not placed
+once on the dashboard. They now live in shared components (`src/ui/components.tsx`):
+- `Card ornate`: section and dashboard-widget cards grow the corner flourish from
+  the top-right (mirrored); headings keep clear of it. List rows, forms and
+  confirmations stay plain.
+- `SectionHeading`: every card heading is a real accessibility header with the
+  divider beneath; `plain` for confirmations, backup/restore and list rows (C7/C10).
+- `ChoiceChip`: every single-choice option (Wiltglass beat/rhythm/tone/trace,
+  lock timeout, backup reminder) marks the selected one with the bloom, replacing ✓.
+- Empty-state emblem on genuine empty states; tab-bar finial and selected-tab bloom.
+The one-off header corner and dashboard divider were removed. All decoration is
+hidden from accessibility and dropped at font scale ≥ 1.5 or widths under 340 dp.
+New screens get the look by using these components.

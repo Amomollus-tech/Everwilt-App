@@ -4,7 +4,7 @@ import { usePreventScreenCapture } from 'expo-screen-capture';
 import { MIN_PASSPHRASE } from '../backupFormat';
 import { copy, createErrorMessage } from '../backupCopy';
 import { createBackup, saveBackup, type CreatedBackup } from '../backupService';
-import { Action, Card, styles } from '../ui/components';
+import { Action, Card, styles, SectionHeading } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
 
 type Stage = 'form' | 'working' | 'saving' | 'saved' | 'saved-unrecorded' | 'notSaved' | 'unverified' | 'failed';
@@ -57,8 +57,8 @@ export function BackupScreen({ onClose, setBusy }: { onClose: () => void; setBus
     const title = savedOk ? 'Backup saved' : stage === 'notSaved' ? 'Backup not saved' : 'Backup not confirmed';
     const body = stage === 'saved' ? copy.saved : stage === 'saved-unrecorded' ? `${copy.saved} ${copy.savedUnrecorded}` : stage === 'notSaved' ? copy.notSaved : stage === 'unverified' ? copy.unverified : copy.saveFailed;
     return (
-      <Card>
-        <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+      <Card ornate>
+        <SectionHeading>{title}</SectionHeading>
         <Text accessibilityLiveRegion="polite" style={styles.text}>{body}</Text>
         {savedOk && created ? <Text style={styles.muted}>{`Preview diagnostic: encrypting took ${(created.kdfMs / 1000).toFixed(1)} s on this phone.`}</Text> : null}
         <View style={styles.actions}>
@@ -70,8 +70,8 @@ export function BackupScreen({ onClose, setBusy }: { onClose: () => void; setBus
   }
   return (
     <>
-      <Card>
-        <Text accessibilityRole="header" style={styles.heading}>Create encrypted backup</Text>
+      <Card ornate>
+        <SectionHeading>Create encrypted backup</SectionHeading>
         <Text style={styles.muted}>{copy.createStart}</Text>
         <Text style={styles.muted}>{copy.destination}</Text>
       </Card>

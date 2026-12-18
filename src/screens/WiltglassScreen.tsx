@@ -6,7 +6,7 @@ import { clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rh
 import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwatchStart, stopwatchStop, stopwatchTick, tap as tapTempo, type StopwatchState } from '../wiltglass/timing';
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { colors, font, minTouch, radius, space } from '../theme';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading, ChoiceChip } from '../ui/components';
 import { WiltglassPresets } from './WiltglassPresets';
 
 /** Monotonic milliseconds for tap tempo and the stopwatch (never wall-clock time). */
@@ -21,15 +21,6 @@ function endReasonMessage(reason: string): string | null {
     case 'audio-unavailable': return 'Audio output is not available right now.';
     default: return null;
   }
-}
-
-function Chip({ label, selected, onPress, a11y, disabled }: { label: string; selected: boolean; onPress: () => void; a11y?: string; disabled?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} accessibilityState={{ selected, disabled: !!disabled }} disabled={disabled} onPress={onPress}
-      style={[s.chip, selected && s.chipOn, disabled && s.chipOff]}>
-      <Text style={[s.chipText, selected && s.chipTextOn, disabled && s.chipTextOff]}>{label}</Text>
-    </Pressable>
-  );
 }
 
 export function Trace({ lit, vertical, reducedMotion, beat }: { lit: number; vertical: boolean; reducedMotion: boolean; beat: number }) {
@@ -170,8 +161,8 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <Card>
-        <Text accessibilityRole="header" style={ui.heading}>Digital Wiltglass</Text>
+      <Card ornate>
+        <SectionHeading>Digital Wiltglass</SectionHeading>
         <LiveTrace vertical={settings.traceOrientation === 'vertical'} reducedMotion={reducedMotion} active={state.running && !state.paused} />
         <View style={s.tempoRow}>
           <Action label="−10" a11yLabel="Tempo down 10" onPress={() => bump(-10)} />
@@ -189,29 +180,29 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
         {notice && !problem && (!state.running || state.paused) ? <Text accessibilityRole="alert" style={ui.text}>{notice}</Text> : null}
         {problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : null}
       </Card>
-      <Card>
-        <Text style={ui.heading}>Beat</Text>
+      <Card ornate>
+        <SectionHeading>Beat</SectionHeading>
         <View style={s.chips}>{Array.from({ length: 9 }, (_, n) => {
           const off = incompatibility(settings.rhythm, n) !== null;
-          return <Chip key={n} label={String(n)} a11y={`${n === 0 ? 'No accent' : `${n} beats per bar`}${off ? ', unavailable with the quarter triplet' : ''}`} selected={settings.beatsPerBar === n} disabled={off} onPress={() => apply({ ...settings, beatsPerBar: n })} />;
+          return <ChoiceChip key={n} label={String(n)} a11yLabel={`${n === 0 ? 'No accent' : `${n} beats per bar`}${off ? ', unavailable with the quarter triplet' : ''}`} selected={settings.beatsPerBar === n} disabled={off} onPress={() => apply({ ...settings, beatsPerBar: n })} />;
         })}</View>
-        <Text style={ui.heading}>Rhythm</Text>
+        <SectionHeading>Rhythm</SectionHeading>
         <View style={s.chips}>{RHYTHMS.map(r => {
           const off = incompatibility(r.id, settings.beatsPerBar) !== null;
-          return <Chip key={r.id} label={r.label} a11y={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
+          return <ChoiceChip key={r.id} label={r.label} a11yLabel={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
         })}</View>
         {incompatibility('R7', settings.beatsPerBar) ? <Text style={ui.muted}>{incompatibility('R7', settings.beatsPerBar)}</Text> : null}
-        <Text style={ui.heading}>Tone</Text>
-        <View style={s.chips}>{TONES.map(t => <Chip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={settings.tone === t} onPress={() => apply({ ...settings, tone: t })} />)}</View>
-        <Text style={ui.heading}>{`Volume ${Math.round(settings.volume * 100)}%`}</Text>
+        <SectionHeading>Tone</SectionHeading>
+        <View style={s.chips}>{TONES.map(t => <ChoiceChip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={settings.tone === t} onPress={() => apply({ ...settings, tone: t })} />)}</View>
+        <SectionHeading>{`Volume ${Math.round(settings.volume * 100)}%`}</SectionHeading>
         <View style={ui.actions}>
           <Action label="Quieter" onPress={() => apply({ ...settings, volume: Math.max(0, Math.round((settings.volume - 0.1) * 10) / 10) })} />
           <Action label="Louder" onPress={() => apply({ ...settings, volume: Math.min(1, Math.round((settings.volume + 0.1) * 10) / 10) })} />
         </View>
-        <Text style={ui.heading}>Trace</Text>
+        <SectionHeading>Trace</SectionHeading>
         <View style={s.chips}>
-          <Chip label="Horizontal" selected={settings.traceOrientation === 'horizontal'} onPress={() => apply({ ...settings, traceOrientation: 'horizontal' })} />
-          <Chip label="Vertical" selected={settings.traceOrientation === 'vertical'} onPress={() => apply({ ...settings, traceOrientation: 'vertical' })} />
+          <ChoiceChip label="Horizontal" selected={settings.traceOrientation === 'horizontal'} onPress={() => apply({ ...settings, traceOrientation: 'horizontal' })} />
+          <ChoiceChip label="Vertical" selected={settings.traceOrientation === 'vertical'} onPress={() => apply({ ...settings, traceOrientation: 'vertical' })} />
         </View>
       </Card>
       <WiltglassPresets settings={settings} playing={state.running} onUse={next => apply(next)} />
@@ -237,8 +228,8 @@ function Stopwatch() {
   const secs = displayedSeconds(sw, mono());
   const running = sw.phase === 'running';
   return (
-    <Card>
-      <Text style={ui.heading}>Stopwatch</Text>
+    <Card ornate>
+      <SectionHeading>Stopwatch</SectionHeading>
       <Text accessibilityLabel={`Stopwatch ${formatElapsed(secs * 1000)}${sw.phase === 'stopped' ? ', reached the limit' : ''}`} style={s.bpm}>{formatElapsed(secs * 1000)}</Text>
       {sw.phase === 'stopped' ? <Text style={ui.muted}>Stopped at the 1:59:59 limit.</Text> : null}
       <View style={ui.actions}>

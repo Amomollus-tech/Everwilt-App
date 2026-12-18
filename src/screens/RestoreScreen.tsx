@@ -5,7 +5,7 @@ import { compatibilityWarnings, containsSummary, copy, openErrorMessage, replace
 import { engine, instrumentActive, InstrumentPlayingError } from '../wiltglass/engine';
 import type { Snapshot } from '../backupData';
 import { openBackup, pickBackupFile, restoreIntoFreshDatabase, restoreSnapshot } from '../backupService';
-import { Action, Card, styles } from '../ui/components';
+import { Action, Card, styles, SectionHeading } from '../ui/components';
 import { PassphraseField } from '../ui/PassphraseField';
 
 type Stage = 'intro' | 'pass' | 'checking' | 'confirm' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'uncertain';
@@ -94,8 +94,8 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
       uncertain: ['Restore needs attention', copy.uncertain],
     }[stage];
     return (
-      <Card>
-        <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+      <Card ornate>
+        <SectionHeading>{title}</SectionHeading>
         <Text accessibilityLiveRegion="polite" style={styles.text}>{body}</Text>
         <View style={styles.actions}><Action label="Done" onPress={onClose} /></View>
       </Card>
@@ -108,15 +108,15 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
     const warnings = compatibilityWarnings(snap.recordSchemaVersion);
     return (
       <>
-        <Card>
-          <Text accessibilityRole="header" style={styles.heading}>Backup ready to restore</Text>
+        <Card ornate>
+          <SectionHeading>Backup ready to restore</SectionHeading>
           <Text style={styles.text}>{`Created: ${created}`}</Text>
           <Text style={styles.text}>{`Contains: ${contains}`}</Text>
           {warnings.map(w => <Text key={w} style={styles.text}>{w}</Text>)}
           {snap.recordSchemaVersion >= 4 ? <Text style={styles.muted}>{replacesWiltglass}</Text> : null}
         </Card>
         <Card>
-          <Text accessibilityRole="header" style={styles.heading}>{recovery ? copy.recoveryTitle : copy.replaceTitle}</Text>
+          <SectionHeading plain>{recovery ? copy.recoveryTitle : copy.replaceTitle}</SectionHeading>
           <Text style={styles.muted}>{recovery ? copy.recoveryBody : copy.replaceBody}</Text>
           {problem ? <Text accessibilityRole="alert" style={styles.text}>{problem}</Text> : null}
           {blockedByInstrument ? <Action label="Stop the instrument" onPress={() => { try { engine?.stop(); } catch { /* reported by the next check */ } setBlockedByInstrument(instrumentActive()); setProblem(instrumentActive() ? stopInstrumentFirst : ''); }} /> : null}
@@ -131,7 +131,7 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
   }
   return (
     <Card>
-      <Text accessibilityRole="header" style={styles.heading}>{stage === 'pass' ? 'Open encrypted backup' : 'Restore from backup'}</Text>
+      <SectionHeading plain>{stage === 'pass' ? 'Open encrypted backup' : 'Restore from backup'}</SectionHeading>
       <Text style={styles.muted}>{stage === 'pass' ? copy.enterPass : copy.restoreIntro}</Text>
       {recovery && stage === 'intro' ? <Text style={styles.muted}>{copy.newPhone}</Text> : null}
       {stage === 'pass' ? <PassphraseField label="Backup passphrase" value={pass} onChange={setPass} onSubmit={() => void open()} /> : null}

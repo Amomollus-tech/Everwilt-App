@@ -10,7 +10,7 @@ import { addDays, compareDates, formatDate, formatLocal, startOfDay, toLocal, ty
 import { countsByDate, dateLabel, groupAgenda, monthGrid, monthName, shiftMonth, timeLabel, todayIn } from '../calendar/view';
 import { getDatabase } from '../storage';
 import { colors, font, minTouch, radius, space } from '../theme';
-import { Action, Card, styles as ui } from '../ui/components';
+import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
 import { draftFromInput, EventEditor, newDraft } from './EventEditor';
 
 const DISPLAY_TZ = 'America/New_York'; // C3 default display zone; configurable later
@@ -82,8 +82,8 @@ export function CalendarScreen() {
 
   if (editor?.mode === 'scope') {
     return (
-      <Card>
-        <Text accessibilityRole="header" style={ui.heading}>{editor.series.title}</Text>
+      <Card ornate>
+        <SectionHeading>{editor.series.title}</SectionHeading>
         <Text style={ui.text}>This event repeats. What do you want to change?</Text>
         <View style={ui.actions}>
           <Action label="This occurrence" onPress={() => setEditor({ mode: 'occurrence', series: editor.series, occ: editor.occ })} />
@@ -136,7 +136,7 @@ export function CalendarScreen() {
         <Card>
           <View style={s.monthHead}>
             <Action label="‹" a11yLabel="Previous month" onPress={() => setYm(shiftMonth(ym.y, ym.m, -1))} />
-            <Text accessibilityRole="header" style={ui.heading}>{`${monthName(ym.m)} ${ym.y}`}</Text>
+            <SectionHeading>{`${monthName(ym.m)} ${ym.y}`}</SectionHeading>
             <Action label="›" a11yLabel="Next month" onPress={() => setYm(shiftMonth(ym.y, ym.m, 1))} />
           </View>
           <View style={s.week}>{WEEK_HEAD.map(w => <Text key={w} style={s.weekday}>{w}</Text>)}</View>
@@ -167,7 +167,7 @@ export function CalendarScreen() {
       ) : null}
       {agenda.map(day => (
         <Card key={formatDate(day.date)}>
-          <Text accessibilityRole="header" style={ui.heading}>{`${dateLabel(day.date)}${compareDates(day.date, today) === 0 ? ' · Today' : ''}`}</Text>
+          <SectionHeading plain>{`${dateLabel(day.date)}${compareDates(day.date, today) === 0 ? ' · Today' : ''}`}</SectionHeading>
           {day.items.map(o => (
             <Pressable key={`${o.eventId}|${o.key}|${formatDate(day.date)}`} accessibilityRole="button"
               accessibilityLabel={`${o.title}, ${o.allDay ? 'all day' : `${timeLabel(o.start, tz)} to ${timeLabel(o.end, tz)}`}${o.continued ? ', continued' : ''}${o.recurring ? ', repeats' : ''}`}

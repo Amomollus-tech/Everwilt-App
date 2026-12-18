@@ -179,8 +179,7 @@ function Screen() {
       <StatusBar barStyle="light-content" />
       {renderMain ? (
       <View style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} pointerEvents={cover ? 'none' : 'auto'}>
-      <View style={[styles.header, ornaments && styles.headerRow]}>
-        {ornaments ? <Ornament name="cardCorner" height={64} style={styles.headerCorner} /> : null}
+      <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
           <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>

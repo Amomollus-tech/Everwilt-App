@@ -35,7 +35,7 @@ export function AgendaWidget({ refreshKey }: { refreshKey: number }) {
 
   const today = todayIn(TZ);
   return (
-    <Card>
+    <Card ornate>
       <Text style={ui.muted}>Agenda</Text>
       {state.kind === 'loading' ? <Text style={ui.muted}>Loading…</Text> : state.kind === 'error' ? (
         <Text style={ui.text}>Calendar unavailable</Text>
