@@ -169,3 +169,14 @@ Blighted Seed screen replaces it, with Disconnect (keep entries) added.
   the splash-reference composition belongs to the in-app opening scene).
 - Not implemented yet: the book-opening sequence (needs separate cover, clasp, hinge and page
   layers, still to be drawn) and the interior page design (Concept 2 is a working reference).
+
+## D-ART-4 C12b: themed iris and chapter icons integrated
+
+- Monochrome (themed) launcher icon is now ChatGPT's drawn iris (`c12b/themed-iris.svg`),
+  rendered to 1024 px with rsvg-convert; replaces the placeholder silhouette.
+- Tab bar shows the four C12b chapter icons (rendered white at 96 px from the SVG masters
+  and tinted: gold when selected, muted otherwise) above the labels; the selected bloom sits
+  beside the selected icon. Icons are decorative; the label is what TalkBack speaks.
+  Rendering to PNG avoids adding react-native-svg for four icons.
+- Opening layers and the interior layout spec are committed (c12b/) but not yet built: the
+  opening sequence and the grimoire interior are the next UI pieces (C12b README contract).

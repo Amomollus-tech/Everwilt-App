@@ -1,7 +1,7 @@
 import { Ornament, useOrnamentsVisible } from './src/ui/ornaments';
 import { seed } from './src/seed/seed';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as ScreenCapture from 'expo-screen-capture';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { onBack, tabLabel, tabs, homeTab, type TabId } from './src/navigation';
@@ -227,7 +227,11 @@ function Screen() {
           >
             <View style={[styles.indicator, tab === t.id && styles.indicatorOn]} />
             {/* Selection is carried by the gold bar, weight and accessibility state; the bloom only decorates it. */}
-            {ornaments && tab === t.id ? <Ornament name="bloom" height={16} style={styles.tabBloom} /> : null}
+            {/* C12b chapter icons: decorative (the label is spoken); gold when selected. The bloom marks the selected chapter. */}
+            <View style={styles.tabIconRow}>
+              <Image source={TAB_ICONS[t.id]} style={[styles.tabIcon, { tintColor: tab === t.id ? colors.accent : colors.muted }]} accessible={false} importantForAccessibility="no" fadeDuration={0} />
+              {ornaments && tab === t.id ? <Ornament name="bloom" height={14} style={styles.tabBloom} /> : null}
+            </View>
             <Text style={[styles.tabText, tab === t.id && styles.tabTextSelected]}>{t.label}</Text>
           </Pressable>
         ))}
@@ -263,6 +267,14 @@ function Screen() {
   );
 }
 
+/** ChatGPT C12b chapter icons (SVG masters in assets/everwilt/grimoire/c12b/tabs), rendered white for tinting. */
+const TAB_ICONS: Record<string, number> = {
+  dashboard: require('./assets/everwilt/tabs/dashboard.png'),
+  calendar: require('./assets/everwilt/tabs/calendar.png'),
+  library: require('./assets/everwilt/tabs/library.png'),
+  settings: require('./assets/everwilt/tabs/settings.png'),
+};
+
 export default function App() {
   return <SafeAreaProvider><Screen /></SafeAreaProvider>;
 }
@@ -279,7 +291,9 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },
   nav: { flexDirection: 'row', minHeight: navMinHeight, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.panel },
   navFinial: { position: 'absolute', top: -22, left: 0, right: 0, alignItems: 'center' },
-  tabBloom: { marginBottom: 2 },
+  tabBloom: { marginLeft: 2 },
+  tabIconRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  tabIcon: { width: 24, height: 24 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   headerCorner: { marginLeft: -space.xs },
   headerText: { flex: 1, gap: space.xxs },
