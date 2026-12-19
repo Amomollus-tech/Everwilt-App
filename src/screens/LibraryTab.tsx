@@ -5,8 +5,12 @@ import { LibraryScreen } from './LibraryScreen';
 import { SeedLibraryScreen } from './SeedLibraryScreen';
 
 /** The Library tab holds the reference library and Blighted Seed (C11 D-SEED-9: a Library sub-screen, no new tab). */
+/** Remembered for the app session, so leaving the tab doesn't reset it. */
+let lastPart: 'reference' | 'seed' = 'reference';
+
 export function LibraryTab() {
-  const [part, setPart] = useState<'reference' | 'seed'>('reference');
+  const [part, setPartState] = useState<'reference' | 'seed'>(lastPart);
+  const setPart = (p: 'reference' | 'seed') => { lastPart = p; setPartState(p); };
   return (
     <>
       <View style={ui.actions} accessibilityRole="tablist">

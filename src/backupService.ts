@@ -1,3 +1,5 @@
+import { seed } from './seed/seed.ts';
+import { sourceIdForUri } from './seed/store.ts';
 import { instrumentActive, InstrumentPlayingError } from './wiltglass/engine.ts';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
@@ -143,6 +145,21 @@ export type RestoreOutcome = 'restored' | 'failed-unchanged' | 'uncertain';
  * Normal restore into the open database. "Unchanged" is reported only when a
  * digest of ALL records matches the one taken before; a failed rollback is uncertain.
  */
+/**
+ * After a verified restore, folder access no library folder is bound to any more is
+ * released (Grok G18 #4): restored entries come back unlinked and are reconnected by
+ * picking the folder again. Best effort: a failure here never changes the outcome.
+ */
+async function releaseOrphanedSeedGrants(): Promise<void> {
+  if (!seed) return;
+  try {
+    const db = await getDatabase();
+    for (const f of seed.folders()) {
+      if (!(await sourceIdForUri(db, f.uri))) { try { seed.release(f.uri); } catch { /* already gone */ } }
+    }
+  } catch { /* nothing to reconcile */ }
+}
+
 export async function restoreSnapshot(snapshot: Snapshot): Promise<RestoreOutcome> {
   if (instrumentActive()) throw new InstrumentPlayingError();
   const db = await getDatabase();
@@ -153,7 +170,9 @@ export async function restoreSnapshot(snapshot: Snapshot): Promise<RestoreOutcom
     if (e instanceof TransactionRollbackError) return 'uncertain';
     try { return (await currentDigest(db)) === before ? 'failed-unchanged' : 'uncertain'; } catch { return 'uncertain'; }
   }
-  return (await verifyRestored(snapshot)) ? 'restored' : 'uncertain';
+  if (!(await verifyRestored(snapshot))) return 'uncertain';
+  await releaseOrphanedSeedGrants();
+  return 'restored';
 }
 
 /** Recovery restore when current data cannot be opened: set old data aside, then restore into a fresh DB. */
@@ -164,6 +183,7 @@ export async function restoreIntoFreshDatabase(snapshot: Snapshot): Promise<Rest
       try { await applySnapshot(db, snapshot); } catch { return false; }
       return verifyRestored(snapshot);
     });
+    if (ok) await releaseOrphanedSeedGrants();
     return ok ? 'restored' : 'uncertain';
   } catch {
     return 'uncertain';

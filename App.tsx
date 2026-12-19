@@ -29,6 +29,8 @@ import { Action, Card, styles as ui } from './src/ui/components';
 function Screen() {
   const [tab, setTab] = useState<TabId>(homeTab);
   const [tabVisits, setTabVisits] = useState(0);
+  // Bumped after any verified restore so mounted screens (even under the lock cover) reload (Grok G18 5.1).
+  const [dataEpoch, setDataEpoch] = useState(0);
   useEffect(() => { setTabVisits(v => v + 1); }, [tab]);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
@@ -174,7 +176,7 @@ function Screen() {
   let body: React.ReactNode;
   if (sub === 'wiltglass') body = <WiltglassScreen onClose={closeSub} />;
   else if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
-  else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
+  else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); setDataEpoch(e => e + 1); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
   else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <LibraryTab />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
@@ -204,7 +206,7 @@ function Screen() {
             </View>
           </Card>
         ) : null}
-        {body}
+        <React.Fragment key={dataEpoch}>{body}</React.Fragment>
       </ScrollView>
       <View accessibilityRole="tablist" style={styles.nav}>
         {ornaments ? <View style={styles.navFinial} pointerEvents="none"><Ornament name="tab" height={30} /></View> : null}
@@ -236,7 +238,7 @@ function Screen() {
               : forgot === 'explain' ? <ForgotLock onRestore={() => setForgot('restore')} onBack={() => setForgot(null)} />
               : forgot === 'restore' ? (
                 <RestoreScreen recovery={false} setBusy={() => undefined}
-                  onRestored={() => { clearing.current = clearLockAfterRestore(getDatabase()).then(() => { setLockOn(false); return true; }, () => false); }}
+                  onRestored={() => { setDataEpoch(e => e + 1); clearing.current = clearLockAfterRestore(getDatabase()).then(() => { setLockOn(false); return true; }, () => false); }}
                   onClose={() => void (async () => {
                     // Unlock only once the lock is actually cleared (G12 #3); retry the clear once if it failed.
                     const pending = clearing.current;

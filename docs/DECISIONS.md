@@ -149,3 +149,10 @@ is matched back only on an exact, unique filename + size within that folder
 never guessed. C11 asks for an owner-confirmed relink wizard for non-exact
 matches; that is still to come. One item plays at a time with a Now playing card.
 Search, paging (first 100 per folder shown), collections, pool and playlists next.
+G18 follow-ups: an exact unique name + size relink can bind a different file
+that happens to share both (documented; the C11 wizard covers confirmation).
+After a verified restore, folder grants no library folder is bound to are
+released. Screens remount after any restore (including the forgot-lock path).
+Playback stops, with a notice, if the playing entry is removed or becomes
+unavailable. The Settings "Media folders (test)" card is retired; the Library →
+Blighted Seed screen replaces it, with Disconnect (keep entries) added.

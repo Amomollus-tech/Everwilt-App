@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedPlayerState } from '../seed/seed';
 import {
-  addSource, commitScan, listItems, listSources, playable, reconnectSource, removeItem, removeSource, SeedLimitError, SeedValidationError, sourceUri,
+  addSource, commitScan, disconnectSource, listItems, listSources, playable, reconnectSource, removeItem, removeSource, SeedLimitError, SeedValidationError, sourceUri,
   type LibraryItem, type ScanCommit, type SourceRow,
 } from '../seed/store';
 import { getDatabase } from '../storage';
@@ -14,6 +14,8 @@ import { EmptyEmblem } from '../ui/ornaments';
 
 type Source = SourceRow & { connected: boolean; items: number };
 const SHOW_PER_FOLDER = 100;
+/** The entry last started in this app session; the native player outlives this screen. */
+let sessionPlayingId: string | null = null;
 const now = () => new Date().toISOString();
 
 function scanSummary(c: ScanCommit): string {
@@ -35,17 +37,29 @@ export function SeedLibraryScreen() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: 'entry'; item: LibraryItem } | { kind: 'folder'; source: Source } | null>(null);
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [playingId, setPlayingIdState] = useState<string | null>(sessionPlayingId);
+  const setPlayingId = (id: string | null) => { sessionPlayingId = id; setPlayingIdState(id); };
   const inFlight = useRef(false);
 
+  const playingRef = useRef<string | null>(null);
+  playingRef.current = playingId;
   const reload = useCallback(async () => {
     try {
       const db = await getDatabase();
       setSources(await listSources(db));
-      setItems(await listItems(db));
+      const list = await listItems(db);
+      setItems(list);
+      // Never keep playing an entry that was removed or is no longer available (Grok G18 5.2, C11).
+      const pid = playingRef.current;
+      if (pid && seed && !list.some(i => i.id === pid && i.available)) {
+        await seed.stopPlayback('stopped').catch(() => undefined);
+        setPlayingId(null); setPlayer(null);
+        setStatus('Playback stopped: that entry is no longer available.');
+      }
     } catch { setProblem('Your media library could not be loaded. Nothing was changed.'); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { if (seed && sessionPlayingId) void seed.playerState().then(setPlayer).catch(() => undefined); }, []);
 
   // Player status: poll only while something has been played; re-render only on change.
   useEffect(() => {
@@ -82,6 +96,13 @@ export function SeedLibraryScreen() {
     const uri = await sourceUri(await getDatabase(), s.id);
     if (!uri) throw new Error('not-a-seed-folder');
     return scanInto(s.id, uri);
+  });
+
+  /** Forget this phone's access to the folder; its entries stay (unlinked) until reconnected or removed. */
+  const disconnect = (s: Source) => run(async () => {
+    const uri = await disconnectSource(await getDatabase(), s.id);
+    if (uri) { try { seed!.release(uri); } catch { /* already released */ } }
+    return `“${s.label}” disconnected. Its entries stay in your library until you reconnect or remove it.`;
   });
 
   /** After a restore or disconnect: pick the folder again; entries are matched back to their files. */
@@ -154,7 +175,10 @@ export function SeedLibraryScreen() {
             <Text style={ui.muted}>{`${own.length} entr${own.length === 1 ? 'y' : 'ies'}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
             <View style={ui.actions}>
               {s.connected
-                ? <Action label="Rescan" a11yLabel={`Rescan ${s.label}`} disabled={busy} onPress={() => void rescan(s)} />
+                ? <>
+                    <Action label="Rescan" a11yLabel={`Rescan ${s.label}`} disabled={busy} onPress={() => void rescan(s)} />
+                    <Action label="Disconnect" a11yLabel={`Disconnect ${s.label}`} disabled={busy} onPress={() => void disconnect(s)} />
+                  </>
                 : <Action label="Reconnect" a11yLabel={`Reconnect ${s.label}`} disabled={busy} onPress={() => void reconnect(s)} />}
               <Action label="Remove folder" a11yLabel={`Remove folder ${s.label}`} disabled={busy} onPress={() => setConfirm({ kind: 'folder', source: s })} />
             </View>
