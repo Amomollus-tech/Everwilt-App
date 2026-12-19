@@ -1,0 +1,59 @@
+{
+  "batch": "C12",
+  "date": "2026-12-18",
+  "scope": "Grimoire cover, launcher and opening references",
+  "assets": [
+    {
+      "file": "grimoire-cover.webp",
+      "sha": "0e876425e8154542482cc32808ebb621276bdb06",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 2602866,
+      "status": "owner-approved canonical artwork",
+      "encoding": "lossless WebP RGBA; decoded pixels exactly equal to approved PNG"
+    },
+    {
+      "file": "launcher-icon.png",
+      "sha": "70910deed65a480ea3d0180cafe3c2d574c50f10",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 1288738,
+      "status": "production candidate derived from approved artwork",
+      "encoding": "PNG RGB; centered 707x884 cover on #24141b square; no redrawing"
+    },
+    {
+      "file": "launcher-preview.png",
+      "sha": "a9256e811d750eef0563c0eb0c61ec6b7e0f1989",
+      "width": 760,
+      "height": 490,
+      "bytes": 216123,
+      "status": "owner-approved launcher preview",
+      "encoding": "original PNG; reference only"
+    },
+    {
+      "file": "splash-reference.webp",
+      "sha": "844dbf2657cb226c705f2d29817e8ac4a5463193",
+      "width": 941,
+      "height": 1672,
+      "bytes": 462960,
+      "status": "owner-approved splash art direction",
+      "encoding": "WebP quality 95; original dimensions; static visual reference"
+    },
+    {
+      "file": "interior-concept-02.webp",
+      "sha": "30a1526b6bf1c85132a5a6e36325de049e3d9b47",
+      "width": 1024,
+      "height": 1536,
+      "bytes": 913768,
+      "status": "owner-preferred working concept, not final screen",
+      "encoding": "WebP quality 95; original dimensions; illustrative text is non-canonical"
+    }
+  ],
+  "pending": [
+    "Android adaptive foreground/background and monochrome themed icon; validate masks",
+    "Independent animation layers, interior artwork and accessible live UI",
+    "Dashboard, Calendar, Library, Settings SVG line icons",
+    "Wiltglass rhythm glyphs, beat lights, lock-screen emblem and Blighted Seed layouts"
+  ],
+  "integration": "Not wired into app; no code changed. Owner retains approval for remaining artwork and release."
+}

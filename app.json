@@ -22,7 +22,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "monochromeImage": "./assets/adaptive-monochrome.png",
-        "backgroundColor": "#101711"
+        "backgroundColor": "#24141B"
       }
     },
     "plugins": [
@@ -39,7 +39,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#101711"
+      "backgroundColor": "#24141B"
     }
   }
 }

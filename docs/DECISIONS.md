@@ -156,3 +156,16 @@ released. Screens remount after any restore (including the forgot-lock path).
 Playback stops, with a notice, if the playing entry is removed or becomes
 unavailable. The Settings "Media folders (test)" card is retired; the Library →
 Blighted Seed screen replaces it, with Disconnect (keep entries) added.
+
+## D-ART-3 Grimoire launcher identity and splash (ChatGPT C12, owner-approved art)
+
+- Launcher icon: ChatGPT's production candidate `launcher-icon.png` (approved cover on #24141B), as-is.
+- Adaptive icon: foreground is the canonical cover scaled into the central 62% (inside
+  Android's 66% safe zone) on a transparent canvas, background #24141B. Derived, not
+  redrawn; checked against circle and squircle masks. Owner to confirm on the device.
+- Monochrome (themed icons): placeholder silhouette of the book from the cover's alpha.
+  An automatic extraction of the inlay was too noisy; a drawn monochrome is still C12 work.
+- Splash: the cover itself on #24141B (Android 12+ shows a centred mark, not full-screen art;
+  the splash-reference composition belongs to the in-app opening scene).
+- Not implemented yet: the book-opening sequence (needs separate cover, clasp, hinge and page
+  layers, still to be drawn) and the interior page design (Concept 2 is a working reference).
