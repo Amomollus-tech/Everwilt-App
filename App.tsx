@@ -31,6 +31,12 @@ function Screen() {
   const [tabVisits, setTabVisits] = useState(0);
   // Bumped after any verified restore so mounted screens (even under the lock cover) reload (Grok G18 5.1).
   const [dataEpoch, setDataEpoch] = useState(0);
+  // A restore from a sub-screen remounts the tabs when that sub-screen closes, never the
+  // restore screen itself mid-result (the emulator caught that).
+  const restoredInSub = useRef(false);
+  useEffect(() => {
+    if (sub === null && restoredInSub.current) { restoredInSub.current = false; setDataEpoch(e => e + 1); }
+  }, [sub]);
   useEffect(() => { setTabVisits(v => v + 1); }, [tab]);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
@@ -176,7 +182,7 @@ function Screen() {
   let body: React.ReactNode;
   if (sub === 'wiltglass') body = <WiltglassScreen onClose={closeSub} />;
   else if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
-  else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); setDataEpoch(e => e + 1); void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
+  else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); restoredInSub.current = true; void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
   else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <LibraryTab />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
