@@ -1,0 +1,135 @@
+{
+  "batch": "C12b",
+  "date": "2026-12-19",
+  "status": "owner review candidate",
+  "source": {
+    "path": "../grimoire-cover.webp",
+    "gitBlob": "0e876425e8154542482cc32808ebb621276bdb06",
+    "width": 1122,
+    "height": 1402
+  },
+  "assets": [
+    {
+      "file": "themed-iris.svg",
+      "width": 108,
+      "height": 108,
+      "exportPx": 1024,
+      "intendedDp": 48,
+      "color": "white alpha mask"
+    },
+    {
+      "file": "tabs/dashboard.svg",
+      "width": 24,
+      "height": 24,
+      "intendedDp": 24,
+      "strokeDp": 2,
+      "minimumTouchDp": 48
+    },
+    {
+      "file": "tabs/calendar.svg",
+      "width": 24,
+      "height": 24,
+      "intendedDp": 24,
+      "strokeDp": 2,
+      "minimumTouchDp": 48
+    },
+    {
+      "file": "tabs/library.svg",
+      "width": 24,
+      "height": 24,
+      "intendedDp": 24,
+      "strokeDp": 2,
+      "minimumTouchDp": 48
+    },
+    {
+      "file": "tabs/settings.svg",
+      "width": 24,
+      "height": 24,
+      "intendedDp": 24,
+      "strokeDp": 2,
+      "minimumTouchDp": 48
+    },
+    {
+      "file": "opening/cover-without-clasp.svg",
+      "width": 1122,
+      "height": 1402,
+      "intendedDp": "aspect fit, shared canvas",
+      "source": "canonical cover linked raster",
+      "origin": [
+        0,
+        0
+      ]
+    },
+    {
+      "file": "opening/clasp.svg",
+      "width": 1122,
+      "height": 1402,
+      "intendedDp": "aspect fit, shared canvas",
+      "source": "canonical cover linked raster",
+      "origin": [
+        0,
+        0
+      ]
+    },
+    {
+      "file": "opening/inside-cover.svg",
+      "width": 1122,
+      "height": 1402,
+      "intendedDp": "aspect fit, shared canvas",
+      "source": "new vector candidate",
+      "origin": [
+        0,
+        0
+      ]
+    },
+    {
+      "file": "opening/spine-hinge.svg",
+      "width": 1122,
+      "height": 1402,
+      "intendedDp": "aspect fit, shared canvas",
+      "source": "canonical cover linked raster",
+      "origin": [
+        0,
+        0
+      ]
+    },
+    {
+      "file": "opening/page-edges.svg",
+      "width": 1122,
+      "height": 1402,
+      "intendedDp": "aspect fit, shared canvas",
+      "source": "canonical cover linked raster",
+      "origin": [
+        0,
+        0
+      ]
+    },
+    {
+      "file": "opening/first-page.svg",
+      "width": 1122,
+      "height": 1402,
+      "intendedDp": "aspect fit, shared canvas",
+      "source": "new vector candidate",
+      "origin": [
+        0,
+        0
+      ]
+    }
+  ],
+  "animation": {
+    "frontHinge": [
+      146,
+      0
+    ],
+    "claspPivot": [
+      1084,
+      646
+    ],
+    "canvas": [
+      1122,
+      1402
+    ]
+  },
+  "spec": "INTERIOR_LAYOUT.md",
+  "integration": "SVG source only; raster export recipe in README.md; no app code changes"
+}

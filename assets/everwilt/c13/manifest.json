@@ -1,0 +1,206 @@
+{
+  "batch": "C13",
+  "status": "owner review candidates",
+  "reviewedAgainst": "40fc5975496f620814d30db4bb0afa5fd7ff8d13",
+  "assets": [
+    {
+      "file": "rhythm/r0.svg",
+      "id": "R0",
+      "label": "Quarter",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 1,
+      "onsets": [
+        0
+      ]
+    },
+    {
+      "file": "rhythm/r1.svg",
+      "id": "R1",
+      "label": "Eighths",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 2,
+      "onsets": [
+        0,
+        0.5
+      ]
+    },
+    {
+      "file": "rhythm/r2.svg",
+      "id": "R2",
+      "label": "Offbeat",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 2,
+      "onsets": [
+        0.5
+      ]
+    },
+    {
+      "file": "rhythm/r3.svg",
+      "id": "R3",
+      "label": "Triplets",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 3,
+      "onsets": [
+        0,
+        0.3333333333333333,
+        0.6666666666666666
+      ]
+    },
+    {
+      "file": "rhythm/r4.svg",
+      "id": "R4",
+      "label": "Triplet, middle rest",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 3,
+      "onsets": [
+        0,
+        0.6666666666666666
+      ]
+    },
+    {
+      "file": "rhythm/r5.svg",
+      "id": "R5",
+      "label": "Sixteenths",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 4,
+      "onsets": [
+        0,
+        0.25,
+        0.5,
+        0.75
+      ]
+    },
+    {
+      "file": "rhythm/r6.svg",
+      "id": "R6",
+      "label": "Sixteenths, middle rests",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 1,
+      "grid": 4,
+      "onsets": [
+        0,
+        0.75
+      ]
+    },
+    {
+      "file": "rhythm/r7.svg",
+      "id": "R7",
+      "label": "Quarter triplet (2 beats)",
+      "canvas": [
+        32,
+        32
+      ],
+      "intendedDp": 32,
+      "compactDp": 24,
+      "exportPx": 128,
+      "cycleBeats": 2,
+      "grid": 3,
+      "onsets": [
+        0,
+        0.6666666666666666,
+        1.3333333333333333
+      ]
+    },
+    {
+      "file": "trace/pearl-off.svg",
+      "canvas": [
+        22,
+        22
+      ],
+      "intendedDp": 22,
+      "exportPx": 88,
+      "state": "off",
+      "instances": 7
+    },
+    {
+      "file": "trace/pearl-lit.svg",
+      "canvas": [
+        22,
+        22
+      ],
+      "intendedDp": 22,
+      "exportPx": 88,
+      "state": "lit",
+      "instances": 7
+    },
+    {
+      "file": "lock/clasped-grimoire.svg",
+      "canvas": [
+        120,
+        120
+      ],
+      "intendedDp": 120,
+      "exportPx": 480
+    },
+    {
+      "file": "review-sheet.svg",
+      "canvas": [
+        640,
+        410
+      ],
+      "reviewOnly": true
+    },
+    {
+      "file": "seed-wireframe.svg",
+      "canvas": [
+        808,
+        650
+      ],
+      "reviewOnly": true
+    }
+  ],
+  "specs": [
+    "README.md",
+    "BLIGHTED_SEED_LAYOUT.md"
+  ],
+  "runtime": "none; source masters only",
+  "verification": "source inspection; render and device checks pending"
+}
