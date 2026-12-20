@@ -34,9 +34,6 @@ function Screen() {
   // A restore from a sub-screen remounts the tabs when that sub-screen closes, never the
   // restore screen itself mid-result (the emulator caught that).
   const restoredInSub = useRef(false);
-  useEffect(() => {
-    if (sub === null && restoredInSub.current) { restoredInSub.current = false; setDataEpoch(e => e + 1); }
-  }, [sub]);
   useEffect(() => { setTabVisits(v => v + 1); }, [tab]);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
@@ -45,6 +42,9 @@ function Screen() {
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [recoverable, setRecoverable] = useState(false);
   const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery' | 'wiltglass'>(null);
+  useEffect(() => {
+    if (sub === null && restoredInSub.current) { restoredInSub.current = false; setDataEpoch(e => e + 1); }
+  }, [sub]);
   const subBusy = useRef(false);
   // Every new screen (tab or sub-screen) opens at the top, not at the previous one's scroll position.
   const scrollRef = useRef<ScrollView>(null);
