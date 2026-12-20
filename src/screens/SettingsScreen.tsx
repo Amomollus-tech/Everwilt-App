@@ -12,10 +12,6 @@ import { Action, Card, styles, SectionHeading } from '../ui/components';
 export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore, lockChanged }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void; lockChanged: (enabled: boolean, timeoutS: LockTimeout) => void }) {
   return (
     <>
-      <Card>
-        <SectionHeading plain>Test notes</SectionHeading>
-        <Text style={styles.text}>{`Book opening: ${openingResult()}`}</Text>
-      </Card>
       <Text style={styles.muted}>Edit your dashboard. Changes are stored on this device.</Text>
       {prefs.order.map((id, i) => {
         const title = widgetInfo[id].title;
@@ -45,6 +41,10 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
         <ReminderSetting />
       </Card>
       <AppLockCard onChanged={lockChanged} />
+      <Card>
+        <SectionHeading plain>Test notes</SectionHeading>
+        <Text style={styles.text}>{`Book opening: ${openingResult()}`}</Text>
+      </Card>
       <Text style={styles.muted}>Preview build: demonstration data only. External integrations are not connected.</Text>
     </>
   );
