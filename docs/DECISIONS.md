@@ -189,3 +189,8 @@ and odd-beat rules unchanged); the seven-light trace uses the pearl off/lit art,
 lights go dark when the instrument isn't playing (C13's proposed fix for the frozen last
 frame); the clasped-grimoire emblem sits on the lock screen (decorative, hidden when there's
 no room). C13's Blighted Seed wireframes are the reference for the next library-screen pass.
+
+## D-ART-6: C14 Seed glyphs integrated; parchment interior held for owner (2026-12-20)
+- C14 `empty-folder` (32 dp, connected folder with zero entries) and `unavailable-entry` (24 dp, beside the existing status) are shown as decorative glyphs tinted `colors.muted`. They are hidden from accessibility, never replace copy, and are hidden with ornaments off. The global empty library keeps the C8 EmptyEmblem.
+- The C14 header flourishes aren't used yet. The parchment interior shell (paper/binding/edge tiles, caps, rail tabs) is committed as masters only. It changes the app from dark to a light paper theme, so it waits for owner approval per the charter. ChatGPT marked it as an owner-review candidate.
+- G21 (opening review): #1 the book is now sized from its measured area, and Skip has its own row; #2 Skip is capped at maxFontSizeMultiplier 1.6; #3 the sequence is stopped on an early end and on unmount. #4–#6 confirmed as no issue.

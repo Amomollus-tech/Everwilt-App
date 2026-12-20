@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, AppState, Easing, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, font, minTouch } from '../theme';
 
 /**
@@ -33,8 +33,15 @@ export function shouldPlayOpening(): boolean {
 }
 
 export function OpeningSequence({ onDone }: { onDone: () => void }) {
-  const { width, height } = useWindowDimensions();
-  const bookW = Math.min(width * 0.78, (height * 0.7 * W0) / H0, 380);
+  // G21 #1: size from the space the book actually gets (inside the safe area, above the
+  // Skip row), not the raw window. Until measured, the window is a safe upper bound.
+  const win = useWindowDimensions();
+  const [area, setArea] = useState({ width: win.width, height: win.height * 0.6 });
+  const onArea = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) setArea({ width, height });
+  };
+  const bookW = Math.max(1, Math.min(area.width * 0.86, ((area.height - 24) * W0) / H0, 380));
   const bookH = (bookW * H0) / W0;
   const k = bookW / W0;
 
@@ -46,11 +53,13 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
   const [started, setStarted] = useState(false);
   const startedRef = useRef(false);
   const finished = useRef(false);
+  const anim = useRef<Animated.CompositeAnimation | null>(null);
 
   const finish = (reason: string) => {
     if (finished.current) return;
     finished.current = true;
     playedThisProcess = true;
+    anim.current?.stop(); // G21 #3: don't keep the native animation and its values alive after an early end
     console.info(`[everwilt] opening ${reason}`);
     onDone();
   };
@@ -64,7 +73,7 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
     const budget = setTimeout(() => { if (live && !startedRef.current) finish('skipped: art not ready'); }, DECODE_BUDGET_MS);
     // Leaving the screen mid-way never resumes the sequence (G20 #5).
     const sub = AppState.addEventListener('change', st => { if (st !== 'active') finish('skipped: app left the screen'); });
-    return () => { live = false; clearTimeout(budget); sub.remove(); };
+    return () => { live = false; clearTimeout(budget); sub.remove(); anim.current?.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -73,12 +82,13 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
     startedRef.current = true;
     setStarted(true);
     console.info('[everwilt] opening started');
-    Animated.sequence([
+    anim.current = Animated.sequence([
       Animated.timing(settle, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.timing(clasp, { toValue: 1, duration: 280, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(turn, { toValue: 1, duration: 850, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
       Animated.timing(fade, { toValue: 1, duration: 300, easing: Easing.linear, useNativeDriver: true }),
-    ]).start(({ finished: ok }) => finish(ok ? 'played' : 'interrupted'));
+    ]);
+    anim.current.start(({ finished: ok }) => finish(ok ? 'played' : 'interrupted'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, started]);
 
@@ -99,7 +109,7 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, s.overlay, { opacity: overlayOpacity }]} accessibilityViewIsModal>
-      <Pressable style={s.center} onPress={() => finish('skipped: tapped')} accessible={false} importantForAccessibility="no">
+      <Pressable style={s.center} onLayout={onArea} onPress={() => finish('skipped: tapped')} accessible={false} importantForAccessibility="no">
         <Animated.View style={{ width: bookW, height: bookH, transform: [{ scale: bookScale }] }}>
           {layer(LAYERS.pages)}
           {layer(LAYERS.spine)}
@@ -116,9 +126,11 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
           })}
         </Animated.View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Skip opening" onPress={() => finish('skipped: button')} style={s.skip} hitSlop={8}>
-        <Text style={s.skipText}>Skip</Text>
-      </Pressable>
+      <View style={s.skipRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Skip opening" onPress={() => finish('skipped: button')} style={s.skip} hitSlop={8}>
+          <Text style={s.skipText} maxFontSizeMultiplier={1.6} numberOfLines={1}>Skip</Text>
+        </Pressable>
+      </View>
     </Animated.View>
   );
 }
@@ -126,6 +138,8 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
 const s = StyleSheet.create({
   overlay: { backgroundColor: '#24141B', zIndex: 10, elevation: 10 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  skip: { position: 'absolute', right: 16, bottom: 32, minHeight: minTouch, minWidth: minTouch, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  // G21 #1/#2: Skip has its own row, so the book is sized above it and they never overlap.
+  skipRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 24 },
+  skip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   skipText: { color: colors.muted, ...font.button },
 });

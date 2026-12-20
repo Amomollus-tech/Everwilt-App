@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedPlayerState } from '../seed/seed';
 import {
@@ -10,7 +10,11 @@ import {
 import { getDatabase } from '../storage';
 import { colors } from '../theme';
 import { Action, Card, SectionHeading, styles as ui } from '../ui/components';
-import { EmptyEmblem } from '../ui/ornaments';
+import { EmptyEmblem, useOrnamentsVisible } from '../ui/ornaments';
+
+// C14 state glyphs: decorative only, beside the existing copy, never replacing it.
+const EMPTY_FOLDER = require('../../assets/everwilt/seed/empty-folder.png');
+const UNAVAILABLE = require('../../assets/everwilt/seed/unavailable-entry.png');
 
 type Source = SourceRow & { connected: boolean; items: number };
 const SHOW_PER_FOLDER = 100;
@@ -30,6 +34,7 @@ function scanSummary(c: ScanCommit): string {
 
 /** Blighted Seed library (C11 slices 2–4, first pass): folders, entries, play one at a time. */
 export function SeedLibraryScreen() {
+  const ornaments = useOrnamentsVisible();
   const [sources, setSources] = useState<Source[] | null>(null);
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [problem, setProblem] = useState('');
@@ -173,6 +178,9 @@ export function SeedLibraryScreen() {
           <Card key={s.id} ornate>
             <SectionHeading>{s.label}</SectionHeading>
             <Text style={ui.muted}>{`${own.length} entr${own.length === 1 ? 'y' : 'ies'}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
+            {s.connected && own.length === 0 && ornaments ? (
+              <Image source={EMPTY_FOLDER} style={{ width: 32, height: 32, tintColor: colors.muted }} accessible={false} importantForAccessibility="no" />
+            ) : null}
             <View style={ui.actions}>
               {s.connected
                 ? <>
@@ -185,7 +193,12 @@ export function SeedLibraryScreen() {
             {shown.map(it => (
               <View key={it.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
                 <Text style={ui.text}>{it.title ?? it.filename}</Text>
-                <Text style={ui.muted}>{`${it.kind === 'audio' ? 'Audio' : it.kind === 'video' ? 'Video' : 'Media'}${it.available ? '' : ' · not available — reconnect the folder or remove this entry'}`}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {!it.available && ornaments ? (
+                    <Image source={UNAVAILABLE} style={{ width: 24, height: 24, tintColor: colors.muted }} accessible={false} importantForAccessibility="no" />
+                  ) : null}
+                  <Text style={[ui.muted, { flexShrink: 1 }]}>{`${it.kind === 'audio' ? 'Audio' : it.kind === 'video' ? 'Video' : 'Media'}${it.available ? '' : ' · not available — reconnect the folder or remove this entry'}`}</Text>
+                </View>
                 <View style={ui.actions}>
                   {it.available ? <Action label="Play" a11yLabel={`Play ${it.title ?? it.filename}`} disabled={busy} onPress={() => void play(it)} /> : null}
                   <Action label="Remove" a11yLabel={`Remove ${it.title ?? it.filename}`} disabled={busy} onPress={() => setConfirm({ kind: 'entry', item: it })} />
