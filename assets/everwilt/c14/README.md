@@ -1,0 +1,13 @@
+# C14 — exportable interior and Blighted Seed layers
+
+Design candidate for Claude Round 16. Baseline `19dc1c7c7aaf4d90668887c9043ffcf2fe8be698` on `app/claude/seed-library`. Read `../grimoire/c12b/INTERIOR_LAYOUT.md` and `../c13/BLIGHTED_SEED_LAYOUT.md`; those remain governing specs. This is an assets-only handoff; no app source, native player, state, schema, permission, or dependency change.
+
+## Files
+
+See manifest.json for exact pixel dimensions, density, placement, z-order, alpha and blob hashes. All 11 PNGs are original programmatically drawn raster assets with no embedded text, owner records or remote references. The interior is a flexible book frame: page fill tile, stitched binding tile, right page-edge tile, top/bottom cap, and two 48 dp rail tab backgrounds. Use native chapter icons and text over the tab backgrounds. At 360 dp the usable shell is 4 + 12 + 292 + 48 + 4; safe insets outside. Content is 268 dp wide. Tile art vertically (or fall back to a flat fill); native scroll content must never resize the entire artwork into one tall image. Keep solid paper behind text and controls. Caps reserve 12 dp at each end; rail persists while content scrolls. Keep bottom navigation for narrower or large-font layouts. The first-page crossfade is a separate integration check, not a replacement of opening assets.
+
+The Seed pass includes two optional 48×24 dp header flourishes (white alpha, native tint), a 32 dp connected-empty-folder glyph with a hollow pearl, and a 32 dp unavailable-entry glyph with a broken-link motif, not a lock. Render unavailable at 24 dp compact. The two state glyphs are decorative and must never replace copy. Global empty library keeps existing C8 EmptyEmblem. No art on warning/confirmation/transport/action surfaces. In the dark baseline use existing theme; paper palette requires approval and actual contrast checks. No inferred metadata, playback changes, new controls or gating.
+
+## Integration and review
+
+All generated scanlines passed an independent fixed-Huffman decoder round-trip; PNG chunk CRCs were generated and alpha counts/dimensions recorded. Solid-token contrast ratios appear in manifest. Actual image decode in Android, composite/visual inspection, tile seams, contrast on physical device, accessibility, CI, build and emulator are NOT claimed. Owner approval required before adopting parchment shell; lead integrates after review. Test 320/360/400/480 dp, font scale 1/1.3/1.5/2, TalkBack, ornaments-off, long titles, empty folder vs empty library vs unavailable/disconnected, restore, lock, playback focus and busy/confirm paths as already specified. No migration impact. No merge or release requested.

@@ -1,0 +1,432 @@
+{
+  "assignment": "C14",
+  "status": "design candidate; owner approval and lead integration pending",
+  "baseline": "19dc1c7c7aaf4d90668887c9043ffcf2fe8be698",
+  "coordinateSystem": {
+    "unit": "dp after safe-area insets",
+    "origin": "top-left of usable book shell",
+    "density": 3,
+    "referenceWidth": 360,
+    "reference": {
+      "outerMargin": 4,
+      "binding": {
+        "x": 4,
+        "width": 12
+      },
+      "pageBody": {
+        "x": 16,
+        "width": 292,
+        "innerPadding": 12,
+        "contentX": 28,
+        "contentWidth": 268
+      },
+      "rightRail": {
+        "x": 308,
+        "width": 48
+      },
+      "outerRightMargin": 4
+    },
+    "responsive": {
+      "useRail": "fontScale < 1.3 and remaining content width >=260 dp, minimum viewport 360 dp; native tabs >=48 dp",
+      "otherwise": "existing native bottom navigation; remove rail, use solid background or responsive paper, keep all labels",
+      "widthFormula": "pageWidth=usableWidth-2*4-bindingWidth-railWidth; binding 12–20 dp; rail 48 dp minimum",
+      "height": "viewport-driven, never fixed; use seamless vertical repeats or solid fallback; scroll native content only",
+      "tabPlacement": "native rail slots; x=0 relative to slot, y=0 centered on minimum 48 dp tab; native icon centered (26,24), label when width permits; wider/large-font use native layout rather than stretched raster"
+    }
+  },
+  "palette": {
+    "outer": "#24141B",
+    "paper": "#F5E7CC",
+    "ink": "#38251F",
+    "secondaryInk": "#68483A",
+    "heading": "#642B39",
+    "activeTab": "#642B39",
+    "activeText": "#F5E7CC",
+    "inactiveTab": "#202D24",
+    "inactiveText": "#F1E8D6",
+    "paperBorder": "#805832",
+    "darkFallback": "existing theme.ts"
+  },
+  "contrastOnSolid": {
+    "paperBody": 11.83,
+    "paperSecondary": 6.67,
+    "paperHeading": 8.83,
+    "paperBorder": 5.11,
+    "activeText": 8.83,
+    "inactiveText": 11.8,
+    "selectedNotch": 8.83,
+    "darkGlyph": 7.92
+  },
+  "layers": [
+    {
+      "file": "interior/paper-tile@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        876,
+        192
+      ],
+      "nominalDp": [
+        292,
+        64
+      ],
+      "zIndex": 0,
+      "placement": {
+        "anchor": "pageBody",
+        "x": 0,
+        "y": 0,
+        "width": "pageWidth",
+        "height": "pageHeight",
+        "repeat": "y",
+        "fit": "stretch x only; center is flat #F5E7CC"
+      },
+      "bytes": 14152,
+      "pixels": {
+        "opaque": 168192,
+        "transparent": 0,
+        "partialAlpha": 0
+      },
+      "blobSha": "7604efa0b44e30900a197ec5e7988c43f934f4a0"
+    },
+    {
+      "file": "interior/binding-tile@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        36,
+        144
+      ],
+      "nominalDp": [
+        12,
+        48
+      ],
+      "zIndex": 2,
+      "placement": {
+        "anchor": "leftGutter",
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": "pageHeight",
+        "repeat": "y"
+      },
+      "bytes": 4749,
+      "pixels": {
+        "opaque": 5184,
+        "transparent": 0,
+        "partialAlpha": 0
+      },
+      "blobSha": "386c391260e0b1552a6ca0cfa1920abcffea3965"
+    },
+    {
+      "file": "interior/page-edge-tile@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        24,
+        144
+      ],
+      "nominalDp": [
+        8,
+        48
+      ],
+      "zIndex": 1,
+      "placement": {
+        "anchor": "rightRail",
+        "x": 0,
+        "y": 0,
+        "width": 8,
+        "height": "pageHeight",
+        "repeat": "y"
+      },
+      "bytes": 3753,
+      "pixels": {
+        "opaque": 3456,
+        "transparent": 0,
+        "partialAlpha": 0
+      },
+      "blobSha": "3f5cd5a0f7f4ab0a08e8b1c534f5ad5f80d9e2ef"
+    },
+    {
+      "file": "interior/top-cap@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        876,
+        36
+      ],
+      "nominalDp": [
+        292,
+        12
+      ],
+      "zIndex": 3,
+      "placement": {
+        "anchor": "pageBody",
+        "x": 0,
+        "y": 0,
+        "width": "pageWidth",
+        "height": 12,
+        "fit": "stretch x",
+        "reserve": 12
+      },
+      "bytes": 859,
+      "pixels": {
+        "opaque": 0,
+        "transparent": 25234,
+        "partialAlpha": 6302
+      },
+      "blobSha": "5adc3a4eb0c1277f943c80511e9beeb1e2d6b760"
+    },
+    {
+      "file": "interior/bottom-cap@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        876,
+        36
+      ],
+      "nominalDp": [
+        292,
+        12
+      ],
+      "zIndex": 3,
+      "placement": {
+        "anchor": "pageBody",
+        "x": 0,
+        "y": "pageHeight - 12",
+        "width": "pageWidth",
+        "height": 12,
+        "fit": "stretch x",
+        "reserve": 12
+      },
+      "bytes": 760,
+      "pixels": {
+        "opaque": 0,
+        "transparent": 25234,
+        "partialAlpha": 6302
+      },
+      "blobSha": "a1c809da36a8429de473e937b73d1d4a722ad498"
+    },
+    {
+      "file": "interior/tab-inactive@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        144,
+        144
+      ],
+      "nominalDp": [
+        48,
+        48
+      ],
+      "zIndex": 4,
+      "placement": {
+        "anchor": "nativeRightRailTab",
+        "x": 0,
+        "y": 0,
+        "width": 48,
+        "height": 48,
+        "fit": "center; no stretch",
+        "iconCenter": [
+          26,
+          24
+        ]
+      },
+      "bytes": 1700,
+      "pixels": {
+        "opaque": 14422,
+        "transparent": 6246,
+        "partialAlpha": 68
+      },
+      "blobSha": "f1d60bcb3701db9ff8f04affd3bc3943a38d795f"
+    },
+    {
+      "file": "interior/tab-selected@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        144,
+        144
+      ],
+      "nominalDp": [
+        48,
+        48
+      ],
+      "zIndex": 4,
+      "placement": {
+        "anchor": "nativeRightRailTab",
+        "x": 0,
+        "y": 0,
+        "width": 48,
+        "height": 48,
+        "fit": "center; no stretch",
+        "iconCenter": [
+          26,
+          24
+        ]
+      },
+      "bytes": 1996,
+      "pixels": {
+        "opaque": 18628,
+        "transparent": 2020,
+        "partialAlpha": 88
+      },
+      "blobSha": "1e1a9bb965e1f674d53abb68bf8ed861dfecec40"
+    },
+    {
+      "file": "seed/folder-header@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        144,
+        72
+      ],
+      "nominalDp": [
+        48,
+        24
+      ],
+      "zIndex": 1,
+      "placement": {
+        "anchor": "folderCardHeaderMargin",
+        "x": "headerWidth - 48",
+        "y": 0,
+        "width": 48,
+        "height": 24,
+        "reserveWidth": 56,
+        "tint": "dark accent #D7B56F / paper #805832"
+      },
+      "bytes": 1417,
+      "pixels": {
+        "opaque": 864,
+        "transparent": 9086,
+        "partialAlpha": 418
+      },
+      "blobSha": "21c59087ce55eecbcce933a771baa8e6e60fc415"
+    },
+    {
+      "file": "seed/player-header@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        144,
+        72
+      ],
+      "nominalDp": [
+        48,
+        24
+      ],
+      "zIndex": 1,
+      "placement": {
+        "anchor": "nowPlayingCardHeaderMargin",
+        "x": "headerWidth - 48",
+        "y": 0,
+        "width": 48,
+        "height": 24,
+        "reserveWidth": 56,
+        "tint": "dark accent #D7B56F / paper #805832"
+      },
+      "bytes": 1339,
+      "pixels": {
+        "opaque": 812,
+        "transparent": 9204,
+        "partialAlpha": 352
+      },
+      "blobSha": "b4d09456527c0f2bb32d6cc7e20442bdeda18330"
+    },
+    {
+      "file": "seed/empty-folder@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        96,
+        96
+      ],
+      "nominalDp": [
+        32,
+        32
+      ],
+      "zIndex": 1,
+      "placement": {
+        "anchor": "connectedFolderZeroEntryRow",
+        "x": 0,
+        "y": "center of row minus 16",
+        "width": 32,
+        "height": 32,
+        "reserveWidth": 40,
+        "tint": "dark muted #B5C5B1 / paper #68483A"
+      },
+      "bytes": 1071,
+      "pixels": {
+        "opaque": 1369,
+        "transparent": 7393,
+        "partialAlpha": 454
+      },
+      "blobSha": "e8ec42705ecb2d7816a34c0dce73fccbb38c8b78"
+    },
+    {
+      "file": "seed/unavailable-entry@3x.png",
+      "format": "PNG indexed with tRNS alpha",
+      "density": 3,
+      "pixelSize": [
+        96,
+        96
+      ],
+      "nominalDp": [
+        32,
+        32
+      ],
+      "zIndex": 1,
+      "placement": {
+        "anchor": "unavailableEntryStatusRow",
+        "x": 0,
+        "y": "top; align with first status line",
+        "width": 24,
+        "height": 24,
+        "reserveWidth": 32,
+        "tint": "dark muted #B5C5B1 / paper #68483A",
+        "sourceDp": 32
+      },
+      "bytes": 1383,
+      "pixels": {
+        "opaque": 1323,
+        "transparent": 7488,
+        "partialAlpha": 405
+      },
+      "blobSha": "333e6a959b79eb7d1933de2e859f552e33f24253"
+    }
+  ],
+  "reuse": [
+    {
+      "file": "../webp/card-corner.webp",
+      "placement": "optional margin only; no overlap"
+    },
+    {
+      "file": "../webp/section-divider.webp",
+      "placement": "optional native heading divider"
+    },
+    {
+      "file": "../webp/selected-state-bloom.webp",
+      "placement": "existing selected decoration only if room; never instead of native state"
+    },
+    {
+      "file": "../webp/empty-state-emblem.webp",
+      "placement": "global empty library only (sources.length === 0)"
+    },
+    {
+      "file": "../tabs/{dashboard,calendar,library,settings}.png",
+      "placement": "existing native tab icons; tint as appropriate"
+    }
+  ],
+  "rules": [
+    "No baked text, data or functional controls; all images decorative, pointerEvents none, accessibility hidden.",
+    "Keep solid #F5E7CC backing behind text and controls, even over art. Keep dark theme fallback until owner approval and contrast verification.",
+    "Ornaments-off hides optional top/bottom caps, header ornaments and state glyphs; preserve all native state labels, control boundaries and selected indicators. Gutter/edge may be replaced with flat colors.",
+    "Connected empty folder glyph only after successful load, connected source and own.length === 0, never for a disconnected zero-entry source or load failure. Existing count remains authoritative.",
+    "Unavailable glyph only for !it.available next to current native status. Use no lock or progression imagery, no Play for unavailable items. 32 dp source may be displayed at 24 dp compact; pixel asset remains 96x96.",
+    "Header ornaments omitted when width or fontScale >=1.3 crowds title; never overlap warning, confirm, transport, or row actions.",
+    "Keep native stop/play/remove/reconnect, lock, restore, audio focus, existing scan limits and accessibility semantics unchanged."
+  ],
+  "verification": {
+    "performed": "Generated all 11 PNGs at exact 3x nominal dimensions; decoded each fixed-Huffman image stream back to original scanlines, computed CRCs, recorded alpha counts, and computed solid-token contrast. No independent image renderer, emulator, app build or visual device review performed.",
+    "pending": "Lead visual render/composite, confirm tile seams and clipping, actual raster contrast at edges, 320/360/400/480 dp, fontScale 1/1.3/1.5/2, TalkBack and current seed/lock/playback/restore regressions."
+  }
+}
