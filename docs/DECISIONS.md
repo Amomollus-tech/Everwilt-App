@@ -180,3 +180,12 @@ Blighted Seed screen replaces it, with Disconnect (keep entries) added.
   Rendering to PNG avoids adding react-native-svg for four icons.
 - Opening layers and the interior layout spec are committed (c12b/) but not yet built: the
   opening sequence and the grimoire interior are the next UI pieces (C12b README contract).
+
+## D-ART-5 C13: rhythm glyphs, trace pearls, lock emblem
+
+Rendered offline from ChatGPT's SVG masters (rsvg-convert): R0–R7 glyphs (96 px, tinted to
+the chip text colour) now lead each Wiltglass rhythm choice (display only; labels, selection
+and odd-beat rules unchanged); the seven-light trace uses the pearl off/lit art, and all
+lights go dark when the instrument isn't playing (C13's proposed fix for the frozen last
+frame); the clasped-grimoire emblem sits on the lock screen (decorative, hidden when there's
+no room). C13's Blighted Seed wireframes are the reference for the next library-screen pass.

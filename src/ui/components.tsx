@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { colors, font, minTouch, radius, space } from '../theme';
 import { Ornament, useOrnamentsVisible } from './ornaments';
 
@@ -54,12 +54,13 @@ export function SectionHeading({ children, plain = false }: { children: ReactNod
  * Selectable choice (C7 SelectionBloom). Selection is carried by the filled
  * style and accessibility state; the bloom only decorates it.
  */
-export function ChoiceChip({ label, selected, onPress, a11yLabel, disabled }: { label: string; selected: boolean; onPress: () => void; a11yLabel?: string; disabled?: boolean }) {
+export function ChoiceChip({ label, selected, onPress, a11yLabel, disabled, icon }: { label: string; selected: boolean; onPress: () => void; a11yLabel?: string; disabled?: boolean; icon?: number }) {
   const show = useOrnamentsVisible();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={a11yLabel ?? label} accessibilityState={{ selected, disabled: !!disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, disabled && styles.chipOff, pressed && !selected && styles.pressed]}>
       {selected && show ? <Ornament name="bloom" height={18} /> : null}
+      {icon !== undefined ? <Image source={icon} style={[styles.chipIcon, { tintColor: selected ? colors.onAccent : disabled ? colors.muted : colors.text }]} accessible={false} importantForAccessibility="no" fadeDuration={0} /> : null}
       <Text style={[styles.chipText, selected && styles.chipTextOn, disabled && styles.chipTextOff]}>{label}</Text>
     </Pressable>
   );
@@ -85,6 +86,7 @@ export const styles = StyleSheet.create({
   chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, flexDirection: 'row', gap: space.xxs, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   chipText: { color: colors.text, ...font.button },
+  chipIcon: { width: 28, height: 28 },
   chipTextOn: { color: colors.onAccent },
   chipOff: { borderStyle: 'dashed', opacity: 0.55 },
   chipTextOff: { color: colors.muted },

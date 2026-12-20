@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { getDatabase } from '../storage';
 import { engine, engineAvailable, type EngineState } from '../wiltglass/engine';
 import { clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONES, TRACE_LIGHTS, traceIndex, type InstrumentSettings } from '../wiltglass/model';
@@ -23,13 +23,23 @@ function endReasonMessage(reason: string): string | null {
   }
 }
 
+/** ChatGPT C13 art: R0–R7 rhythm glyphs (display only) and the trace pearls. */
+const RHYTHM_GLYPHS: Record<string, number> = {
+  R0: require('../../assets/everwilt/rhythm/r0.png'), R1: require('../../assets/everwilt/rhythm/r1.png'),
+  R2: require('../../assets/everwilt/rhythm/r2.png'), R3: require('../../assets/everwilt/rhythm/r3.png'),
+  R4: require('../../assets/everwilt/rhythm/r4.png'), R5: require('../../assets/everwilt/rhythm/r5.png'),
+  R6: require('../../assets/everwilt/rhythm/r6.png'), R7: require('../../assets/everwilt/rhythm/r7.png'),
+};
+const PEARL_OFF = require('../../assets/everwilt/trace/pearl-off.png');
+const PEARL_LIT = require('../../assets/everwilt/trace/pearl-lit.png');
+
 export function Trace({ lit, vertical, reducedMotion, beat }: { lit: number; vertical: boolean; reducedMotion: boolean; beat: number }) {
   if (reducedMotion) {
     return <View accessibilityLabel="Beat indicator" style={s.traceReduced}><Text style={s.bpm}>{beat >= 0 ? `Beat ${beat + 1}` : 'Ready'}</Text></View>;
   }
   return (
     <View accessibilityLabel="Seven-light beat trace" style={[s.trace, vertical && s.traceVertical]}>
-      {Array.from({ length: TRACE_LIGHTS }, (_, i) => <View key={i} style={[s.light, i === lit && s.lightOn]} />)}
+      {Array.from({ length: TRACE_LIGHTS }, (_, i) => <Image key={i} source={i === lit ? PEARL_LIT : PEARL_OFF} style={s.light} accessible={false} importantForAccessibility="no" fadeDuration={0} />)}
     </View>
   );
 }
@@ -52,7 +62,8 @@ function LiveTrace({ vertical, reducedMotion, active }: { vertical: boolean; red
     tick();
     return () => { if (timer) clearTimeout(timer); };
   }, [active]);
-  return <Trace lit={view.lit} vertical={vertical} reducedMotion={reducedMotion} beat={view.beat} />;
+  // C13: all lights dark when not playing (no frozen last frame).
+  return <Trace lit={active ? view.lit : -1} vertical={vertical} reducedMotion={reducedMotion} beat={active ? view.beat : -1} />;
 }
 
 export function WiltglassScreen({ onClose }: { onClose: () => void }) {
@@ -189,7 +200,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
         <SectionHeading>Rhythm</SectionHeading>
         <View style={s.chips}>{RHYTHMS.map(r => {
           const off = incompatibility(r.id, settings.beatsPerBar) !== null;
-          return <ChoiceChip key={r.id} label={r.label} a11yLabel={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
+          return <ChoiceChip key={r.id} icon={RHYTHM_GLYPHS[r.id]} label={r.label} a11yLabel={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
         })}</View>
         {incompatibility('R7', settings.beatsPerBar) ? <Text style={ui.muted}>{incompatibility('R7', settings.beatsPerBar)}</Text> : null}
         <SectionHeading>Tone</SectionHeading>
@@ -244,8 +255,7 @@ const s = StyleSheet.create({
   trace: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md, paddingHorizontal: space.xs },
   traceVertical: { flexDirection: 'column', height: 220, alignSelf: 'center' },
   traceReduced: { alignItems: 'center', paddingVertical: space.md },
-  light: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.borderInteractive, backgroundColor: colors.bg },
-  lightOn: { backgroundColor: colors.accent, borderColor: colors.accent2, borderWidth: 3 },
+  light: { width: 22, height: 22 },
   tempoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xxs },
   bpmBox: { alignItems: 'center', minWidth: 72 },
   bpm: { color: colors.accent, ...font.stat },
