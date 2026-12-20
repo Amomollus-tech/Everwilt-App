@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { defaults, move, toggle, type Preferences } from '../preferences';
 import { widgetInfo } from '../widgets';
 import { copy } from '../backupCopy';
+import { openingResult } from './OpeningSequence';
 import { Action, Card, styles, SectionHeading } from '../ui/components';
 
 export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore, lockChanged }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void; lockChanged: (enabled: boolean, timeoutS: LockTimeout) => void }) {
@@ -41,6 +42,7 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
       </Card>
       <AppLockCard onChanged={lockChanged} />
       <Text style={styles.muted}>Preview build: demonstration data only. External integrations are not connected.</Text>
+      <Text style={styles.muted}>{`Book opening this session: ${openingResult()}.`}</Text>
     </>
   );
 }

@@ -24,9 +24,16 @@ const LAYERS = {
   front: require('../../assets/everwilt/opening/cover-without-clasp.webp'),
   clasp: require('../../assets/everwilt/opening/clasp.webp'),
 };
-const DECODE_BUDGET_MS = 800;
+// A real phone's cold start can be slower than the CI emulator's (owner saw no opening on r105).
+const DECODE_BUDGET_MS = 2000;
 
 let playedThisProcess = false;
+let lastResult = 'not run yet in this session';
+
+/** How the opening last ended in this process, for the owner's test notes in Settings. */
+export function openingResult(): string {
+  return lastResult;
+}
 
 export function shouldPlayOpening(): boolean {
   return !playedThisProcess;
@@ -59,6 +66,7 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
     if (finished.current) return;
     finished.current = true;
     playedThisProcess = true;
+    lastResult = reason;
     anim.current?.stop(); // G21 #3: don't keep the native animation and its values alive after an early end
     console.info(`[everwilt] opening ${reason}`);
     onDone();
