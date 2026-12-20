@@ -575,6 +575,13 @@ def opening():
         adb("shell", "am", "force-stop", PKG)
         adb("logcat", "-c", check=False)
         launch()
+        deadline = time.time() + 30
+        while "[everwilt] opening started" not in adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False):
+            if time.time() > deadline:
+                break
+            time.sleep(0.1)
+        shot("opening-1")  # owner saw no book on device: look at what is actually drawn
+        shot("opening-2")
         wait_for(desc="Calendar", timeout=30)  # tabs stay hidden from accessibility until the opening ends
         log = adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False)
         line = next((l for l in log.splitlines() if "[everwilt] opening" in l), "")
