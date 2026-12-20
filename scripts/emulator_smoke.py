@@ -564,6 +564,55 @@ def seed_media():
     check_no_crash()
     tap(wait_for(desc="Dashboard"))
 
+
+def opening():
+    """The grimoire opening (C12b contract, Grok G20): CI disables animations, so turn them on for this step."""
+    scales = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
+    for k in scales:
+        adb("shell", "settings", "put", "global", k, "1")
+    try:
+        step("opening: cold start with animations plays the opening, then the Dashboard works")
+        adb("shell", "am", "force-stop", PKG)
+        adb("logcat", "-c", check=False)
+        launch()
+        wait_for(desc="Calendar", timeout=30)  # tabs stay hidden from accessibility until the opening ends
+        log = adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False)
+        line = next((l for l in log.splitlines() if "[everwilt] opening" in l), "")
+        print("  ", line.strip()[-80:])
+        if "[everwilt] opening played" not in log and "[everwilt] opening skipped: tapped" not in log:
+            raise AssertionError(f"Opening did not play on a cold start with animations on: {line!r}")
+        step("opening: warm resume does not replay it")
+        adb("logcat", "-c", check=False)
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(1)
+        launch()
+        wait_for(desc="Calendar", timeout=15)
+        if "[everwilt] opening" in adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False):
+            raise AssertionError("Opening replayed on a warm resume")
+        step("opening: Home mid-animation skips it; it never resumes")
+        adb("shell", "am", "force-stop", PKG)
+        adb("logcat", "-c", check=False)
+        launch()
+        deadline = time.time() + 30
+        while "[everwilt] opening started" not in adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False):
+            if time.time() > deadline:
+                raise AssertionError("Opening never started on a cold start with animations on")
+            time.sleep(0.2)
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(1)
+        launch()
+        wait_for(desc="Calendar", timeout=30)
+        log = adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False)
+        if "[everwilt] opening skipped: app left the screen" not in log and "[everwilt] opening played" not in log:
+            raise AssertionError("Opening did not end when the app left the screen")
+        if log.count("[everwilt] opening started") != 1:
+            raise AssertionError("Opening resumed or replayed after Home mid-animation")
+        check_no_crash()
+        tap(wait_for(desc="Dashboard"))
+    finally:
+        for k in scales:
+            adb("shell", "settings", "put", "global", k, "0")
+
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in log and "FATAL EXCEPTION" in log:
@@ -666,6 +715,7 @@ def main():
     library_check_restored()
     wiltglass()
     app_lock()
+    opening()
     seed_media()
 
     step("back button on Dashboard leaves the app")

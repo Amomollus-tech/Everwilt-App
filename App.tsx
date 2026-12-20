@@ -22,6 +22,7 @@ import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDa
 import { RecoveryConflictError, RecoveryInProgressError } from './src/recovery';
 import { clearLockAfterRestore, DEFAULT_TIMEOUT, lockStatus, shouldRelock, type LockTimeout } from './src/lock/lock';
 import { ForgotLock, LockScreen } from './src/screens/LockScreen';
+import { OpeningSequence, shouldPlayOpening } from './src/screens/OpeningSequence';
 import { getDatabase } from './src/storage';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
@@ -34,6 +35,7 @@ function Screen() {
   // A restore from a sub-screen remounts the tabs when that sub-screen closes, never the
   // restore screen itself mid-result (the emulator caught that).
   const restoredInSub = useRef(false);
+  const [opening, setOpening] = useState(shouldPlayOpening);
   useEffect(() => { setTabVisits(v => v + 1); }, [tab]);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
@@ -173,6 +175,8 @@ function Screen() {
 
   const ornaments = useOrnamentsVisible();
   const cover = locked || !lockKnown;
+  // The grimoire opens once per process, only once nothing is covered (the lock always wins).
+  const openingNow = opening && !cover;
   // Until the first unlock there is nothing to preserve, so nothing is rendered behind the lock at all.
   // After that, covered screens stay mounted (drafts, pickers, audio) but are taken out of layout.
   if (!cover) everUnlocked.current = true;
@@ -193,7 +197,7 @@ function Screen() {
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
       {renderMain ? (
-      <View style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover ? 'no-hide-descendants' : 'auto'} pointerEvents={cover ? 'none' : 'auto'}>
+      <View style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover || openingNow ? 'no-hide-descendants' : 'auto'} pointerEvents={cover || openingNow ? 'none' : 'auto'}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
@@ -238,6 +242,7 @@ function Screen() {
       </View>
       </View>
       ) : null}
+      {openingNow ? <OpeningSequence onDone={() => setOpening(false)} /> : null}
       {cover ? (
         <View style={styles.cover} accessibilityViewIsModal>
           <View style={styles.header}>
