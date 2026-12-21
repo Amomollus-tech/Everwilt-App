@@ -133,6 +133,26 @@ export const migrations: readonly Migration[] = [
       );
     `),
   },
+  {
+    // Blighted Seed playlists (owner, 2026-12-21). Portable records; entries point at seed_items.
+    version: 7,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS seed_playlists (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1)
+      );
+      CREATE TABLE IF NOT EXISTS seed_playlist_entries (
+        playlist_id TEXT NOT NULL,
+        position INTEGER NOT NULL CHECK (position >= 0),
+        item_id TEXT NOT NULL,
+        PRIMARY KEY (playlist_id, position)
+      );
+      CREATE INDEX IF NOT EXISTS seed_playlist_entries_item ON seed_playlist_entries (item_id);
+    `),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

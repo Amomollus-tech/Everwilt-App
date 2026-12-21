@@ -211,7 +211,7 @@ test('v4: Wiltglass settings and presets round-trip; older backups reset them; d
   await setMeta(src, SETTINGS_KEY, JSON.stringify(slow));
   const { bytes } = await createBackupFile(src, PASS, meta(), deps);
   const snap = await openBackupFile(bytes, PASS, deps);
-  assert.equal(snap.recordSchemaVersion, 5);
+  assert.equal(snap.recordSchemaVersion, 6);
   assert.deepEqual([snap.counts.wiltglassSettings, snap.counts.wiltglassPresets], [1, 1]);
   const dst = await populated();
   await createPreset(dst, 'Will be replaced', DEFAULT_SETTINGS, { id: 'gone', now: NOW });
@@ -244,7 +244,7 @@ test('v5: Blighted Seed records round-trip without folder access; older backups 
   await commitScan(src, sid, [{ id: 'doc1', name: 'song.mp3', mime: 'audio/mpeg', size: 10 }], true, { newId: () => 'itemA', now: NOW });
   const { bytes } = await createBackupFile(src, PASS, meta(), deps);
   const snap = await openBackupFile(bytes, PASS, deps);
-  assert.equal(snap.recordSchemaVersion, 5);
+  assert.equal(snap.recordSchemaVersion, 6);
   assert.deepEqual([snap.counts.seedSources, snap.counts.seedItems], [1, 1]);
   assert.equal(JSON.stringify(snap).includes('content://'), false);
   const dst = await populated();
@@ -258,4 +258,43 @@ test('v5: Blighted Seed records round-trip without folder access; older backups 
   const bad = structuredClone(snap) as unknown as Record<string, any>;
   bad.data.blightedSeed.items[0].source_id = 'ghost';
   assert.equal(await code(() => parseSnapshot(enc(bad))), 'invalid-contents');
+});
+
+test('v6: playlists round-trip; removing an entry drops it from playlists; v5 backups clear playlists', async () => {
+  const { addSource, commitScan, removeItem } = await import('../src/seed/store.ts');
+  const { addToPlaylist, createPlaylist, exportPlaylists, moveInPlaylist, playlistTracks } = await import('../src/seed/playlists.ts');
+  const { currentDigest } = await import('../src/backupData.ts');
+  const src = await populated();
+  const sid = await addSource(src, 'content://x/tree/primary%3AMusic', 'Music', { id: 'srcA', now: NOW });
+  let n = 0;
+  await commitScan(src, sid, [{ id: 'd1', name: 'a.mp3', mime: 'audio/mpeg', size: 1 }, { id: 'd2', name: 'b.mp3', mime: 'audio/mpeg', size: 2 }], true, { newId: () => `item${++n}`, now: NOW });
+  await createPlaylist(src, 'plA', 'Warm-up', NOW);
+  await addToPlaylist(src, 'plA', 'item1', NOW);
+  await addToPlaylist(src, 'plA', 'item2', NOW);
+  await addToPlaylist(src, 'plA', 'item1', NOW);
+  await moveInPlaylist(src, 'plA', 2, 0, NOW);
+  assert.deepEqual((await playlistTracks(src, 'plA')).map(t => t.item_id), ['item1', 'item1', 'item2']);
+  const { bytes } = await createBackupFile(src, PASS, meta(), deps);
+  const snap = await openBackupFile(bytes, PASS, deps);
+  assert.equal(snap.recordSchemaVersion, 6);
+  assert.deepEqual([snap.counts.seedPlaylists, snap.counts.seedPlaylistEntries], [1, 3]);
+  const dst = await populated();
+  await applySnapshot(dst, snap);
+  assert.equal(await currentDigest(dst), await currentDigest(src));
+  assert.deepEqual((await playlistTracks(dst, 'plA')).map(t => t.title), ['a.mp3', 'a.mp3', 'b.mp3']);
+  // A playlist track pointing at an entry not in the backup is refused before anything changes.
+  const bad = structuredClone(snap) as unknown as Record<string, any>;
+  bad.data.seedPlaylists.entries[0].item_id = 'ghost';
+  assert.equal(await code(() => parseSnapshot(enc(bad))), 'invalid-contents');
+  const dup = structuredClone(snap) as unknown as Record<string, any>;
+  dup.data.seedPlaylists.entries[1].position = dup.data.seedPlaylists.entries[0].position;
+  assert.equal(await code(() => parseSnapshot(enc(dup))), 'invalid-contents');
+  // Removing a library entry removes it from the playlist; the playlist stays.
+  await removeItem(src, 'item1');
+  assert.deepEqual((await playlistTracks(src, 'plA')).map(t => t.item_id), ['item2']);
+  // A v5 backup (before playlists) restores with no playlists.
+  const v5 = structuredClone(snap) as unknown as Record<string, any>;
+  v5.recordSchemaVersion = 5; delete v5.data.seedPlaylists; delete v5.counts.seedPlaylists; delete v5.counts.seedPlaylistEntries;
+  await applySnapshot(dst, parseSnapshot(enc(v5)));
+  assert.deepEqual(await exportPlaylists(dst), { playlists: [], entries: [] });
 });

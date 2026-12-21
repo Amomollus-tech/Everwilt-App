@@ -159,6 +159,7 @@ export async function listSources(db: SqlDatabase): Promise<(SourceRow & { conne
 export async function removeItem(db: SqlDatabase, id: string): Promise<void> {
   await db.transaction(async tx => {
     await tx.run('DELETE FROM seed_item_bindings WHERE item_id = ?', id);
+    await tx.run('DELETE FROM seed_playlist_entries WHERE item_id = ?', id); // gone from every playlist too
     await tx.run('DELETE FROM seed_items WHERE id = ?', id);
   });
 }
@@ -178,6 +179,7 @@ export async function disconnectSource(db: SqlDatabase, sourceId: string): Promi
 export async function removeSource(db: SqlDatabase, sourceId: string): Promise<string | null> {
   const uri = await disconnectSource(db, sourceId);
   await db.transaction(async tx => {
+    await tx.run('DELETE FROM seed_playlist_entries WHERE item_id IN (SELECT id FROM seed_items WHERE source_id = ?)', sourceId);
     await tx.run('DELETE FROM seed_items WHERE source_id = ?', sourceId);
     await tx.run('DELETE FROM seed_sources WHERE id = ?', sourceId);
   });

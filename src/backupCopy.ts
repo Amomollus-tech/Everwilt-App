@@ -65,7 +65,7 @@ export function createErrorMessage(e: unknown): string {
 
 // ---- Restore confirmation (ChatGPT C10 §4) -----------------------------------
 
-type Counts = { preferences: number; calendarEvents: number; libraryEntries: number; libraryTags: number; wiltglassSettings?: number; wiltglassPresets?: number; seedSources?: number; seedItems?: number };
+type Counts = { preferences: number; calendarEvents: number; libraryEntries: number; libraryTags: number; wiltglassSettings?: number; wiltglassPresets?: number; seedSources?: number; seedItems?: number; seedPlaylists?: number };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** "Contains:" line. Modules a backup's version predates are not listed as zero; warnings cover them. */
@@ -78,6 +78,7 @@ export function containsSummary(c: Counts, recordVersion: number): string {
     parts.push(plural(c.wiltglassPresets ?? 0, 'saved preset', 'saved presets'));
   }
   if (recordVersion >= 5) parts.push(plural(c.seedItems ?? 0, 'Blighted Seed entry', 'Blighted Seed entries'), plural(c.seedSources ?? 0, 'media folder', 'media folders'));
+  if (recordVersion >= 6) parts.push(plural(c.seedPlaylists ?? 0, 'playlist', 'playlists'));
   return parts.filter(Boolean).join(', ');
 }
 
@@ -88,6 +89,7 @@ export function compatibilityWarnings(recordVersion: number): string[] {
   if (recordVersion < 3) w.push('This backup was made before the Library was added. Restoring it will replace your current library with an empty library.');
   if (recordVersion < 4) w.push('This backup was made before Wiltglass presets were added. Restoring it will clear your current presets and reset instrument settings.');
   if (recordVersion < 5) w.push('This backup was made before Blighted Seed was added. Restoring it will clear your current Blighted Seed library records. Your original media files will not be deleted.');
+  if (recordVersion < 6) w.push('This backup was made before playlists were added. Restoring it will clear your current playlists. Your library entries and media files are not affected by this.');
   return w;
 }
 
