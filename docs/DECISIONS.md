@@ -194,3 +194,12 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - C14 `empty-folder` (32 dp, connected folder with zero entries) and `unavailable-entry` (24 dp, beside the existing status) are shown as decorative glyphs tinted `colors.muted`. They are hidden from accessibility, never replace copy, and are hidden with ornaments off. The global empty library keeps the C8 EmptyEmblem.
 - The C14 header flourishes aren't used yet. The parchment interior shell (paper/binding/edge tiles, caps, rail tabs) is committed as masters only. It changes the app from dark to a light paper theme, so it waits for owner approval per the charter. ChatGPT marked it as an owner-review candidate.
 - G21 (opening review): #1 the book is now sized from its measured area, and Skip has its own row; #2 Skip is capped at maxFontSizeMultiplier 1.6; #3 the sequence is stopped on an early end and on unmount. #4–#6 confirmed as no issue.
+
+## D-OPEN-1: book opening setting (owner, 2026-12-21)
+- Settings → Book opening: Follow phone (default; skipped when the phone asks for reduced motion), Always (plays even with phone animations off; still skippable; a screen reader still skips it), Off. Stored in app_meta `opening_mode`, device-only (not backed up).
+
+## D-PRACTICE-1: practice with music (owner, 2026-12-21)
+- Owner's main Blighted Seed use is practicing with Wiltglass. Wiltglass → "Play along with music": On makes the engine start in mix mode. A mix session requests no audio focus, so Media3 keeps playing. With no focus to lose, it watches AudioManager mode (ringtone, in call, in communication) about every 200 ms and pauses with end reason `call`. It refuses to start during a call (`call-active`). Switching while running restarts on a fresh beat.
+- The practice balance has two halves: the existing click volume, and a new music volume (Media3 `player.volume`, 0–100% in tenths), applied while practice is on; the music plays at full volume when practice is off. Stored in app_meta `practice_mode`, device-only.
+- Off (default) keeps the G15 behavior: either player starting takes the audio from the other.
+- Limitation: in mix mode, other apps' music also keeps playing under the click (no focus request). This is intended for practice. Untested on a real phone call; the emulator checks the mix path only.

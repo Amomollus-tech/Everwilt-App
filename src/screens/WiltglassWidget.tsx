@@ -4,6 +4,7 @@ import { getDatabase } from '../storage';
 import { engine, engineAvailable } from '../wiltglass/engine';
 import { formatElapsed, rhythmSpec } from '../wiltglass/model';
 import { loadInstrumentSettings } from '../wiltglass/store';
+import { loadPractice } from '../practice';
 import { Action, Card, styles as ui } from '../ui/components';
 
 /** Compact dashboard surface for the one shared instrument engine. */
@@ -25,7 +26,8 @@ export function WiltglassWidget({ onOpen }: { onOpen: () => void }) {
     try {
       const c = await loadInstrumentSettings(await getDatabase());
       const r = rhythmSpec(c.rhythm);
-      await engine!.start({ bpm: c.bpm, beatsPerBar: c.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: c.tone, volume: c.volume });
+      const p = await loadPractice(await getDatabase());
+      await engine!.start({ bpm: c.bpm, beatsPerBar: c.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: c.tone, volume: c.volume, mix: p.on });
     } catch { /* full screen shows details */ }
   };
 

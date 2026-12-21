@@ -32,6 +32,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   data class Config(
     val bpm: Double, val beatsPerBar: Int, val pattern: DoubleArray, val cycleBeats: Int,
     val tone: String, val volume: Float,
+    /** Practice mode (owner, 2026-12-21): play along with music instead of taking the audio. */
+    val mix: Boolean = false,
   )
 
   private class Active(val samples: FloatArray, var pos: Int, var delay: Int)
@@ -42,6 +44,10 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     var focus: AudioFocusRequest? = null
     var focusListener: AudioManager.OnAudioFocusChangeListener? = null
     @Volatile var cancelled = false
+    /** Mix sessions hold no audio focus; a call or ring stops them instead (checked by the writer). */
+    var mix = false
+    @Volatile var callGuardFired = false
+    var lastCallCheck = 0L
     /** Frames fully accepted by this session's track. */
     var framesWritten = 0L
     val head = HeadClock()
@@ -58,6 +64,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   private var scheduler: BeatScheduler? = null
   private var tone = "click"
   private var volume = 0.8f
+  private var mix = false
   private var voices: Map<Voices.Role, FloatArray> = emptyMap()
 
   private val ring = 64
@@ -83,6 +90,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
       scheduler = BeatScheduler(sampleRate, c.bpm, c.beatsPerBar, c.pattern, c.cycleBeats)
       setToneLocked(c.tone)
       volume = c.volume.coerceIn(0f, 1f)
+      mix = c.mix
       audiblePrimary = 0L; audibleSubdivision = 0L; activeMsBefore = 0L
       paused = false
     }
@@ -99,6 +107,16 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     if (current != null || !paused) return@synchronized
     synchronized(lock) { scheduler?.rebase(0) }
     begin() // stays paused if this throws
+    synchronized(lock) { paused = false }
+  }
+
+  /** Switches practice mode. A running session restarts on a fresh beat so its focus matches. */
+  fun setMix(v: Boolean) = synchronized(control) {
+    val running = synchronized(lock) { mix = v; current }
+    if (running == null || running.mix == v) return@synchronized
+    endCurrent("mix-changed", keepPaused = true)
+    synchronized(lock) { scheduler?.rebase(0) }
+    begin()
     synchronized(lock) { paused = false }
   }
 
@@ -128,7 +146,11 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         current = s
         lastEndReason = "running"
       }
-      if (!requestFocus(s)) throw WiltglassStartException("audio-focus-denied")
+      s.mix = synchronized(lock) { mix }
+      if (s.mix) {
+        if (callActive()) throw WiltglassStartException("call-active")
+        Log.i(TAG, "session ${s.gen} mixing: no audio focus requested")
+      } else if (!requestFocus(s)) throw WiltglassStartException("audio-focus-denied")
       if (s.cancelled) throw WiltglassStartException("audio-focus-lost")
       s.track!!.play()
       s.thread = Thread({ loop(s) }, "wiltglass-audio-${s.gen}").also { it.start() }
@@ -256,6 +278,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         var head = headOf(s, t)
         drainAudible(s, head)
         while (!s.cancelled && s.framesWritten - head > maxAhead) { Thread.sleep(2); head = headOf(s, t) }
+        if (s.mix) guardCall(s)
         if (s.framesWritten - lastStatsAt >= sampleRate * 5L) {
           lastStatsAt = s.framesWritten
           Log.i(TAG, "stats gen=${s.gen} written=${s.framesWritten} head=$head underruns=${t.underrunCount}")
@@ -352,12 +375,34 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         "sampleRate" to sampleRate,
         "underruns" to (try { s?.track?.underrunCount ?: 0 } catch (_: IllegalStateException) { 0 }),
         "endReason" to lastEndReason,
+        "mix" to mix,
         "session" to (s?.gen ?: 0L),
       )
     }
   }
 
   // ---- focus ---------------------------------------------------------------
+
+  private fun callActive(): Boolean {
+    val m = audioManager?.mode ?: return false
+    return m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION
+  }
+
+  /**
+   * A mix session has no focus to lose, so it watches for calls itself (about every 200 ms) and
+   * pauses like a transient focus loss. Runs on the writer, so the stop happens on another thread
+   * (endCurrent joins the writer).
+   */
+  private fun guardCall(s: Session) {
+    val now = SystemClock.elapsedRealtime()
+    if (s.callGuardFired || now - s.lastCallCheck < 200) return
+    s.lastCallCheck = now
+    if (!callActive()) return
+    s.callGuardFired = true
+    Thread({
+      synchronized(control) { if (current === s) endCurrent("call", keepPaused = true) }
+    }, "wiltglass-call-guard").start()
+  }
 
   private fun attributes() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 

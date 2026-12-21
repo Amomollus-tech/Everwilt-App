@@ -99,6 +99,8 @@ class EverwiltSeedModule : Module() {
 
     AsyncFunction("stopPlayback") { reason: String -> player?.stop(if (reason == "app-background") reason else "stopped"); Unit }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("setVolume") { v: Double -> player().setVolume(v.toFloat()) }.runOnQueue(Queues.MAIN)
+
     AsyncFunction("playerState") { -> player?.state() ?: mapOf("playing" to false, "lastStop" to "none") }.runOnQueue(Queues.MAIN)
 
     OnDestroy { val p = player; player = null; android.os.Handler(android.os.Looper.getMainLooper()).post { p?.release() } }

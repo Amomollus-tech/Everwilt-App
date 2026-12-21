@@ -7,6 +7,8 @@ import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwat
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { colors, font, minTouch, radius, space } from '../theme';
 import { Action, Card, styles as ui, SectionHeading, ChoiceChip } from '../ui/components';
+import { PracticeControls } from './PracticeControls';
+import { loadPractice } from '../practice';
 import { WiltglassPresets } from './WiltglassPresets';
 
 /** Monotonic milliseconds for tap tempo and the stopwatch (never wall-clock time). */
@@ -19,6 +21,8 @@ function endReasonMessage(reason: string): string | null {
     case 'audio-focus-denied': return 'Another app is using the audio, so the instrument did not start.';
     case 'audio-error': case 'audio-stalled': return 'Stopped because the audio output stopped responding.';
     case 'audio-unavailable': return 'Audio output is not available right now.';
+    case 'call': return 'Paused for a call. Press Resume when ready.';
+    case 'call-active': return "The instrument can't start during a call.";
     default: return null;
   }
 }
@@ -139,12 +143,13 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     console.info('[everwilt] wiltglass start requested');
     try {
       const r = rhythmSpec(settings.rhythm);
-      await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: settings.tone, volume: settings.volume });
+      const p = await loadPractice(await getDatabase());
+      await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: settings.tone, volume: settings.volume, mix: p.on });
       console.info('[everwilt] wiltglass start resolved');
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.info(`[everwilt] wiltglass start failed: ${msg}`);
-      setProblem(endReasonMessage(msg.includes('audio-focus-denied') ? 'audio-focus-denied' : msg.includes('audio-unavailable') ? 'audio-unavailable' : '') ?? 'The instrument could not start.');
+      setProblem(endReasonMessage(msg.includes('audio-focus-denied') ? 'audio-focus-denied' : msg.includes('audio-unavailable') ? 'audio-unavailable' : msg.includes('call-active') ? 'call-active' : '') ?? 'The instrument could not start.');
     }
   };
 
@@ -210,6 +215,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           <Action label="Quieter" onPress={() => apply({ ...settings, volume: Math.max(0, Math.round((settings.volume - 0.1) * 10) / 10) })} />
           <Action label="Louder" onPress={() => apply({ ...settings, volume: Math.min(1, Math.round((settings.volume + 0.1) * 10) / 10) })} />
         </View>
+        <PracticeControls />
         <SectionHeading>Trace</SectionHeading>
         <View style={s.chips}>
           <ChoiceChip label="Horizontal" selected={settings.traceOrientation === 'horizontal'} onPress={() => apply({ ...settings, traceOrientation: 'horizontal' })} />

@@ -16,11 +16,14 @@ import androidx.media3.exoplayer.ExoPlayer
  * Audio focus is handled by Media3 (handleAudioFocus = true), so the system
  * focus stack decides between this player and the Wiltglass engine: whichever
  * starts takes focus and the other is told it lost it. No network sources.
+ * Practice mode (2026-12-21): Wiltglass in mix mode requests no focus, so this player keeps
+ * playing under it; [setVolume] is the music side of the practice balance.
  */
 class SeedPlayer(private val context: Context) {
   private var player: ExoPlayer? = null
   var lastStop: String = "none"; private set
   var lastError: String? = null; private set
+  private var volume = 1f
 
   private fun ensure(): ExoPlayer {
     check(Looper.myLooper() == Looper.getMainLooper()) { "main-thread-only" }
@@ -31,6 +34,7 @@ class SeedPlayer(private val context: Context) {
       /* handleAudioFocus = */ true,
     )
     p.setHandleAudioBecomingNoisy(true)
+    p.volume = volume
     p.addListener(object : Player.Listener {
       override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) lastStop = "audio-focus-lost"
@@ -65,6 +69,12 @@ class SeedPlayer(private val context: Context) {
     if (wasActive || reason == "stopped") lastStop = reason
   }
 
+  fun setVolume(v: Float) {
+    check(Looper.myLooper() == Looper.getMainLooper()) { "main-thread-only" }
+    volume = v.coerceIn(0f, 1f)
+    player?.volume = volume
+  }
+
   fun release() {
     player?.release()
     player = null
@@ -80,6 +90,7 @@ class SeedPlayer(private val context: Context) {
       "durationMs" to (p?.duration?.takeIf { it != C.TIME_UNSET } ?: -1L).toDouble(),
       "lastStop" to lastStop,
       "error" to lastError,
+      "volume" to volume.toDouble(),
     )
   }
 

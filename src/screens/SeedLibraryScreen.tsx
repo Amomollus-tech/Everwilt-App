@@ -8,6 +8,7 @@ import {
   type LibraryItem, type ScanCommit, type SourceRow,
 } from '../seed/store';
 import { getDatabase } from '../storage';
+import { loadPractice } from '../practice';
 import { colors } from '../theme';
 import { Action, Card, SectionHeading, styles as ui } from '../ui/components';
 import { EmptyEmblem, useOrnamentsVisible } from '../ui/ornaments';
@@ -121,6 +122,9 @@ export function SeedLibraryScreen() {
   const play = (it: LibraryItem) => run(async () => {
     const p = await playable(await getDatabase(), it.id);
     if (!p) throw new SeedValidationError('This file is no longer available. Reconnect it or remove its library entry.');
+    // Practice balance (owner, 2026-12-21): music plays at the practice volume when practice is on.
+    const pr = await loadPractice(await getDatabase()).catch(() => null);
+    await seed!.setVolume(pr?.on ? pr.musicVolume : 1).catch(() => undefined);
     await seed!.play(p.treeUri, p.documentId);
     setPlayingId(it.id);
     setPlayer(await seed!.playerState());

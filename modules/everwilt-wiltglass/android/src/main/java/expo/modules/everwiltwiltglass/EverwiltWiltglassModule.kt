@@ -14,6 +14,7 @@ class StartConfig : Record {
   @Field val cycleBeats: Int = 1
   @Field val tone: String = "click"
   @Field val volume: Double = 0.8
+  @Field val mix: Boolean = false
 }
 
 class EverwiltWiltglassModule : Module() {
@@ -29,7 +30,7 @@ class EverwiltWiltglassModule : Module() {
     Name("EverwiltWiltglass")
 
     AsyncFunction("start") { c: StartConfig ->
-      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.cycleBeats, c.tone, c.volume.toFloat()))
+      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.cycleBeats, c.tone, c.volume.toFloat(), c.mix))
     }
     Function("pause") { engine().pause() }
     Function("resume") { engine().resume() }
@@ -39,6 +40,7 @@ class EverwiltWiltglassModule : Module() {
     Function("setRhythm") { p: List<Double>, cycleBeats: Int, beatsPerBar: Int -> engine().setRhythm(p.toDoubleArray(), cycleBeats, beatsPerBar) }
     Function("setTone") { t: String -> engine().setTone(t) }
     Function("setVolume") { v: Double -> engine().setVolume(v.toFloat()) }
+    Function("setMix") { v: Boolean -> engine().setMix(v) }
     Function("getState") { engine().state() }
 
     OnDestroy { engine?.stop("app-closed") }

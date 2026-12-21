@@ -7,14 +7,19 @@ export type EngineState = {
   primaryCount: number; subdivisionCount: number;
   scheduledPrimary: number; scheduledSubdivision: number; activeMs: number; session: number;
   sampleRate: number; underruns: number; endReason: string;
+  /** Practice mode: mixing over music with no audio focus. */
+  mix?: boolean;
 };
 
 type Native = {
   /** Rejects with 'audio-focus-denied' or 'audio-unavailable' and changes nothing else. */
-  start(c: { bpm: number; beatsPerBar: number; pattern: number[]; cycleBeats: number; tone: string; volume: number }): Promise<void>;
+  /** `mix` (practice mode): play over music without taking the audio; rejects with 'call-active' during a call. */
+  start(c: { bpm: number; beatsPerBar: number; pattern: number[]; cycleBeats: number; tone: string; volume: number; mix?: boolean }): Promise<void>;
   pause(): void; /** Throws if audio focus is denied; stays paused. */ resume(): void; stop(): void;
   setTempo(bpm: number): void; setBeatsPerBar(n: number): void; setRhythm(pattern: number[], cycleBeats: number, beatsPerBar: number): void;
   setTone(t: string): void; setVolume(v: number): void;
+  /** Switches practice mode; a running session restarts on a fresh beat. */
+  setMix(v: boolean): void;
   getState(): EngineState;
 };
 

@@ -13,6 +13,8 @@ type Native = {
   play(treeUri: string, documentId: string): Promise<void>;
   stopPlayback(reason: 'stopped' | 'app-background'): Promise<void>;
   playerState(): Promise<SeedPlayerState>;
+  /** Music volume, 0–1 (practice balance). Kept for later plays. */
+  setVolume(v: number): Promise<void>;
 };
 export type SeedPlayerState = { playing: boolean; suppressed?: boolean; positionMs?: number; durationMs?: number; lastStop: string; error?: string | null };
 
