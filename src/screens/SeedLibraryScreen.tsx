@@ -6,6 +6,7 @@ import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type Repe
 import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
 import { PlaylistsCard } from './SeedPlaylists';
 import { clearSeedSession, seedSession } from '../seed/session';
+import { archiveEntry, chooseFromOffer, collectionState, completeSetup, drawOffer, listArchived, listCollection, restoreEntry, setupCandidates, type CollectionEntry, type CollectionState } from '../seed/collection';
 import {
   addSource, commitScan, disconnectSource, listItems, listSources, playable, reconnectSource, removeItem, removeSource, SeedLimitError, SeedValidationError, sourceUri,
   type LibraryItem, type ScanCommit, type SourceRow,
@@ -13,7 +14,7 @@ import {
 import { getDatabase } from '../storage';
 import { loadPractice } from '../practice';
 import { colors } from '../theme';
-import { Action, Card, SectionHeading, styles as ui } from '../ui/components';
+import { Action, Card, ChoiceChip, SectionHeading, styles as ui } from '../ui/components';
 import { EmptyEmblem, useOrnamentsVisible } from '../ui/ornaments';
 
 // C14 state glyphs: decorative only, beside the existing copy, never replacing it.
@@ -49,7 +50,15 @@ export function SeedLibraryScreen() {
   const [openPl, setOpenPl] = useState<{ id: string; tracks: PlaylistTrack[] } | null>(null);
   const openRef = useRef<string | null>(null);
   openRef.current = openPl?.id ?? null;
-  const [adding, setAdding] = useState<LibraryItem | null>(null);
+  const [adding, setAdding] = useState<{ id: string; title: string } | null>(null);
+  // C16 collection
+  const [cstate, setCstate] = useState<CollectionState | null>(null);
+  const [collection, setCollection] = useState<CollectionEntry[]>([]);
+  const [archived, setArchived] = useState<CollectionEntry[]>([]);
+  const [setupList, setSetupList] = useState<{ id: string; source_id: string | null; title: string }[]>([]);
+  const [setupPick, setSetupPick] = useState<Set<string>>(new Set());
+  const [setupConfirm, setSetupConfirm] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
   const [playingId, setPlayingIdState] = useState<string | null>(seedSession.playingId);
   const setPlayingId = (id: string | null) => { seedSession.playingId = id; setPlayingIdState(id); };
@@ -63,6 +72,11 @@ export function SeedLibraryScreen() {
       setSources(await listSources(db));
       const list = await listItems(db);
       setItems(list);
+      const cs = await collectionState(db);
+      setCstate(cs);
+      setCollection(await listCollection(db));
+      setArchived(await listArchived(db));
+      setSetupList(cs.setupDone ? [] : await setupCandidates(db));
       setPlaylists(await listPlaylists(db));
       const oid = openRef.current;
       if (oid) setOpenPl({ id: oid, tracks: await playlistTracks(db, oid) });
@@ -136,7 +150,7 @@ export function SeedLibraryScreen() {
     return scanInto(s.id, f.uri);
   });
 
-  const play = (it: LibraryItem) => run(async () => {
+  const play = (it: { id: string; title: string }) => run(async () => {
     const p = await playable(await getDatabase(), it.id);
     if (!p) throw new SeedValidationError('This file is no longer available. Reconnect it or remove its library entry.');
     // Practice balance (owner, 2026-12-21): music plays at the practice volume when practice is on.
@@ -186,6 +200,26 @@ export function SeedLibraryScreen() {
     setOpenPl({ id, tracks: await playlistTracks(await getDatabase(), id) });
   });
 
+  // ---- C16 collection actions -------------------------------------------------
+  const startCollection = () => run(async () => {
+    await completeSetup(await getDatabase(), [...setupPick], now());
+    setSetupConfirm(false); setSetupPick(new Set());
+    return setupPick.size ? `Your collection starts with ${setupPick.size} entr${setupPick.size === 1 ? 'y' : 'ies'}.` : 'Your collection is set up, empty for now.';
+  });
+  const discover = () => run(async () => { await drawOffer(await getDatabase(), Crypto.randomUUID(), now()); });
+  const choose = (offerId: string, item: { id: string; title: string }) => run(async () => {
+    const added = await chooseFromOffer(await getDatabase(), offerId, item.id, now());
+    return added ? `“${item.title}” is now in your collection.` : undefined;
+  });
+  const archive = (e: CollectionEntry) => run(async () => {
+    await archiveEntry(await getDatabase(), e.id, now());
+    if (seedSession.playingId === e.id || seedSession.queue?.includes(e.id)) {
+      clearSeedSession(); await seed?.stopPlayback('stopped').catch(() => undefined); setPlayingId(null); setPlayer(null);
+    }
+    return `“${e.title}” archived. Restore it any time from Archived.`;
+  });
+  const restore = (e: CollectionEntry) => run(async () => { await restoreEntry(await getDatabase(), e.id, now()); return `“${e.title}” is back in your collection.`; });
+
   const stop = () => run(async () => { seedSession.queue = null; seedSession.playlistId = null; await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
 
   if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
@@ -210,8 +244,21 @@ export function SeedLibraryScreen() {
     );
   }
 
+  if (setupConfirm) {
+    return (
+      <Card>
+        <SectionHeading plain>{`Start your collection with ${setupPick.size} entr${setupPick.size === 1 ? 'y' : 'ies'}?`}</SectionHeading>
+        <Text style={ui.muted}>This is done once. Everything you didn't choose, and every file found later, stays locked until you discover it.</Text>
+        <View style={ui.actions}>
+          <Action label="Start collection" a11yLabel="Confirm start collection" disabled={busy} onPress={() => void startCollection()} />
+          <Action label="Back" disabled={busy} onPress={() => setSetupConfirm(false)} />
+        </View>
+      </Card>
+    );
+  }
+
   if (adding) {
-    const title = adding.title ?? adding.filename;
+    const title = adding.title;
     return (
       <Card>
         <SectionHeading plain>{`Add “${title}” to a playlist`}</SectionHeading>
@@ -235,7 +282,7 @@ export function SeedLibraryScreen() {
     return (
       <Card>
         <SectionHeading plain>{entry ? 'Remove this entry from Blighted Seed?' : `Remove “${confirm.source.label}” from Blighted Seed?`}</SectionHeading>
-        <Text style={ui.muted}>{entry ? 'The original file will stay where it is.' : `Its ${confirm.source.items} entr${confirm.source.items === 1 ? 'y' : 'ies'} will be removed from your library. The original files will stay where they are.`}</Text>
+        <Text style={ui.muted}>{entry ? 'The original file will stay where it is.' : `Its ${confirm.source.items} entr${confirm.source.items === 1 ? 'y' : 'ies'} will be removed from your library, along with any unlocks and archive for them. Adding the folder again finds them as new, locked entries. The original files will stay where they are.`}</Text>
         <View style={ui.actions}>
           <Action label="Remove" a11yLabel={entry ? 'Confirm remove entry' : 'Confirm remove folder'} disabled={busy} onPress={() => void run(async () => {
             const db = await getDatabase();
@@ -275,7 +322,48 @@ export function SeedLibraryScreen() {
           </View>
         </Card>
       ) : null}
-      {sources.length > 0 ? (
+      {sources.length > 0 && cstate && !cstate.setupDone ? (
+        <Card ornate>
+          <SectionHeading>Choose your starting collection</SectionHeading>
+          <Text style={ui.muted}>Pick the entries you start with. Everything else stays locked until you discover it. You do this once.</Text>
+          <View style={ui.actions}>
+            <Action label="Select all" disabled={busy} onPress={() => setSetupPick(new Set(setupList.map(e => e.id)))} />
+            <Action label="Select none" disabled={busy} onPress={() => setSetupPick(new Set())} />
+          </View>
+          <View style={ui.actions}>
+            {setupList.map(e => (
+              <ChoiceChip key={e.id} label={e.title} a11yLabel={`Include ${e.title}`} selected={setupPick.has(e.id)} disabled={busy}
+                onPress={() => setSetupPick(prev => { const n = new Set(prev); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })} />
+            ))}
+          </View>
+          <Action label={`Start with ${setupPick.size}`} a11yLabel="Start my collection" disabled={busy} onPress={() => setSetupConfirm(true)} />
+        </Card>
+      ) : null}
+      {sources.length > 0 && cstate?.setupDone ? (
+        <Card ornate>
+          <SectionHeading>Discovery</SectionHeading>
+          {cstate.offer ? (
+            <>
+              <Text style={ui.muted}>Choose one to add to your collection. The others stay locked.</Text>
+              {cstate.offer.items.map(it => (
+                <View key={it.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
+                  <Text style={ui.text}>{it.title}</Text>
+                  <Action label="Choose" a11yLabel={`Choose ${it.title}`} disabled={busy} onPress={() => void choose(cstate.offer!.offerId, it)} />
+                </View>
+              ))}
+              <Text style={ui.muted}>Redraws aren't available yet.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={ui.muted}>{`${cstate.unlocked} in your collection · ${cstate.locked} still locked`}</Text>
+              {cstate.eligible > 0
+                ? <Action label="Discover" a11yLabel="Discover new media" disabled={busy} onPress={() => void discover()} />
+                : <Text style={ui.muted}>Nothing can be discovered right now. Locked files must be on this phone to be offered.</Text>}
+            </>
+          )}
+        </Card>
+      ) : null}
+      {sources.length > 0 && cstate?.setupDone ? (
         <PlaylistsCard playlists={playlists} open={openPl} busy={busy}
           onCreate={createPl}
           onPlay={(id, sh) => void playPlaylist(id, sh)}
@@ -291,12 +379,12 @@ export function SeedLibraryScreen() {
           <Text style={ui.muted}>Add a folder of music or videos. Everwilt only reads it; your files are never changed, moved or copied.</Text>
         </Card>
       ) : sources.map(s => {
-        const own = items.filter(i => i.source_id === s.id);
+        const own = collection.filter(i => i.source_id === s.id);
         const shown = own.slice(0, SHOW_PER_FOLDER);
         return (
           <Card key={s.id} ornate>
             <SectionHeading>{s.label}</SectionHeading>
-            <Text style={ui.muted}>{`${own.length} entr${own.length === 1 ? 'y' : 'ies'}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
+            <Text style={ui.muted}>{`${own.length} in your collection${s.connected ? '' : ' · not connected on this phone'}`}</Text>
             {s.connected && own.length === 0 && ornaments ? (
               <Image source={EMPTY_FOLDER} style={{ width: 32, height: 32, tintColor: colors.muted }} accessible={false} importantForAccessibility="no" />
             ) : null}
@@ -311,17 +399,17 @@ export function SeedLibraryScreen() {
             </View>
             {shown.map(it => (
               <View key={it.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
-                <Text style={ui.text}>{it.title ?? it.filename}</Text>
+                <Text style={ui.text}>{it.title}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {!it.available && ornaments ? (
                     <Image source={UNAVAILABLE} style={{ width: 24, height: 24, tintColor: colors.muted }} accessible={false} importantForAccessibility="no" />
                   ) : null}
-                  <Text style={[ui.muted, { flexShrink: 1 }]}>{`${it.kind === 'audio' ? 'Audio' : it.kind === 'video' ? 'Video' : 'Media'}${it.available ? '' : ' · not available — reconnect the folder or remove this entry'}`}</Text>
+                  <Text style={[ui.muted, { flexShrink: 1 }]}>{`${it.kind === 'audio' ? 'Audio' : it.kind === 'video' ? 'Video' : 'Media'}${it.available ? '' : ' · not available — reconnect the folder'}`}</Text>
                 </View>
                 <View style={ui.actions}>
-                  {it.available ? <Action label="Play" a11yLabel={`Play ${it.title ?? it.filename}`} disabled={busy} onPress={() => void play(it)} /> : null}
-                  <Action label="Add to playlist" a11yLabel={`Add ${it.title ?? it.filename} to playlist`} disabled={busy} onPress={() => setAdding(it)} />
-                  <Action label="Remove" a11yLabel={`Remove ${it.title ?? it.filename}`} disabled={busy} onPress={() => setConfirm({ kind: 'entry', item: it })} />
+                  {it.available ? <Action label="Play" a11yLabel={`Play ${it.title}`} disabled={busy} onPress={() => void play(it)} /> : null}
+                  <Action label="Add to playlist" a11yLabel={`Add ${it.title} to playlist`} disabled={busy} onPress={() => setAdding(it)} />
+                  <Action label="Archive" a11yLabel={`Archive ${it.title}`} disabled={busy} onPress={() => void archive(it)} />
                 </View>
               </View>
             ))}
@@ -329,6 +417,18 @@ export function SeedLibraryScreen() {
           </Card>
         );
       })}
+      {archived.length ? (
+        <Card>
+          <SectionHeading plain>{`Archived (${archived.length})`}</SectionHeading>
+          <Action label={showArchived ? 'Hide archived' : 'Show archived'} disabled={busy} onPress={() => setShowArchived(v => !v)} />
+          {showArchived ? archived.map(e => (
+            <View key={e.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
+              <Text style={ui.text}>{e.title}</Text>
+              <Action label="Restore" a11yLabel={`Restore ${e.title}`} disabled={busy} onPress={() => void restore(e)} />
+            </View>
+          )) : null}
+        </Card>
+      ) : null}
       <Action label="Add media folder" a11yLabel="Add folder to Blighted Seed" disabled={busy} onPress={() => void addFolder()} />
     </>
   );

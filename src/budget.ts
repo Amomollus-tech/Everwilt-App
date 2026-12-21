@@ -17,7 +17,7 @@ export const RECORDS_BUDGET_BYTES = 16 * 1024 * 1024;
 export const MAX_CALENDAR_ROWS = 20_000;
 
 /** Per-row allowance for JSON keys, numbers, quotes and separators (measured max is well under these). */
-const ROW = { event: 512, exception: 256, entry: 512, tag: 192, link: 128, preferences: 256, preset: 256, seedSource: 192, seedItem: 256, playlist: 192, playlistEntry: 128 } as const;
+const ROW = { event: 512, exception: 256, entry: 512, tag: 192, link: 128, preferences: 256, preset: 256, seedSource: 192, seedItem: 256, playlist: 192, playlistEntry: 128, unlock: 160, offer: 160, collectionEvent: 160 } as const;
 
 const b = (col: string) => `coalesce(length(CAST(${col} AS BLOB)), 0)`;
 
@@ -34,6 +34,10 @@ const PARTS: Record<string, string> = {
   seed_items: `(SELECT coalesce(sum(${['id', 'source_id', 'filename', 'kind', 'mime', 'title', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.seedItem} FROM seed_items)`,
   seed_playlists: `(SELECT coalesce(sum(${['id', 'name', 'created_at', 'updated_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.playlist} FROM seed_playlists)`,
   seed_playlist_entries: `(SELECT coalesce(sum(${['playlist_id', 'item_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.playlistEntry} FROM seed_playlist_entries)`,
+  seed_collection: `(SELECT coalesce(sum(${b('setup_completed_at')}), 0) * 2 + count(*) * ${ROW.unlock} FROM seed_collection)`,
+  seed_unlocks: `(SELECT coalesce(sum(${['item_id', 'unlocked_at', 'method', 'archived_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.unlock} FROM seed_unlocks)`,
+  seed_offer: `(SELECT coalesce(sum(${['offer_id', 'item_id', 'created_at'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.offer} FROM seed_offer)`,
+  seed_collection_events: `(SELECT coalesce(sum(${['at', 'kind', 'item_id', 'offer_id'].map(b).join(' + ')}), 0) * 2 + count(*) * ${ROW.collectionEvent} FROM seed_collection_events)`,
   // Only the app_meta row that backups carry (last-used instrument settings).
   app_meta: `(SELECT coalesce(sum(${b('value')}), 0) * 2 + count(*) * ${ROW.preferences} FROM app_meta WHERE key = 'wiltglass_last_settings')`,
 };

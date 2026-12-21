@@ -233,3 +233,16 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - #11: tree-URI check and non-blank queue fields; "Shuffled · N tracks" while shuffling.
 - #12: track-numbered labels, the playlist name in the delete confirm, live regions, Stop available while suppressed.
 - #13: removing an entry or folder bumps the playlists that held it; `removeSource` runs in one transaction; `createPlaylist` and `renamePlaylist` validate.
+
+## D-SEED-COLL-1: Blighted Seed collection (C16 owner decisions a–g, 2026-12-21)
+- **Data:** schema v8 adds `seed_collection` (setup time), `seed_unlocks` (permanent; `archived_at` hides), `seed_offer` (the one outstanding hand of up to 3) and `seed_collection_events` (history: setup, offer, unlock, archive, restore). Unlocks are keyed by logical entry id, so disconnecting or reconnecting a folder, or a restore, keeps them. A file found later starts locked.
+- **One visibility boundary:** `IN_COLLECTION()` (unlocked and not archived) gates `playable()`, playlist add, playlist tracks, the playlist queue and the playlist counts. The library lists only the collection. Archived entries have their own section with Restore. Locked entries are never shown except as the offer's cards.
+- **Setup (a):** one explicit action. The owner picks the starting collection, with a confirm step; it can't be redone.
+- **Discovery (c):** owner-started. The uniform draw (a replaceable `DrawPolicy`; weights are undecided) picks up to 3 distinct eligible entries: locked, available on this phone, not already offered.
+- **The offer:** it persists until a pick, so closing it is not a reroll. Choosing is atomic, validated against the current offer, and idempotent on repeat. Redraw (b) is paid with an undecided price, so no redraw exists yet and the UI says so.
+- **Archive (e):** archive and restore with no new unlock. Archived entries are not eligible for discovery.
+- **Playlists (f):** archived and locked tracks keep their place but are hidden and skipped. Moves reorder only the visible tracks. No data migration of existing playlists was applied; locked entries in old playlists are simply hidden.
+- **Backups (d):** records v7 carry setup, unlocks, archive, the outstanding offer and history. Restore never redraws the offer. History keeps logical ids even after an entry is removed. A v6-or-older backup warns, then clears the collection.
+- **Removing a folder** removes its entries' unlocks, and the confirm copy says so.
+- **Charter (g):** the clarification is recorded on PR #1 (C16 decisions) and quoted here. "Blighted Seed may implement owner-controlled media discovery, collection progression, archiving and library visibility. These features govern the application's presentation of local media and do not restrict access to the original files. They remain independent of sexual activity scoring or conditioning."
+- **Not yet:** redraw cost and resource, eligibility beyond locked-and-present, weights, rarity, tiers.

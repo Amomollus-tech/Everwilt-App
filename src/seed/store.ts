@@ -174,6 +174,8 @@ export async function removeItem(db: SqlDatabase, id: string, nowIso = new Date(
     await tx.run('DELETE FROM seed_item_bindings WHERE item_id = ?', id);
     await touchPlaylistsOf(tx, 'SELECT ?', id, nowIso);
     await tx.run('DELETE FROM seed_playlist_entries WHERE item_id = ?', id); // gone from every playlist too
+    await tx.run('DELETE FROM seed_unlocks WHERE item_id = ?', id);
+    await tx.run('DELETE FROM seed_offer WHERE item_id = ?', id);
     await tx.run('DELETE FROM seed_items WHERE id = ?', id);
   });
 }
@@ -198,6 +200,8 @@ export async function removeSource(db: SqlDatabase, sourceId: string, nowIso = n
     await tx.run('DELETE FROM seed_source_bindings WHERE source_id = ?', sourceId);
     await touchPlaylistsOf(tx, 'SELECT id FROM seed_items WHERE source_id = ?', sourceId, nowIso);
     await tx.run('DELETE FROM seed_playlist_entries WHERE item_id IN (SELECT id FROM seed_items WHERE source_id = ?)', sourceId);
+    await tx.run('DELETE FROM seed_unlocks WHERE item_id IN (SELECT id FROM seed_items WHERE source_id = ?)', sourceId);
+    await tx.run('DELETE FROM seed_offer WHERE item_id IN (SELECT id FROM seed_items WHERE source_id = ?)', sourceId);
     await tx.run('DELETE FROM seed_items WHERE source_id = ?', sourceId);
     await tx.run('DELETE FROM seed_sources WHERE id = ?', sourceId);
   });
@@ -206,9 +210,11 @@ export async function removeSource(db: SqlDatabase, sourceId: string, nowIso = n
 
 /** Device-local document id for playback, if the item is linked and available. */
 export async function playable(db: SqlDatabase, itemId: string): Promise<{ treeUri: string; documentId: string } | null> {
+  // C16: only entries in the playable collection (unlocked, not archived) can ever play.
   const r = await db.getFirst<{ tree_uri: string; document_id: string }>(
     `SELECT sb.tree_uri, ib.document_id FROM seed_item_bindings ib JOIN seed_source_bindings sb ON sb.source_id = ib.source_id
-     WHERE ib.item_id = ? AND ib.available = 1`, itemId);
+     WHERE ib.item_id = ? AND ib.available = 1
+       AND EXISTS (SELECT 1 FROM seed_unlocks u WHERE u.item_id = ib.item_id AND u.archived_at IS NULL)`, itemId);
   return r ? { treeUri: r.tree_uri, documentId: r.document_id } : null;
 }
 
@@ -273,6 +279,8 @@ export async function replaceSeed(tx: SqlDatabase, s: SeedExport): Promise<void>
   await tx.run('DELETE FROM seed_item_bindings');
   await tx.run('DELETE FROM seed_source_bindings');
   await tx.run('DELETE FROM seed_playlist_entries'); // G22 #9: never leave tracks pointing at removed entries
+  await tx.run('DELETE FROM seed_unlocks');
+  await tx.run('DELETE FROM seed_offer');
   await tx.run('DELETE FROM seed_items');
   await tx.run('DELETE FROM seed_sources');
   for (const r of s.sources) await tx.run(`INSERT INTO seed_sources (${SOURCE_COLS.join(', ')}) VALUES (${SOURCE_COLS.map(() => '?').join(', ')})`, ...SOURCE_COLS.map(c => r[c]));

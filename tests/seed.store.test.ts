@@ -61,6 +61,8 @@ test('only a complete scan marks missing files; nothing is deleted', async () =>
   assert.equal(items.length, 2, 'missing entry kept');
   assert.equal(items.filter(i => !i.available).length, 1);
   const gone = items.find(i => !i.available)!;
+  const { completeSetup } = await import('../src/seed/collection.ts');
+  await completeSetup(db, items.map(i => i.id), NOW); // C16: only collection entries can play
   assert.equal(await playable(db, gone.id), null);
   const ok = items.find(i => i.available)!;
   assert.deepEqual(await playable(db, ok.id), { treeUri: TREE, documentId: docs[0]!.id });

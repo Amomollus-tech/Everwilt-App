@@ -26,6 +26,8 @@ async function library(db: SqlDatabase) {
   const sid = await addSource(db, 'content://x/tree/primary%3AMusic', 'Music', { id: 'srcA', now: NOW });
   let n = 0;
   await commitScan(db, sid, ['a', 'b', 'c'].map((x, i) => ({ id: `d${i}`, name: `${x}.mp3`, mime: 'audio/mpeg', size: i + 1 })), true, { newId: () => `item${++n}`, now: NOW });
+  const { completeSetup } = await import('../src/seed/collection.ts');
+  await completeSetup(db, ['item1', 'item2', 'item3'], NOW); // all three in the starting collection
   return sid;
 }
 

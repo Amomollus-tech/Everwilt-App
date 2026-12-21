@@ -211,7 +211,7 @@ test('v4: Wiltglass settings and presets round-trip; older backups reset them; d
   await setMeta(src, SETTINGS_KEY, JSON.stringify(slow));
   const { bytes } = await createBackupFile(src, PASS, meta(), deps);
   const snap = await openBackupFile(bytes, PASS, deps);
-  assert.equal(snap.recordSchemaVersion, 6);
+  assert.equal(snap.recordSchemaVersion, 7);
   assert.deepEqual([snap.counts.wiltglassSettings, snap.counts.wiltglassPresets], [1, 1]);
   const dst = await populated();
   await createPreset(dst, 'Will be replaced', DEFAULT_SETTINGS, { id: 'gone', now: NOW });
@@ -244,7 +244,7 @@ test('v5: Blighted Seed records round-trip without folder access; older backups 
   await commitScan(src, sid, [{ id: 'doc1', name: 'song.mp3', mime: 'audio/mpeg', size: 10 }], true, { newId: () => 'itemA', now: NOW });
   const { bytes } = await createBackupFile(src, PASS, meta(), deps);
   const snap = await openBackupFile(bytes, PASS, deps);
-  assert.equal(snap.recordSchemaVersion, 6);
+  assert.equal(snap.recordSchemaVersion, 7);
   assert.deepEqual([snap.counts.seedSources, snap.counts.seedItems], [1, 1]);
   assert.equal(JSON.stringify(snap).includes('content://'), false);
   const dst = await populated();
@@ -268,6 +268,8 @@ test('v6: playlists round-trip; removing an entry drops it from playlists; v5 ba
   const sid = await addSource(src, 'content://x/tree/primary%3AMusic', 'Music', { id: 'srcA', now: NOW });
   let n = 0;
   await commitScan(src, sid, [{ id: 'd1', name: 'a.mp3', mime: 'audio/mpeg', size: 1 }, { id: 'd2', name: 'b.mp3', mime: 'audio/mpeg', size: 2 }], true, { newId: () => `item${++n}`, now: NOW });
+  const { completeSetup } = await import('../src/seed/collection.ts');
+  await completeSetup(src, ['item1', 'item2'], NOW);
   await createPlaylist(src, 'plA', 'Warm-up', NOW);
   await addToPlaylist(src, 'plA', 'item1', NOW);
   await addToPlaylist(src, 'plA', 'item2', NOW);
@@ -276,7 +278,7 @@ test('v6: playlists round-trip; removing an entry drops it from playlists; v5 ba
   assert.deepEqual((await playlistTracks(src, 'plA')).map(t => t.item_id), ['item1', 'item1', 'item2']);
   const { bytes } = await createBackupFile(src, PASS, meta(), deps);
   const snap = await openBackupFile(bytes, PASS, deps);
-  assert.equal(snap.recordSchemaVersion, 6);
+  assert.equal(snap.recordSchemaVersion, 7);
   assert.deepEqual([snap.counts.seedPlaylists, snap.counts.seedPlaylistEntries], [1, 3]);
   const dst = await populated();
   await applySnapshot(dst, snap);

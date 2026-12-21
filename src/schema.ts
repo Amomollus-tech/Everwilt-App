@@ -153,6 +153,36 @@ export const migrations: readonly Migration[] = [
       CREATE INDEX IF NOT EXISTS seed_playlist_entries_item ON seed_playlist_entries (item_id);
     `),
   },
+  {
+    // Blighted Seed collection (C16 owner decisions, 2026-12-21): setup, unlocks (permanent, archivable),
+    // the one outstanding discovery offer, and history. Portable records, all in backups.
+    version: 8,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS seed_collection (
+        id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+        setup_completed_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS seed_unlocks (
+        item_id TEXT PRIMARY KEY NOT NULL,
+        unlocked_at TEXT NOT NULL,
+        method TEXT NOT NULL CHECK (method IN ('setup', 'discovery')),
+        archived_at TEXT
+      );
+      CREATE TABLE IF NOT EXISTS seed_offer (
+        position INTEGER PRIMARY KEY NOT NULL CHECK (position BETWEEN 0 AND 2),
+        offer_id TEXT NOT NULL,
+        item_id TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS seed_collection_events (
+        seq INTEGER PRIMARY KEY NOT NULL CHECK (seq >= 1),
+        at TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('setup', 'offer', 'unlock', 'archive', 'restore')),
+        item_id TEXT,
+        offer_id TEXT
+      );
+    `),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {

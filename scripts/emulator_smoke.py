@@ -490,6 +490,7 @@ def seed_media():
         w.writeframes(b"".join(struct.pack("<h", 3000 if (i // 9) % 2 else -3000) for i in range(240000)))
     adb("shell", "mkdir", "-p", "/sdcard/Music/EverwiltTest")
     adb("push", tmp, "/sdcard/Music/EverwiltTest/tone.wav")
+    adb("push", tmp, "/sdcard/Music/EverwiltTest/tone2.wav")  # a second synthetic file to discover
     open_seed()
     wait_for(text="No media yet", timeout=20)
     tap(next_node_with_desc_prefix("Add folder to Blighted Seed", swipes=4))
@@ -497,7 +498,30 @@ def seed_media():
     tap(use)
     _, allow = wait_any([{"itext": "Allow"}], timeout=30)
     tap(allow)
-    print("  ", wait_for(prefix="1 added", timeout=30).get("text"))
+    print("  ", wait_for(prefix="2 added", timeout=30).get("text"))
+
+    step("collection (C16-A): choose the starting collection; the other file stays locked")
+    tap(next_node_with_desc_prefix("Include tone.wav", swipes=6))
+    tap(next_node_with_desc_prefix("Start my collection", swipes=6))
+    tap(wait_for(desc="Confirm start collection"))
+    scroll_to(text="Your collection starts with 1 entry.", up=True, max_swipes=8)
+    next_node_with_desc_prefix("Play tone.wav", swipes=8)
+    if any((n.get("content-desc") or "").startswith("Play tone2.wav") for n in nodes()):
+        raise AssertionError("A locked entry is playable")
+
+    step("collection (C16-C): Discover offers the locked file; choosing it unlocks it once")
+    tap(next_node_with_desc_prefix("Discover new media", swipes=8))
+    tap(next_node_with_desc_prefix("Choose tone2.wav", swipes=8))
+    scroll_to(text="“tone2.wav” is now in your collection.", up=True, max_swipes=8)
+    next_node_with_desc_prefix("Play tone2.wav", swipes=8)
+    scroll_to(prefix="Nothing can be discovered right now", up=True, max_swipes=8)
+
+    step("collection (C16-E): archive hides it, restore brings it back")
+    tap(next_node_with_desc_prefix("Archive tone2.wav", swipes=8))
+    scroll_to(prefix="“tone2.wav” archived.", up=True, max_swipes=8)
+    tap(next_node_with_desc_prefix("Show archived", swipes=10))
+    tap(next_node_with_desc_prefix("Restore tone2.wav", swipes=10))
+    scroll_to(text="“tone2.wav” is back in your collection.", up=True, max_swipes=10)
 
     step("seed: folder access and the entry survive force-stop and relaunch")
     adb("shell", "am", "force-stop", PKG)
@@ -604,7 +628,7 @@ def seed_media():
     tap(use)
     _, allow = wait_any([{"itext": "Allow"}], timeout=30)
     tap(allow)
-    print("  ", wait_for(prefix="0 added, 1 reconnected", timeout=30).get("text"))
+    print("  ", wait_for(prefix="0 added, 2 reconnected", timeout=30).get("text"))
 
     step("seed: remove the folder from the library (files untouched)")
     tap(next_node_with_desc_prefix("Remove folder ", swipes=6))

@@ -7,6 +7,7 @@
 import { assertWithinBudget } from '../budget.ts';
 import type { SqlDatabase } from '../db.ts';
 import { cleanName, isIsoUtc, SeedDataError, SeedLimitError, SeedValidationError } from './store.ts';
+import { IN_COLLECTION } from './collection.ts';
 
 export const MAX_PLAYLISTS = 200;
 export const MAX_PER_PLAYLIST = 1_000;
@@ -68,6 +69,8 @@ export async function addToPlaylist(db: SqlDatabase, playlistId: string, itemId:
   await db.transaction(async tx => {
     if (!(await tx.getFirst('SELECT 1 AS x FROM seed_playlists WHERE id = ?', playlistId))) throw new SeedValidationError('That playlist no longer exists.');
     if (!(await tx.getFirst('SELECT 1 AS x FROM seed_items WHERE id = ?', itemId))) throw new SeedValidationError('That entry is no longer in the library.');
+    // C16-F: only entries in the playable collection can be added.
+    if (!(await tx.getFirst(`SELECT 1 AS x WHERE ${IN_COLLECTION('?')}`, itemId))) throw new SeedValidationError('Only entries in your collection can be added to a playlist.');
     const r = await tx.getFirst<{ n: number; top: number | null }>('SELECT count(*) AS n, max(position) AS top FROM seed_playlist_entries WHERE playlist_id = ?', playlistId);
     if ((r?.n ?? 0) >= MAX_PER_PLAYLIST) throw new SeedLimitError(`A playlist can hold up to ${MAX_PER_PLAYLIST} tracks.`);
     const total = (await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM seed_playlist_entries'))?.n ?? 0;
@@ -91,11 +94,15 @@ export async function removeFromPlaylist(db: SqlDatabase, playlistId: string, po
 /** Moves the track at index `from` to index `to` (0-based in play order) and renumbers 0..n-1. */
 export async function moveInPlaylist(db: SqlDatabase, playlistId: string, from: number, to: number, nowIso: string): Promise<void> {
   await db.transaction(async tx => {
-    const rows = await tx.getAll<{ position: number; item_id: string }>('SELECT position, item_id FROM seed_playlist_entries WHERE playlist_id = ? ORDER BY position', playlistId);
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= rows.length || to >= rows.length) throw new SeedValidationError('That track is no longer there.');
-    const order = rows.map(r => r.item_id);
-    const [moved] = order.splice(from, 1);
-    order.splice(to, 0, moved);
+    // `from`/`to` index the visible tracks (C16-F). Hidden tracks keep their slots; visible ones are reordered among theirs.
+    const rows = await tx.getAll<{ item_id: string; visible: number }>(
+      `SELECT e.item_id, ${IN_COLLECTION('e.item_id')} AS visible FROM seed_playlist_entries e WHERE e.playlist_id = ? ORDER BY e.position`, playlistId);
+    const visible = rows.filter(r => r.visible).map(r => r.item_id);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= visible.length || to >= visible.length) throw new SeedValidationError('That track is no longer there.');
+    const [moved] = visible.splice(from, 1);
+    visible.splice(to, 0, moved!);
+    let k = 0;
+    const order = rows.map(r => (r.visible ? visible[k++]! : r.item_id));
     await tx.run('DELETE FROM seed_playlist_entries WHERE playlist_id = ?', playlistId);
     for (let i = 0; i < order.length; i++) await tx.run('INSERT INTO seed_playlist_entries (playlist_id, position, item_id) VALUES (?, ?, ?)', playlistId, i, order[i]);
     await touch(tx, playlistId, nowIso);
@@ -111,17 +118,21 @@ async function renumber(tx: SqlDatabase, playlistId: string): Promise<void> {
 
 export async function listPlaylists(db: SqlDatabase): Promise<PlaylistSummary[]> {
   return db.getAll<PlaylistSummary>(
-    `SELECT p.id, p.name, p.created_at, p.updated_at, p.revision, (SELECT count(*) FROM seed_playlist_entries e WHERE e.playlist_id = p.id) AS count
+    `SELECT p.id, p.name, p.created_at, p.updated_at, p.revision, (SELECT count(*) FROM seed_playlist_entries e WHERE e.playlist_id = p.id AND ${IN_COLLECTION('e.item_id')}) AS count
      FROM seed_playlists p ORDER BY p.name COLLATE NOCASE, p.id`);
 }
 
-/** Tracks in play order, with whether each can play on this phone right now. */
+/**
+ * Tracks in play order, with whether each can play on this phone right now. C16-F: tracks whose entry
+ * is locked or archived keep their place but are hidden here and skipped in playback; restoring an
+ * archived entry brings it back. `position` is the stored key, so edits still address the right row.
+ */
 export async function playlistTracks(db: SqlDatabase, playlistId: string): Promise<PlaylistTrack[]> {
   const rows = await db.getAll<{ position: number; item_id: string; title: string; available: number | null }>(
     `SELECT e.position, e.item_id, coalesce(i.title, i.filename) AS title, ib.available
      FROM seed_playlist_entries e JOIN seed_items i ON i.id = e.item_id
      LEFT JOIN seed_item_bindings ib ON ib.item_id = e.item_id
-     WHERE e.playlist_id = ? ORDER BY e.position`, playlistId);
+     WHERE e.playlist_id = ? AND ${IN_COLLECTION('e.item_id')} ORDER BY e.position`, playlistId);
   return rows.map(r => ({ position: r.position, item_id: r.item_id, title: r.title, available: r.available === 1 }));
 }
 
@@ -189,7 +200,7 @@ export async function playableQueue(db: SqlDatabase, playlistId: string): Promis
      FROM seed_playlist_entries e
      LEFT JOIN seed_item_bindings ib ON ib.item_id = e.item_id
      LEFT JOIN seed_source_bindings sb ON sb.source_id = ib.source_id
-     WHERE e.playlist_id = ? ORDER BY e.position`, playlistId);
+     WHERE e.playlist_id = ? AND ${IN_COLLECTION('e.item_id')} ORDER BY e.position`, playlistId);
   const entries = rows.filter(r => r.available === 1 && r.tree_uri && r.document_id).map(r => ({ tree: r.tree_uri!, doc: r.document_id!, id: r.item_id }));
   return { entries, skipped: rows.length - entries.length };
 }
