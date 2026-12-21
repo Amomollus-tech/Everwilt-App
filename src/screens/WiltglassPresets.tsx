@@ -98,7 +98,7 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
           {form.kind === 'save' && playing ? <Text style={ui.muted}>Saves the selected settings, not the current playback position.</Text> : null}
           <Text style={ui.muted}>Preset name</Text>
           <TextInput accessibilityLabel="Preset name" value={name} onChangeText={setName} editable={!busy} maxLength={MAX_NAME_CHARS * 2}
-            autoCorrect={false} style={inputStyle} placeholderTextColor={colors.muted} />
+            autoCorrect={false} style={inputStyle} placeholderTextColor={colors.placeholder} />
           {problem ? <Text accessibilityRole="alert" style={ui.text}>{problem}</Text> : null}
           <View style={ui.actions}>
             {form.kind === 'save'
@@ -160,5 +160,5 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
   );
 }
 
-const inputStyle = { minHeight: minTouch, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, color: colors.text, ...font.body };
+const inputStyle = { minHeight: minTouch, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, color: colors.text, backgroundColor: colors.field, ...font.body };
 const rowStyle = { borderTopWidth: 1, borderColor: colors.border, paddingTop: space.xs, gap: space.xxs };

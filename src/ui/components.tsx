@@ -73,7 +73,7 @@ export const styles = StyleSheet.create({
   value: { color: colors.accent, ...font.stat },
   card: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  button: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, paddingVertical: 10, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, justifyContent: 'center' },
+  button: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, paddingVertical: 10, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, justifyContent: 'center', backgroundColor: colors.panel },
   pressed: { backgroundColor: colors.elevated },
   disabled: { opacity: 0.4 },
   buttonText: { color: colors.text, ...font.button, textAlign: 'center' },
@@ -83,7 +83,7 @@ export const styles = StyleSheet.create({
   // Headings keep clear of an ornate card's corner (the only part it can overlap).
   headingWrap: { gap: 2, paddingRight: CORNER - 8 },
   headingRule: { alignSelf: 'flex-start', marginLeft: -4 },
-  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, flexDirection: 'row', gap: space.xxs, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive },
+  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, flexDirection: 'row', gap: space.xxs, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive, backgroundColor: colors.panel },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   chipText: { color: colors.text, ...font.button },
   chipIcon: { width: 28, height: 28 },

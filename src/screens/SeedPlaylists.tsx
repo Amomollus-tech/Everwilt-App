@@ -25,7 +25,7 @@ export function PlaylistsCard(props: {
     <Card ornate>
       <SectionHeading>Playlists</SectionHeading>
       <TextInput
-        value={name} onChangeText={setName} maxLength={255} placeholder="New playlist name" placeholderTextColor={colors.muted}
+        value={name} onChangeText={setName} maxLength={255} placeholder="New playlist name" placeholderTextColor={colors.placeholder}
         accessibilityLabel="New playlist name" style={inputStyle} editable={!busy} autoCorrect={false}
       />
       <View style={ui.actions}>
@@ -62,4 +62,4 @@ export function PlaylistsCard(props: {
   );
 }
 
-const inputStyle = { minHeight: minTouch, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, color: colors.text, ...font.body };
+const inputStyle = { minHeight: minTouch, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, color: colors.text, backgroundColor: colors.field, ...font.body };

@@ -27,7 +27,7 @@ export function PassphraseField({ label, value, onChange, editable = true, onSub
           contextMenuHidden={false}
           onSubmitEditing={onSubmit}
           style={styles.input}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.placeholder}
         />
         <Pressable
           accessibilityRole="button"
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
   wrap: { gap: space.xxs },
   label: { color: colors.text, ...font.button },
   row: { flexDirection: 'row', gap: space.xs, alignItems: 'stretch' },
-  input: { flex: 1, minHeight: minTouch, color: colors.text, ...font.body, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, backgroundColor: colors.bg },
+  input: { flex: 1, minHeight: minTouch, color: colors.text, ...font.body, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, backgroundColor: colors.field },
   toggle: { minHeight: minTouch, minWidth: 64, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm },
   toggleText: { color: colors.text, ...font.button },
 });

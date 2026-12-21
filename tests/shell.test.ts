@@ -45,14 +45,32 @@ test('text on the dark frame meets 4.5:1', () => {
   }
 });
 
-test('C14 spec contrast values reproduce (paper interior, dark frame)', () => {
-  const r = (a: string, b: string) => Math.round(contrast(a, b) * 100) / 100;
-  assert.equal(r(colors.text, colors.bg), 11.83); // C14 paperBody
-  assert.equal(r(colors.muted, colors.bg), 6.67); // C14 paperSecondary
-  assert.equal(r(colors.accent, colors.bg), 8.83); // C14 paperHeading
-  assert.equal(r(colors.border, colors.bg), 5.11); // C14 paperBorder
-  assert.equal(r(shell.text, shell.nav), 11.8); // C14 inactiveText
-  assert.equal(r(shell.muted, shell.nav), 7.92); // C1 muted on panel
+test('pageShade is the darkest tone of the real paper tile where text can sit', async () => {
+  const { join } = await import('node:path');
+  const { readPng } = await import('./support/png.ts');
+  const png = readPng(join(import.meta.dirname, '..', 'assets', 'everwilt', 'interior', 'paper@3x.png'));
+  // Text keeps 20 dp from the page edge; edge ageing is confined to the outer 3.5% (scripts/parchment_c.py).
+  const x0 = Math.floor(png.width * 0.035) + 1, x1 = Math.floor(png.width * 0.965) - 1;
+  const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  let darkest = Infinity, tone = '';
+  for (let y = 0; y < png.height; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * png.width + x) * png.channels;
+      const t = hex(png.data[i], png.data[i + 1], png.data[i + 2]);
+      const l = luminance(t);
+      if (l < darkest) { darkest = l; tone = t; }
+    }
+  }
+  assert.ok(luminance(colors.pageShade) <= darkest + 1e-9, `pageShade ${colors.pageShade} is lighter than the tile's darkest content tone ${tone}`);
+});
+
+test('darker C parchment: ink and selection read on the actual page tones', () => {
+  // The approved C reference samples (PARCHMENT_C_REVISION.md): the page stays a deep sepia, not cream.
+  assert.ok(luminance(colors.bg) < 0.3, 'the flat page must stay sepia, not cream');
+  assert.ok(luminance(colors.panel) < 0.45, 'cards must not be bright cream');
+  // Every text colour that may sit on the bare page reaches AA on its darkest tone (textPairs), and the
+  // selected-chip fill differs from the page by lightness (uiPairs), not by hue alone.
+  for (const fg of ['text', 'muted', 'accent', 'accent2', 'danger'] as const) assert.ok(contrast(colors[fg], colors.pageShade) >= 4.5, fg);
 });
 
 test('touch and navigation sizes follow spec', () => {

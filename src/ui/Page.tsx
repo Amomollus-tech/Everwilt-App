@@ -4,12 +4,13 @@ import { book, colors, shell } from '../theme';
 import { useOrnamentsVisible } from './ornaments';
 
 /**
- * The parchment page (owner-approved C15 materials, C14 geometry): stitched binding on the left,
+ * The parchment page (C14 geometry; the owner-approved darker C parchment, re-toned from the C15
+ * masters by scripts/parchment_c.py): stitched binding on the left,
  * paper in the middle, page edge on the right, on the dark outer frame. The texture is fixed behind
  * the native scroll content and clipped to the viewport; it is tiled, never stretched vertically.
  * Purely decorative and hidden from accessibility. With ornaments off (large fonts, narrow screens)
- * the page is flat paper edge to edge. Content keeps its own solid backing (cards); the tile's
- * darkest tone is covered by the contrast tests (colors.pageShade).
+ * the page is flat paper edge to edge. Cards, buttons and chips keep their own solid backing; the
+ * tile's darkest content tone is read from the PNG by the contrast tests (colors.pageShade).
  */
 const PAPER = require('../../assets/everwilt/interior/paper.png');
 const BINDING = require('../../assets/everwilt/interior/binding.png');

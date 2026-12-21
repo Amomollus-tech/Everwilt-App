@@ -29,7 +29,7 @@ function Field({ label, value, onChange, multiline }: { label: string; value: st
     <View style={{ gap: space.xxs }}>
       <Text style={s.label}>{label}</Text>
       <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} multiline={multiline} autoCapitalize={label.includes('address') ? 'none' : 'sentences'}
-        style={[s.input, multiline && { minHeight: 120, textAlignVertical: 'top' }]} placeholderTextColor={colors.muted} />
+        style={[s.input, multiline && { minHeight: 120, textAlignVertical: 'top' }]} placeholderTextColor={colors.placeholder} />
     </View>
   );
 }
@@ -77,7 +77,7 @@ export function LibraryScreen() {
         <Action label="Add entry" onPress={() => { setNotice(''); setView({ kind: 'edit', entry: null }); }} />
         <Action label="Manage tags" onPress={() => setView({ kind: 'tags' })} />
       </View>
-      <TextInput accessibilityLabel="Search library" placeholder="Search" placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} style={s.input} />
+      <TextInput accessibilityLabel="Search library" placeholder="Search" placeholderTextColor={colors.placeholder} value={query} onChangeText={setQuery} style={s.input} />
       {tags.length ? (
         <View style={s.chips}>
           {tags.map(t => <Chip key={t.id} label={t.label} a11y={`Filter by tag ${t.label}`} selected={tagFilter.includes(t.id)} onPress={() => setTagFilter(f => (f.includes(t.id) ? f.filter(x => x !== t.id) : [...f, t.id]))} />)}
@@ -308,9 +308,9 @@ function ManageTags({ onBack }: { onBack: () => void }) {
 const s = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   label: { color: colors.text, ...font.button },
-  input: { minHeight: minTouch, color: colors.text, ...font.body, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, backgroundColor: colors.bg },
+  input: { minHeight: minTouch, color: colors.text, ...font.body, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, backgroundColor: colors.field },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive },
+  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive, backgroundColor: colors.panel },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   chipText: { color: colors.text, ...font.button },
   chipTextOn: { color: colors.onAccent },

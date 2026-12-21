@@ -193,7 +193,7 @@ function Seg({ label, selected, onPress }: { label: string; selected: boolean; o
 
 const s = StyleSheet.create({
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignItems: 'center' },
-  seg: { minHeight: minTouch, paddingHorizontal: space.md, justifyContent: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive },
+  seg: { minHeight: minTouch, paddingHorizontal: space.md, justifyContent: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive, backgroundColor: colors.panel },
   segOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   segText: { color: colors.text, ...font.button },
   segTextOn: { color: colors.onAccent },

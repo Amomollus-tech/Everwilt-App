@@ -286,7 +286,7 @@ const s = StyleSheet.create({
   bpmBox: { alignItems: 'center', minWidth: 72 },
   bpm: { color: colors.accent, ...font.stat },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive },
+  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive, backgroundColor: colors.panel },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   chipText: { color: colors.text, ...font.button },
   chipTextOn: { color: colors.onAccent },

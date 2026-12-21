@@ -64,7 +64,7 @@ function Field({ label, value, onChange, keyboard, placeholder, multiline }: { l
   return (
     <View style={{ gap: space.xxs }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={colors.muted}
+      <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType={keyboard ?? 'default'} placeholder={placeholder} placeholderTextColor={colors.placeholder}
         multiline={multiline} style={[s.input, multiline && { minHeight: 96, textAlignVertical: 'top' }]} />
     </View>
   );
@@ -242,9 +242,9 @@ export function EventEditor({ title, initial, displayTz, onSave, onCancel, onDel
 
 const s = StyleSheet.create({
   label: { color: colors.text, ...font.button },
-  input: { minHeight: minTouch, color: colors.text, ...font.body, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, backgroundColor: colors.bg },
+  input: { minHeight: minTouch, color: colors.text, ...font.body, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, backgroundColor: colors.field },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive },
+  chip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: space.sm, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderInteractive, backgroundColor: colors.panel },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.focus },
   chipText: { color: colors.text, ...font.button },
   chipTextOn: { color: colors.onAccent },

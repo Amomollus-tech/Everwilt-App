@@ -1,30 +1,37 @@
 /**
  * Design tokens.
  *
- * `colors` is the parchment interior (ChatGPT C14 palette, C15 materials; owner-approved 2026-12-21,
- * PR #1 "C15 — Owner decisions"): ink on paper for every screen's content. `shell` is the dark frame
- * around the book (header, chapter tabs, the outer margin, the Wiltglass glass), keeping the APP03
- * dark values (ChatGPT C1) with the C14 outer colour. tests/shell.test.ts enforces WCAG contrast for
- * both, including text on the darkest tone of the paper texture.
+ * `colors` is the parchment interior: the owner-approved darker C parchment (PR #1, 2026-12-21,
+ * assets/everwilt/grimoire/PARCHMENT_C_REVISION.md), which supersedes the lighter C15-A palette.
+ * The page is deep sepia/walnut, so dark ink on it only reaches WCAG AA when the ink is near black:
+ * every text colour that can sit on the bare page is a near-black ink, and hierarchy comes from size
+ * and weight. Cards and buttons are toasted tan (not cream). `shell` is the dark frame around the book
+ * (header, chapter tabs, the outer margin, the Wiltglass glass, the opening overlay).
+ * tests/shell.test.ts enforces WCAG contrast for both, including text on the darkest tone of the
+ * actual paper tile, which it reads from the PNG.
  */
 export const colors = {
-  /** Flat paper: page fallback (ornaments off) and field backgrounds. */
-  bg: '#F5E7CC',
-  /** Solid backing for cards, so live text never sits on texture. */
-  panel: '#F7EBD3',
+  /** Flat page: the paper tile's median tone (ornaments-off fallback). */
+  bg: '#B0764B',
+  /** Solid backing for cards, buttons and chips. */
+  panel: '#C99D70',
   /** Pressed state. */
-  elevated: '#EAD9BA',
-  text: '#38251F',
-  muted: '#68483A',
-  accent: '#642B39',
-  accent2: '#2F5B3C',
-  border: '#805832',
-  borderInteractive: '#805832',
-  danger: '#9A2A22',
-  focus: '#3A1620',
-  onAccent: '#F5E7CC',
-  /** Not a fill: the darkest tone in the C15 paper tile's content area (225,201,170), for contrast checks of text set directly on the page. */
-  pageShade: '#E1C9AA',
+  elevated: '#B8885C',
+  /** Text fields: a lighter writing surface, so placeholders can be told from typed text. */
+  field: '#D9B68C',
+  /** Placeholder text, only ever on `field`. */
+  placeholder: '#5A3A26',
+  text: '#0E0603',
+  muted: '#1A0C06',
+  accent: '#1E0509',
+  accent2: '#031208',
+  border: '#4A2817',
+  borderInteractive: '#4A2817',
+  danger: '#220604',
+  focus: '#1A0509',
+  onAccent: '#F3E2C6',
+  /** Not a fill: the darkest tone in the paper tile's content area (scripts/parchment_c.py), for contrast checks of text set directly on the page. */
+  pageShade: '#A86E45',
 } as const;
 
 /** The dark frame around the page (APP03 values; outer is C14's). */
@@ -78,6 +85,8 @@ export const textPairs: ReadonlyArray<{ fg: keyof typeof colors; bg: keyof typeo
   { fg: 'danger', bg: 'bg', min: 4.5 },
   { fg: 'danger', bg: 'panel', min: 4.5 },
   { fg: 'onAccent', bg: 'accent', min: 4.5 },
+  { fg: 'text', bg: 'field', min: 4.5 },
+  { fg: 'placeholder', bg: 'field', min: 4.5 },
   // Text set straight on the textured page (headings, notes outside cards).
   { fg: 'text', bg: 'pageShade', min: 4.5 },
   { fg: 'muted', bg: 'pageShade', min: 4.5 },
@@ -106,6 +115,9 @@ export const uiPairs: ReadonlyArray<{ fg: keyof typeof colors; bg: keyof typeof 
   { fg: 'focus', bg: 'panel', min: 3 },
   { fg: 'borderInteractive', bg: 'pageShade', min: 3 },
   { fg: 'borderInteractive', bg: 'elevated', min: 3 },
+  { fg: 'borderInteractive', bg: 'field', min: 3 },
+  // A selected chip is a dark fill on the page or a card: it must stand out by lightness, not hue.
+  { fg: 'accent', bg: 'pageShade', min: 3 },
 ];
 
 function channel(hex: string, i: number): number {

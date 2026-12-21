@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { colors, font, minTouch } from '../theme';
+import { font, minTouch, shell } from '../theme';
 import type { OpeningMode } from '../openingMode';
 
 /**
@@ -150,10 +150,11 @@ export function OpeningSequence({ mode, onDone }: { mode: OpeningMode; onDone: (
 }
 
 const s = StyleSheet.create({
-  overlay: { backgroundColor: '#24141B', zIndex: 10, elevation: 10 },
+  overlay: { backgroundColor: shell.outer, zIndex: 10, elevation: 10 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // G21 #1/#2: Skip has its own row, so the book is sized above it and they never overlap.
   skipRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 24 },
   skip: { minHeight: minTouch, minWidth: minTouch, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  skipText: { color: colors.muted, ...font.button },
+  // The Skip button sits on the dark overlay, not the page: shell colours (it was paper ink, ~2:1).
+  skipText: { color: shell.muted, ...font.button },
 });
