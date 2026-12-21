@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, font, minTouch } from '../theme';
+import type { OpeningMode } from '../openingMode';
 
 /**
  * The grimoire opens (ChatGPT C12/C12b contract, Grok G20 test plan).
@@ -39,7 +40,7 @@ export function shouldPlayOpening(): boolean {
   return !playedThisProcess;
 }
 
-export function OpeningSequence({ onDone }: { onDone: () => void }) {
+export function OpeningSequence({ mode, onDone }: { mode: OpeningMode; onDone: () => void }) {
   // G21 #1: size from the space the book actually gets (inside the safe area, above the
   // Skip row), not the raw window. Until measured, the window is a safe upper bound.
   const win = useWindowDimensions();
@@ -76,7 +77,12 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let live = true;
     void Promise.all([AccessibilityInfo.isReduceMotionEnabled(), AccessibilityInfo.isScreenReaderEnabled()])
-      .then(([rm, sr]) => { if (live && (rm || sr)) finish(rm ? 'skipped: reduced motion' : 'skipped: screen reader'); })
+      // 'always' (owner setting) plays even when the phone's animations are off; a screen reader still skips it.
+      .then(([rm, sr]) => {
+        if (!live) return;
+        if (sr) finish('skipped: screen reader');
+        else if (rm && mode !== 'always') finish('skipped: reduced motion (phone animations are off)');
+      })
       .catch(() => undefined);
     const budget = setTimeout(() => { if (live && !startedRef.current) finish('skipped: art not ready'); }, DECODE_BUDGET_MS);
     // Leaving the screen mid-way never resumes the sequence (G20 #5).

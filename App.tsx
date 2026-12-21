@@ -23,6 +23,7 @@ import { RecoveryConflictError, RecoveryInProgressError } from './src/recovery';
 import { clearLockAfterRestore, DEFAULT_TIMEOUT, lockStatus, shouldRelock, type LockTimeout } from './src/lock/lock';
 import { ForgotLock, LockScreen } from './src/screens/LockScreen';
 import { OpeningSequence, shouldPlayOpening } from './src/screens/OpeningSequence';
+import { loadOpeningMode, type OpeningMode } from './src/openingMode';
 import { getDatabase } from './src/storage';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
@@ -36,6 +37,7 @@ function Screen() {
   // restore screen itself mid-result (the emulator caught that).
   const restoredInSub = useRef(false);
   const [opening, setOpening] = useState(shouldPlayOpening);
+  const [openingMode, setOpeningMode] = useState<OpeningMode | null>(null);
   useEffect(() => { setTabVisits(v => v + 1); }, [tab]);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState('');
@@ -77,6 +79,8 @@ function Screen() {
       const st = await storageStatus();
       const lb = await lastBackupAt();
       const ls = await lockStatus(await getDatabase());
+      const om = await loadOpeningMode(await getDatabase()).catch(() => 'follow' as const);
+      if (alive.current) setOpeningMode(om);
       if (alive.current) {
         setLockOn(ls.enabled); setLockTimeoutState(ls.timeoutS);
         if (firstLockCheck.current && ls.enabled) setLocked(true); // same render batch as the data below
@@ -176,7 +180,7 @@ function Screen() {
   const ornaments = useOrnamentsVisible();
   const cover = locked || !lockKnown;
   // The grimoire opens once per process, only once nothing is covered (the lock always wins).
-  const openingNow = opening && !cover;
+  const openingNow = opening && !cover && openingMode !== null && openingMode !== 'off';
   // Until the first unlock there is nothing to preserve, so nothing is rendered behind the lock at all.
   // After that, covered screens stay mounted (drafts, pickers, audio) but are taken out of layout.
   if (!cover) everUnlocked.current = true;
@@ -242,7 +246,7 @@ function Screen() {
       </View>
       </View>
       ) : null}
-      {openingNow ? <OpeningSequence onDone={() => setOpening(false)} /> : null}
+      {openingNow ? <OpeningSequence mode={openingMode ?? 'follow'} onDone={() => setOpening(false)} /> : null}
       {cover ? (
         <View style={styles.cover} accessibilityViewIsModal>
           <View style={styles.header}>

@@ -620,6 +620,38 @@ def opening():
         for k in scales:
             adb("shell", "settings", "put", "global", k, "0")
 
+
+def opening_setting():
+    """Owner setting: Always plays even with the phone's animations off (CI default); Off never plays."""
+    def logs():
+        return adb("logcat", "-d", "-s", "ReactNativeJS:I", check=False)
+
+    def cold():
+        adb("shell", "am", "force-stop", PKG)
+        adb("logcat", "-c", check=False)
+        launch()
+        wait_for(desc="Calendar", timeout=40)
+
+    def choose(label):
+        tap(wait_for(desc="Settings"))
+        tap(scroll_to(desc=f"Book opening {label}", max_swipes=12))
+        time.sleep(0.5)
+
+    step("opening setting: Always plays with phone animations off")
+    choose("always")
+    cold()
+    if "[everwilt] opening started" not in logs():
+        raise AssertionError("Book opening 'Always' did not play with animations off")
+    step("opening setting: Off never plays")
+    choose("off")
+    cold()
+    time.sleep(1)
+    if "[everwilt] opening" in logs():
+        raise AssertionError("Book opening 'Off' still ran")
+    step("opening setting: back to Follow phone")
+    choose("follow phone")
+    tap(wait_for(desc="Dashboard"))
+
 def check_no_crash():
     log = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in log and "FATAL EXCEPTION" in log:
@@ -723,6 +755,7 @@ def main():
     wiltglass()
     app_lock()
     opening()
+    opening_setting()
     seed_media()
 
     step("back button on Dashboard leaves the app")

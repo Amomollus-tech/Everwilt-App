@@ -7,6 +7,7 @@ import { defaults, move, toggle, type Preferences } from '../preferences';
 import { widgetInfo } from '../widgets';
 import { copy } from '../backupCopy';
 import { openingResult } from './OpeningSequence';
+import { OpeningSetting } from './OpeningSetting';
 import { Action, Card, styles, SectionHeading } from '../ui/components';
 
 export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, openBackup, openRestore, lockChanged }: { prefs: Preferences; busy: boolean; storageLine: string; lastBackup: string | null; update: (next: Preferences) => void; openBackup: () => void; openRestore: () => void; lockChanged: (enabled: boolean, timeoutS: LockTimeout) => void }) {
@@ -41,6 +42,10 @@ export function SettingsScreen({ prefs, busy, storageLine, lastBackup, update, o
         <ReminderSetting />
       </Card>
       <AppLockCard onChanged={lockChanged} />
+      <Card>
+        <SectionHeading plain>Book opening</SectionHeading>
+        <OpeningSetting />
+      </Card>
       <Card>
         <SectionHeading plain>Test notes</SectionHeading>
         <Text style={styles.text}>{`Book opening: ${openingResult()}`}</Text>
