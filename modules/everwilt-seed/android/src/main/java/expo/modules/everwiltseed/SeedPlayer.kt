@@ -51,6 +51,30 @@ class SeedPlayer(private val context: Context) {
     return p
   }
 
+  /** Playlist queue (owner, 2026-12-21): [ids] are library entry ids, reported back as the current track. */
+  fun playQueue(uris: List<Uri>, ids: List<String>, startIndex: Int) {
+    require(uris.isNotEmpty() && uris.size == ids.size && uris.size <= MAX_QUEUE) { "bad-queue" }
+    require(uris.all { it.scheme == "content" }) { "content-uri-only" }
+    require(startIndex in uris.indices) { "bad-start" }
+    val p = ensure()
+    lastError = null
+    lastStop = "playing"
+    p.setMediaItems(uris.indices.map { MediaItem.Builder().setUri(uris[it]).setMediaId(ids[it]).build() }, startIndex, 0L)
+    p.prepare()
+    p.playWhenReady = true
+  }
+
+  fun next() { player?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
+
+  /** Restarts the track if it has played a few seconds, otherwise goes to the previous one (Media3 default). */
+  fun previous() { player?.seekToPrevious() }
+
+  fun setShuffle(on: Boolean) { ensure().shuffleModeEnabled = on }
+
+  fun setRepeat(mode: String) {
+    ensure().repeatMode = when (mode) { "one" -> Player.REPEAT_MODE_ONE; "all" -> Player.REPEAT_MODE_ALL; else -> Player.REPEAT_MODE_OFF }
+  }
+
   fun play(uri: Uri) {
     require(uri.scheme == "content") { "content-uri-only" }
     val p = ensure()
@@ -91,8 +115,14 @@ class SeedPlayer(private val context: Context) {
       "lastStop" to lastStop,
       "error" to lastError,
       "volume" to volume.toDouble(),
+      "currentId" to p?.currentMediaItem?.mediaId?.takeIf { it.isNotEmpty() },
+      "index" to (p?.currentMediaItemIndex ?: 0),
+      "count" to (p?.mediaItemCount ?: 0),
+      "shuffle" to (p?.shuffleModeEnabled ?: false),
+      "repeat" to when (p?.repeatMode) { Player.REPEAT_MODE_ONE -> "one"; Player.REPEAT_MODE_ALL -> "all"; else -> "off" },
+      "hasNext" to (p?.hasNextMediaItem() ?: false),
     )
   }
 
-  companion object { const val TAG = "EverwiltSeed" }
+  companion object { const val TAG = "EverwiltSeed"; const val MAX_QUEUE = 1000 }
 }

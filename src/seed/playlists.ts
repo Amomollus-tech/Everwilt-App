@@ -168,3 +168,15 @@ export async function replacePlaylists(tx: SqlDatabase, p: PlaylistExport): Prom
   for (const r of p.playlists) await tx.run(`INSERT INTO seed_playlists (${PLAYLIST_COLS.join(', ')}) VALUES (?, ?, ?, ?, ?)`, ...PLAYLIST_COLS.map(c => r[c]));
   for (const r of p.entries) await tx.run(`INSERT INTO seed_playlist_entries (${PLAYLIST_ENTRY_COLS.join(', ')}) VALUES (?, ?, ?)`, ...PLAYLIST_ENTRY_COLS.map(c => r[c]));
 }
+
+/** The playlist's tracks that can play on this phone now, in order, for the native queue. */
+export async function playableQueue(db: SqlDatabase, playlistId: string): Promise<{ entries: { tree: string; doc: string; id: string }[]; skipped: number }> {
+  const rows = await db.getAll<{ item_id: string; tree_uri: string | null; document_id: string | null; available: number | null }>(
+    `SELECT e.item_id, sb.tree_uri, ib.document_id, ib.available
+     FROM seed_playlist_entries e
+     LEFT JOIN seed_item_bindings ib ON ib.item_id = e.item_id
+     LEFT JOIN seed_source_bindings sb ON sb.source_id = ib.source_id
+     WHERE e.playlist_id = ? ORDER BY e.position`, playlistId);
+  const entries = rows.filter(r => r.available === 1 && r.tree_uri && r.document_id).map(r => ({ tree: r.tree_uri!, doc: r.document_id!, id: r.item_id }));
+  return { entries, skipped: rows.length - entries.length };
+}

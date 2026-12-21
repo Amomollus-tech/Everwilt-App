@@ -15,8 +15,19 @@ type Native = {
   playerState(): Promise<SeedPlayerState>;
   /** Music volume, 0–1 (practice balance). Kept for later plays. */
   setVolume(v: number): Promise<void>;
+  /** Playlist queue: each track's folder must be a granted Seed folder. `id` is the library entry id. */
+  playQueue(entries: { tree: string; doc: string; id: string }[], startIndex: number): Promise<void>;
+  next(): Promise<void>;
+  previous(): Promise<void>;
+  setShuffle(on: boolean): Promise<void>;
+  setRepeat(mode: RepeatMode): Promise<void>;
 };
-export type SeedPlayerState = { playing: boolean; suppressed?: boolean; positionMs?: number; durationMs?: number; lastStop: string; error?: string | null };
+export type RepeatMode = 'off' | 'all' | 'one';
+export type SeedPlayerState = {
+  playing: boolean; suppressed?: boolean; positionMs?: number; durationMs?: number; lastStop: string; error?: string | null;
+  /** Queue (playlists): current library entry id, position, and modes. */
+  currentId?: string | null; index?: number; count?: number; shuffle?: boolean; repeat?: RepeatMode; hasNext?: boolean;
+};
 
 export function playerStatus(s: SeedPlayerState): string {
   if (s.playing) return 'Playing';

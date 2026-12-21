@@ -11,6 +11,8 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
 
 /**
  * Blighted Seed spike (ChatGPT C11 slice 1): read-only Storage Access Framework.
@@ -20,6 +22,12 @@ import expo.modules.kotlin.modules.ModuleDefinition
  *   backup folder) belong to other features and are never listed or released here.
  * - Logs carry counts and codes only, never names or URIs.
  */
+class QueueEntry : Record {
+  @Field val tree: String = ""
+  @Field val doc: String = ""
+  @Field val id: String = ""
+}
+
 class EverwiltSeedModule : Module() {
   private var pending: Promise? = null
   private var player: SeedPlayer? = null
@@ -96,6 +104,19 @@ class EverwiltSeedModule : Module() {
       requireSeedGrant(tree)
       player().play(DocumentsContract.buildDocumentUriUsingTree(tree, documentId))
     }.runOnQueue(Queues.MAIN)
+
+    // Playlist queue: every track must come from a persisted read-only Seed folder grant.
+    AsyncFunction("playQueue") { entries: List<QueueEntry>, startIndex: Int ->
+      require(entries.isNotEmpty() && entries.size <= SeedPlayer.MAX_QUEUE) { "bad-queue" }
+      val trees = entries.map { Uri.parse(it.tree) }
+      trees.distinct().forEach { requireSeedGrant(it) }
+      val uris = entries.indices.map { DocumentsContract.buildDocumentUriUsingTree(trees[it], entries[it].doc) }
+      player().playQueue(uris, entries.map { it.id }, startIndex)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("next") { -> player?.next(); Unit }.runOnQueue(Queues.MAIN)
+    AsyncFunction("previous") { -> player?.previous(); Unit }.runOnQueue(Queues.MAIN)
+    AsyncFunction("setShuffle") { on: Boolean -> player().setShuffle(on) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("setRepeat") { mode: String -> player().setRepeat(mode) }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("stopPlayback") { reason: String -> player?.stop(if (reason == "app-background") reason else "stopped"); Unit }.runOnQueue(Queues.MAIN)
 

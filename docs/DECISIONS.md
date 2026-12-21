@@ -203,3 +203,11 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - The practice balance has two halves: the existing click volume, and a new music volume (Media3 `player.volume`, 0–100% in tenths), applied while practice is on; the music plays at full volume when practice is off. Stored in app_meta `practice_mode`, device-only.
 - Off (default) keeps the G15 behavior: either player starting takes the audio from the other.
 - Limitation: in mix mode, other apps' music also keeps playing under the click (no focus request). This is intended for practice. Untested on a real phone call; the emulator checks the mix path only.
+
+## D-SEED-PL-1: Blighted Seed playlists (owner, 2026-12-21)
+- Owner picked playlists as the next build. Schema v7 adds `seed_playlists` and `seed_playlist_entries` (playlist_id, position, item_id). The same entry may appear more than once. Moves renumber 0..n-1.
+- Removing a library entry or folder removes its tracks from every playlist. Deleting a playlist never touches entries or files.
+- Backup records v6 carry playlists, with strict validation: exact keys, canonical names, unique positions, and every track pointing at an entry in the same backup. A v5-or-older backup warns, then restores with no playlists.
+- Limits: 200 playlists, 1,000 tracks per playlist, 20,000 tracks in total, all inside the shared records budget.
+- Playback is a Media3 queue (`playQueue`). Each track's folder must be a granted read-only Seed folder. Next/previous, shuffle and repeat (off/all/one) are supported, and the current track is reported by library entry id. Tracks not available on this phone are skipped, with a count. If any queued entry is removed or becomes unavailable, playback stops.
+- Not yet: collections, renaming in the UI (the store supports it), drag reordering (Up/Down for now), search and paging.

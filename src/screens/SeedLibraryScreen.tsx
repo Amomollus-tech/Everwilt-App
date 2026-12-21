@@ -2,7 +2,9 @@ import * as Crypto from 'expo-crypto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { RecordsBudgetError } from '../budget';
-import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type SeedPlayerState } from '../seed/seed';
+import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type RepeatMode, type SeedPlayerState } from '../seed/seed';
+import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
+import { PlaylistsCard } from './SeedPlaylists';
 import {
   addSource, commitScan, disconnectSource, listItems, listSources, playable, reconnectSource, removeItem, removeSource, SeedLimitError, SeedValidationError, sourceUri,
   type LibraryItem, type ScanCommit, type SourceRow,
@@ -21,6 +23,10 @@ type Source = SourceRow & { connected: boolean; items: number };
 const SHOW_PER_FOLDER = 100;
 /** The entry last started in this app session; the native player outlives this screen. */
 let sessionPlayingId: string | null = null;
+/** Library entry ids in the playing playlist queue, or null for a single track. */
+let sessionQueue: string[] | null = null;
+const REPEAT_NEXT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
+const REPEAT_LABEL: Record<RepeatMode, string> = { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' };
 const now = () => new Date().toISOString();
 
 function scanSummary(c: ScanCommit): string {
@@ -41,7 +47,12 @@ export function SeedLibraryScreen() {
   const [problem, setProblem] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<{ kind: 'entry'; item: LibraryItem } | { kind: 'folder'; source: Source } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: 'entry'; item: LibraryItem } | { kind: 'folder'; source: Source } | { kind: 'playlist'; playlist: PlaylistSummary } | null>(null);
+  const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
+  const [openPl, setOpenPl] = useState<{ id: string; tracks: PlaylistTrack[] } | null>(null);
+  const openRef = useRef<string | null>(null);
+  openRef.current = openPl?.id ?? null;
+  const [adding, setAdding] = useState<LibraryItem | null>(null);
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
   const [playingId, setPlayingIdState] = useState<string | null>(sessionPlayingId);
   const setPlayingId = (id: string | null) => { sessionPlayingId = id; setPlayingIdState(id); };
@@ -55,9 +66,14 @@ export function SeedLibraryScreen() {
       setSources(await listSources(db));
       const list = await listItems(db);
       setItems(list);
+      setPlaylists(await listPlaylists(db));
+      const oid = openRef.current;
+      if (oid) setOpenPl({ id: oid, tracks: await playlistTracks(db, oid) });
       // Never keep playing an entry that was removed or is no longer available (Grok G18 5.2, C11).
       const pid = playingRef.current;
-      if (pid && seed && !list.some(i => i.id === pid && i.available)) {
+      const gone = (id: string) => !list.some(i => i.id === id && i.available);
+      if (seed && ((pid && gone(pid)) || (sessionQueue && sessionQueue.some(gone)))) {
+        sessionQueue = null;
         await seed.stopPlayback('stopped').catch(() => undefined);
         setPlayingId(null); setPlayer(null);
         setStatus('Playback stopped: that entry is no longer available.');
@@ -72,7 +88,10 @@ export function SeedLibraryScreen() {
     if (!seed || !playingId) return;
     const native = seed;
     const id = setInterval(() => {
-      void native.playerState().then(n => setPlayer(p => (p && p.playing === n.playing && p.suppressed === n.suppressed && p.lastStop === n.lastStop ? p : n))).catch(() => undefined);
+      void native.playerState().then(n => {
+        setPlayer(p => (p && p.playing === n.playing && p.suppressed === n.suppressed && p.lastStop === n.lastStop && p.currentId === n.currentId && p.shuffle === n.shuffle && p.repeat === n.repeat && p.index === n.index ? p : n));
+        if (sessionQueue && n.currentId && n.currentId !== sessionPlayingId) setPlayingId(n.currentId);
+      }).catch(() => undefined);
     }, 500);
     return () => clearInterval(id);
   }, [playingId]);
@@ -126,14 +145,82 @@ export function SeedLibraryScreen() {
     const pr = await loadPractice(await getDatabase()).catch(() => null);
     await seed!.setVolume(pr?.on ? pr.musicVolume : 1).catch(() => undefined);
     await seed!.play(p.treeUri, p.documentId);
+    sessionQueue = null;
     setPlayingId(it.id);
     setPlayer(await seed!.playerState());
   });
 
-  const stop = () => run(async () => { await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
+  const playPlaylist = (id: string, shuffle: boolean) => run(async () => {
+    const db = await getDatabase();
+    const q = await playableQueue(db, id);
+    if (!q.entries.length) throw new SeedValidationError('Nothing in this playlist can play on this phone. Reconnect its folders first.');
+    const pr = await loadPractice(db).catch(() => null);
+    await seed!.setVolume(pr?.on ? pr.musicVolume : 1).catch(() => undefined);
+    await seed!.setShuffle(shuffle);
+    const start = shuffle ? Math.floor(Math.random() * q.entries.length) : 0;
+    await seed!.playQueue(q.entries, start);
+    sessionQueue = q.entries.map(e => e.id);
+    setPlayingId(q.entries[start]!.id);
+    setPlayer(await seed!.playerState());
+    if (q.skipped) return `${q.skipped} track${q.skipped === 1 ? ' is' : 's are'} not available on this phone and will be skipped.`;
+  });
+
+  const transport = (fn: () => Promise<void>) => run(async () => { await fn(); setPlayer(await seed!.playerState()); });
+
+  const createPl = async (name: string): Promise<boolean> => {
+    let ok = false;
+    await run(async () => { await createPlaylist(await getDatabase(), Crypto.randomUUID(), name, now()); ok = true; return 'Playlist created.'; });
+    return ok;
+  };
+
+  const togglePl = (id: string) => run(async () => {
+    if (openRef.current === id) { setOpenPl(null); return; }
+    setOpenPl({ id, tracks: await playlistTracks(await getDatabase(), id) });
+  });
+
+  const stop = () => run(async () => { sessionQueue = null; await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
 
   if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
   if (sources === null) return <Text accessibilityLiveRegion="polite" style={ui.muted}>{problem || 'Loading your media library…'}</Text>;
+
+  if (confirm?.kind === 'playlist') {
+    const pl = confirm.playlist;
+    return (
+      <Card>
+        <SectionHeading plain>{`Delete the playlist “${pl.name}”?`}</SectionHeading>
+        <Text style={ui.muted}>Only the playlist goes. Its tracks stay in your library and the files stay where they are.</Text>
+        <View style={ui.actions}>
+          <Action label="Delete" a11yLabel="Confirm delete playlist" disabled={busy} onPress={() => void run(async () => {
+            await deletePlaylist(await getDatabase(), pl.id);
+            if (openRef.current === pl.id) setOpenPl(null);
+            setConfirm(null);
+            return 'Playlist deleted.';
+          })} />
+          <Action label="Cancel" disabled={busy} onPress={() => setConfirm(null)} />
+        </View>
+      </Card>
+    );
+  }
+
+  if (adding) {
+    const title = adding.title ?? adding.filename;
+    return (
+      <Card>
+        <SectionHeading plain>{`Add “${title}” to a playlist`}</SectionHeading>
+        {playlists.length === 0 ? <Text style={ui.muted}>Create a playlist first, in the Playlists section.</Text> : null}
+        <View style={ui.actions}>
+          {playlists.map(p => (
+            <Action key={p.id} label={p.name} a11yLabel={`Add ${title} to ${p.name}`} disabled={busy} onPress={() => void run(async () => {
+              await addToPlaylist(await getDatabase(), p.id, adding.id, now());
+              setAdding(null);
+              return `Added to “${p.name}”.`;
+            })} />
+          ))}
+          <Action label="Cancel" disabled={busy} onPress={() => setAdding(null)} />
+        </View>
+      </Card>
+    );
+  }
 
   if (confirm) {
     const entry = confirm.kind === 'entry';
@@ -166,8 +253,28 @@ export function SeedLibraryScreen() {
           <SectionHeading>Now playing</SectionHeading>
           <Text style={ui.text}>{playingItem.title ?? playingItem.filename}</Text>
           <Text accessibilityLiveRegion="polite" style={ui.muted}>{playerStatus(player)}</Text>
-          {player.playing ? <Action label="Stop" a11yLabel="Stop playback" disabled={busy} onPress={() => void stop()} /> : null}
+          {sessionQueue && (player.count ?? 0) > 1 ? <Text style={ui.muted}>{`Track ${(player.index ?? 0) + 1} of ${player.count}`}</Text> : null}
+          <View style={ui.actions}>
+            {player.playing ? <Action label="Stop" a11yLabel="Stop playback" disabled={busy} onPress={() => void stop()} /> : null}
+            {sessionQueue && (player.count ?? 0) > 1 ? (
+              <>
+                <Action label="Previous" a11yLabel="Previous track" disabled={busy} onPress={() => void transport(() => seed!.previous())} />
+                <Action label="Next" a11yLabel="Next track" disabled={busy || !player.hasNext} onPress={() => void transport(() => seed!.next())} />
+                <Action label={player.shuffle ? 'Shuffle on' : 'Shuffle off'} a11yLabel={player.shuffle ? 'Turn shuffle off' : 'Turn shuffle on'} disabled={busy} onPress={() => void transport(() => seed!.setShuffle(!player.shuffle))} />
+                <Action label={REPEAT_LABEL[player.repeat ?? 'off']} a11yLabel={`${REPEAT_LABEL[player.repeat ?? 'off']}, change`} disabled={busy} onPress={() => void transport(() => seed!.setRepeat(REPEAT_NEXT[player.repeat ?? 'off']))} />
+              </>
+            ) : null}
+          </View>
         </Card>
+      ) : null}
+      {sources.length > 0 ? (
+        <PlaylistsCard playlists={playlists} open={openPl} busy={busy}
+          onCreate={createPl}
+          onPlay={(id, sh) => void playPlaylist(id, sh)}
+          onToggleOpen={id => void togglePl(id)}
+          onMove={(id, from, to) => void run(async () => { await moveInPlaylist(await getDatabase(), id, from, to, now()); })}
+          onRemoveTrack={(id, pos) => void run(async () => { await removeFromPlaylist(await getDatabase(), id, pos, now()); return 'Removed from the playlist.'; })}
+          onDelete={pl => setConfirm({ kind: 'playlist', playlist: pl })} />
       ) : null}
       {sources.length === 0 ? (
         <Card ornate>
@@ -205,6 +312,7 @@ export function SeedLibraryScreen() {
                 </View>
                 <View style={ui.actions}>
                   {it.available ? <Action label="Play" a11yLabel={`Play ${it.title ?? it.filename}`} disabled={busy} onPress={() => void play(it)} /> : null}
+                  <Action label="Add to playlist" a11yLabel={`Add ${it.title ?? it.filename} to playlist`} disabled={busy} onPress={() => setAdding(it)} />
                   <Action label="Remove" a11yLabel={`Remove ${it.title ?? it.filename}`} disabled={busy} onPress={() => setConfirm({ kind: 'entry', item: it })} />
                 </View>
               </View>
