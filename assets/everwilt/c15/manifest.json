@@ -1,0 +1,76 @@
+{
+  "assignment": "C15",
+  "status": "richer parchment design candidate; owner visual review and Claude integration pending",
+  "baseline": "4bddac0f8e76092774d7dc2a2600d9a0192e4703",
+  "geometry": "C14 retained; 3x density; existing C14 caps/rail tabs unchanged",
+  "layers": [
+    {
+      "file": "paper-tile@3x.png",
+      "pixelSize": [
+        876,
+        576
+      ],
+      "nominalDp": [
+        292,
+        192
+      ],
+      "bytes": 505459,
+      "blobSha": "ff9df68dccd8c8e90a9ec4895fb9c25bb0479911",
+      "placement": "pageBody, full width, tile vertically at 192 dp; no baked text"
+    },
+    {
+      "file": "binding-tile@3x.png",
+      "pixelSize": [
+        36,
+        144
+      ],
+      "nominalDp": [
+        12,
+        48
+      ],
+      "bytes": 5600,
+      "blobSha": "cd766c7b7db2563c9a35eff6dbb9f993fdd7debe",
+      "placement": "left gutter, 12 dp wide, tile vertically every 48 dp"
+    },
+    {
+      "file": "page-edge-tile@3x.png",
+      "pixelSize": [
+        24,
+        144
+      ],
+      "nominalDp": [
+        8,
+        48
+      ],
+      "bytes": 3872,
+      "blobSha": "5782c0fc0a8fc7259cadee9eb97a2cd1db14f0d8",
+      "placement": "rail-facing page edge, 8 dp wide, tile vertically every 48 dp"
+    }
+  ],
+  "palette": {
+    "paperFallback": "#F5E7CC",
+    "ink": "#38251F",
+    "secondary": "#68483A",
+    "heading": "#642B39"
+  },
+  "rules": [
+    "Keep existing native controls and solid backing for all text/control surfaces. No new layout or navigation changes.",
+    "Texture is decorative; disable at ornaments-off or use solid paper fallback. Do not stretch vertically; preserve aspect of grain and clip the repeat to viewport.",
+    "No dark stain beneath live text; verify composited contrast, including margins.",
+    "C14 caps and tab art remain separate and unchanged."
+  ],
+  "verification": {
+    "generated": "Original deterministic indexed PNGs, periodic vertical low-frequency grain and mottling, PNG CRC and Adler-32 generated; content-area palette extrema recorded",
+    "paperContentPaletteMin": [
+      225,
+      201,
+      170
+    ],
+    "paperContentPaletteMax": [
+      249,
+      234,
+      207
+    ],
+    "pending": "Independent PNG decode, tile repeat inspection, composite at 320–480 dp, font scaling, Android device, C14 first-page transition, TalkBack; no build or runtime claim"
+  }
+}
