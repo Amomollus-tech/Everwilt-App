@@ -3,8 +3,8 @@ name: Android preview checks
 # Commit statuses from push runs still appear on the PR.
 on:
   push:
-    # Every push: quick checks only. A push to app/preview (or a manual run) also builds,
-    # runs the emulator suite and, only if everything passes, publishes the APK as a prerelease.
+    # Every code push builds and runs the emulator suite. A push to app/preview also publishes
+    # the APK as a prerelease, only if everything passes.
     branches: [main, 'app/**']
   workflow_dispatch:
 permissions:
@@ -67,10 +67,9 @@ jobs:
     # Native compile of an unsigned-for-distribution preview: the release build
     # type is signed with the auto-generated Android debug key. Not for sharing.
     needs: checks
-    # Free-minutes budget (owner: no paid services): the ~40 min build + emulator suite runs only
-    # when publishing a test build (app/preview) or on manual dispatch. Every other push runs
-    # the quick checks job only (typecheck, unit tests, ~1 min).
-    if: github.ref == 'refs/heads/app/preview' || github.event_name == 'workflow_dispatch'
+    # The repo is public, so standard runners are free: build and run the emulator suite on every
+    # code push. ChatGPT's asset-only branches (app/chatgpt/*) run the quick checks only.
+    if: ${{ !startsWith(github.ref, 'refs/heads/app/chatgpt/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
