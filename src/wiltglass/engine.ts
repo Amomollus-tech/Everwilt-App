@@ -20,6 +20,8 @@ type Native = {
   setTone(t: string): void; setVolume(v: number): void;
   /** Switches practice mode; a running session restarts on a fresh beat. */
   setMix(v: boolean): void;
+  /** Practice mode: pause the click because the music lost the audio (only 'music-focus-lost'). */
+  pauseFor(reason: 'music-focus-lost'): void;
   getState(): EngineState;
 };
 

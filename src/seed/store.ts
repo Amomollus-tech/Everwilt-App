@@ -33,6 +33,13 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 
+/** G22 #7: digits in the right places is not enough; the date must exist and round-trip. */
+export function isIsoUtc(v: unknown): v is string {
+  if (typeof v !== 'string' || !ISO_UTC.test(v)) return false;
+  const ms = Date.parse(v);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 19) === v.slice(0, 19);
+}
+
 export function cleanName(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   const t = v.normalize('NFC').trim();
@@ -155,10 +162,17 @@ export async function listSources(db: SqlDatabase): Promise<(SourceRow & { conne
   return rows.map(r => ({ ...r, connected: !!r.connected }));
 }
 
+/** Bumps every playlist that holds any of these entries (G22 #13), before their tracks are removed. */
+async function touchPlaylistsOf(tx: SqlDatabase, itemWhere: string, arg: string, nowIso: string): Promise<void> {
+  await tx.run(`UPDATE seed_playlists SET updated_at = ?, revision = revision + 1
+    WHERE id IN (SELECT DISTINCT playlist_id FROM seed_playlist_entries WHERE item_id IN (${itemWhere}))`, nowIso, arg);
+}
+
 /** "Remove this entry? The original file will stay where it is." */
-export async function removeItem(db: SqlDatabase, id: string): Promise<void> {
+export async function removeItem(db: SqlDatabase, id: string, nowIso = new Date().toISOString()): Promise<void> {
   await db.transaction(async tx => {
     await tx.run('DELETE FROM seed_item_bindings WHERE item_id = ?', id);
+    await touchPlaylistsOf(tx, 'SELECT ?', id, nowIso);
     await tx.run('DELETE FROM seed_playlist_entries WHERE item_id = ?', id); // gone from every playlist too
     await tx.run('DELETE FROM seed_items WHERE id = ?', id);
   });
@@ -175,10 +189,14 @@ export async function disconnectSource(db: SqlDatabase, sourceId: string): Promi
   return uri;
 }
 
-/** Remove a folder and all its library entries (files untouched). Returns the URI to release, if connected. */
-export async function removeSource(db: SqlDatabase, sourceId: string): Promise<string | null> {
-  const uri = await disconnectSource(db, sourceId);
+/** Remove a folder and all its library entries (files untouched), in one transaction (G22 #13). Returns the URI to release, if connected. */
+export async function removeSource(db: SqlDatabase, sourceId: string, nowIso = new Date().toISOString()): Promise<string | null> {
+  let uri: string | null = null;
   await db.transaction(async tx => {
+    uri = (await tx.getFirst<{ tree_uri: string }>('SELECT tree_uri FROM seed_source_bindings WHERE source_id = ?', sourceId))?.tree_uri ?? null;
+    await tx.run('DELETE FROM seed_item_bindings WHERE source_id = ?', sourceId);
+    await tx.run('DELETE FROM seed_source_bindings WHERE source_id = ?', sourceId);
+    await touchPlaylistsOf(tx, 'SELECT id FROM seed_items WHERE source_id = ?', sourceId, nowIso);
     await tx.run('DELETE FROM seed_playlist_entries WHERE item_id IN (SELECT id FROM seed_items WHERE source_id = ?)', sourceId);
     await tx.run('DELETE FROM seed_items WHERE source_id = ?', sourceId);
     await tx.run('DELETE FROM seed_sources WHERE id = ?', sourceId);
@@ -212,7 +230,7 @@ function exactKeys(o: Record<string, unknown>, cols: readonly string[], what: st
   if (k.length !== cols.length || !cols.every(c => c in o)) throw new SeedDataError(`${what} has unexpected fields`);
 }
 function stamps(o: Record<string, unknown>, what: string): void {
-  for (const c of ['created_at', 'updated_at']) if (typeof o[c] !== 'string' || !ISO_UTC.test(o[c] as string)) throw new SeedDataError(`Invalid ${what} timestamp`);
+  for (const c of ['created_at', 'updated_at']) if (!isIsoUtc(o[c])) throw new SeedDataError(`Invalid ${what} timestamp`);
   if (Date.parse(o.updated_at as string) < Date.parse(o.created_at as string)) throw new SeedDataError(`${what} updated before created`);
   if (!Number.isInteger(o.revision) || (o.revision as number) < 1 || (o.revision as number) > 1_000_000) throw new SeedDataError(`Invalid ${what} revision`);
 }
@@ -254,6 +272,7 @@ export function validateSeedExport(raw: unknown): SeedExport {
 export async function replaceSeed(tx: SqlDatabase, s: SeedExport): Promise<void> {
   await tx.run('DELETE FROM seed_item_bindings');
   await tx.run('DELETE FROM seed_source_bindings');
+  await tx.run('DELETE FROM seed_playlist_entries'); // G22 #9: never leave tracks pointing at removed entries
   await tx.run('DELETE FROM seed_items');
   await tx.run('DELETE FROM seed_sources');
   for (const r of s.sources) await tx.run(`INSERT INTO seed_sources (${SOURCE_COLS.join(', ')}) VALUES (${SOURCE_COLS.map(() => '?').join(', ')})`, ...SOURCE_COLS.map(c => r[c]));

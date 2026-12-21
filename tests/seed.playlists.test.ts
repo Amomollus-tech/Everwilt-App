@@ -76,3 +76,30 @@ test('export validation is strict', () => {
   assert.throws(() => validatePlaylistExport({ ...ok, entries: [{ ...ok.entries[0], position: -1 }] }, new Set(['i1'])));
   assert.throws(() => validatePlaylistExport({ ...ok, playlists: [{ ...ok.playlists[0], name: ' A' }] }, new Set(['i1'])));
 });
+
+test('G22: huge positions, impossible dates and missing playlists are refused', async () => {
+  const ok = { playlists: [{ id: 'p1', name: 'A', created_at: NOW, updated_at: NOW, revision: 1 }], entries: [{ playlist_id: 'p1', position: 0, item_id: 'i1' }] };
+  assert.throws(() => validatePlaylistExport({ ...ok, entries: [{ ...ok.entries[0], position: Number.MAX_SAFE_INTEGER }] }, new Set(['i1'])));
+  for (const bad of ['2026-99-99T99:99:99Z', '2026-02-30T00:00:00Z', '2026-02-31T00:00:00Z']) {
+    assert.throws(() => validatePlaylistExport({ ...ok, playlists: [{ ...ok.playlists[0], updated_at: bad }] }, new Set(['i1'])), bad);
+  }
+  const db = await fresh();
+  await assert.rejects(renamePlaylist(db, 'ghost', 'X', NOW), SeedValidationError);
+  await assert.rejects(createPlaylist(db, 'bad id!', 'X', NOW), SeedValidationError);
+});
+
+test('G22: removing an entry bumps the playlists that held it; replaceSeed clears playlist tracks', async () => {
+  const db = await fresh();
+  await library(db);
+  await createPlaylist(db, 'p1', 'A', NOW);
+  await addToPlaylist(db, 'p1', 'item1', NOW);
+  const before = (await listPlaylists(db))[0]!.revision;
+  const { removeItem, replaceSeed } = await import('../src/seed/store.ts');
+  await removeItem(db, 'item1', '2027-01-02T00:00:00.000Z');
+  const after = (await listPlaylists(db))[0]!;
+  assert.equal(after.revision, before + 1);
+  assert.equal(after.updated_at, '2027-01-02T00:00:00.000Z');
+  await addToPlaylist(db, 'p1', 'item2', NOW);
+  await db.transaction(tx => replaceSeed(tx, { sources: [], items: [] }));
+  assert.equal((await db.getFirst<{ n: number }>('SELECT count(*) AS n FROM seed_playlist_entries'))?.n, 0);
+});

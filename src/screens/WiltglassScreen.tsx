@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View, Image } from 'react-native';
+import { Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { getDatabase } from '../storage';
 import { engine, engineAvailable, type EngineState } from '../wiltglass/engine';
-import { clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONES, TRACE_LIGHTS, traceIndex, type InstrumentSettings } from '../wiltglass/model';
+import { beatView, clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONES, type BeatView, type InstrumentSettings } from '../wiltglass/model';
 import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwatchStart, stopwatchStop, stopwatchTick, tap as tapTempo, type StopwatchState } from '../wiltglass/timing';
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { colors, font, minTouch, radius, space } from '../theme';
@@ -22,6 +22,7 @@ function endReasonMessage(reason: string): string | null {
     case 'audio-error': case 'audio-stalled': return 'Stopped because the audio output stopped responding.';
     case 'audio-unavailable': return 'Audio output is not available right now.';
     case 'call': return 'Paused for a call. Press Resume when ready.';
+    case 'music-focus-lost': return 'Paused because another app took the audio from your music. Press Resume when ready.';
     case 'call-active': return "The instrument can't start during a call.";
     default: return null;
   }
@@ -37,20 +38,34 @@ const RHYTHM_GLYPHS: Record<string, number> = {
 const PEARL_OFF = require('../../assets/everwilt/trace/pearl-off.png');
 const PEARL_LIT = require('../../assets/everwilt/trace/pearl-lit.png');
 
-export function Trace({ lit, vertical, reducedMotion, beat }: { lit: number; vertical: boolean; reducedMotion: boolean; beat: number }) {
-  if (reducedMotion) {
-    return <View accessibilityLabel="Beat indicator" style={s.traceReduced}><Text style={s.bpm}>{beat >= 0 ? `Beat ${beat + 1}` : 'Ready'}</Text></View>;
-  }
+/**
+ * Beat indicator (C16 fix). One pearl per beat in the bar, the accent pearl larger, the current
+ * beat lit; dots under it are the rhythm's onsets inside this beat, lit as they are heard. Driven
+ * by the engine's playback head, so it follows tempo and rhythm changes. Discrete changes only,
+ * so it stays on with reduced motion (it's the timing display, not decoration).
+ */
+export function Trace({ v, vertical }: { v: BeatView; vertical: boolean }) {
+  const label = v.lit >= 0 && v.accented ? `Beat ${v.lit + 1} of ${v.pearls}` : 'Beat indicator';
   return (
-    <View accessibilityLabel="Seven-light beat trace" style={[s.trace, vertical && s.traceVertical]}>
-      {Array.from({ length: TRACE_LIGHTS }, (_, i) => <Image key={i} source={i === lit ? PEARL_LIT : PEARL_OFF} style={s.light} accessible={false} importantForAccessibility="no" fadeDuration={0} />)}
+    <View accessibilityLabel={label} style={s.traceWrap}>
+      <View style={[s.trace, vertical && s.traceVertical]}>
+        {Array.from({ length: v.pearls }, (_, i) => {
+          const size = v.accented && i === 0 ? 32 : 24;
+          return <Image key={i} source={i === v.lit ? PEARL_LIT : PEARL_OFF} style={{ width: size, height: size }} accessible={false} importantForAccessibility="no" fadeDuration={0} />;
+        })}
+      </View>
+      <View style={s.subs}>
+        {Array.from({ length: Math.max(v.subs, 1) }, (_, i) => (
+          <View key={i} style={[s.subDot, v.subs > 0 && i <= v.sub && v.sub >= 0 && (i === v.sub ? s.subDotNow : s.subDotDone), v.subs === 0 && s.subDotHidden]} />
+        ))}
+      </View>
     </View>
   );
 }
 
 /** Only this small component re-renders at frame rate, and only while playing. */
-function LiveTrace({ vertical, reducedMotion, active }: { vertical: boolean; reducedMotion: boolean; active: boolean }) {
-  const [view, setView] = useState({ lit: 0, beat: -1 });
+function LiveTrace({ vertical, active, beatsPerBar, rhythm }: { vertical: boolean; active: boolean; beatsPerBar: number; rhythm: InstrumentSettings['rhythm'] }) {
+  const [pos, setPos] = useState({ beat: -1, phase: 0, bpb: beatsPerBar });
   useEffect(() => {
     const eng = engine;
     if (!eng || !active) return;
@@ -58,34 +73,32 @@ function LiveTrace({ vertical, reducedMotion, active }: { vertical: boolean; red
     const tick = () => {
       try {
         const st = eng.getState();
-        const lit = traceIndex(st.beat, st.phase);
-        setView(v => (v.lit === lit && v.beat === st.beat ? v : { lit, beat: st.beat }));
+        // The engine's own beats-per-bar (applied at its cycle boundary), so pearls match the accent heard.
+        setPos({ beat: st.beat, phase: st.phase, bpb: st.beatsPerBar ?? beatsPerBar });
       } catch { /* keep last frame */ }
       timer = setTimeout(tick, 33);
     };
     tick();
     return () => { if (timer) clearTimeout(timer); };
-  }, [active]);
+  }, [active, beatsPerBar]);
+  const r = rhythmSpec(rhythm);
   // C13: all lights dark when not playing (no frozen last frame).
-  return <Trace lit={active ? view.lit : -1} vertical={vertical} reducedMotion={reducedMotion} beat={active ? view.beat : -1} />;
+  const v = beatView(active ? pos.beat : -1, pos.phase, active ? pos.bpb : beatsPerBar, r.pattern, r.cycleBeats);
+  return <Trace v={v} vertical={vertical} />;
 }
 
 export function WiltglassScreen({ onClose }: { onClose: () => void }) {
   const [settings, setSettings] = useState<InstrumentSettings>(DEFAULT_SETTINGS);
   const [state, setState] = useState<Pick<EngineState, 'running' | 'paused' | 'beat' | 'activeMs' | 'primaryCount' | 'subdivisionCount' | 'underruns' | 'endReason'>>({ running: false, paused: false, beat: -1, activeMs: 0, primaryCount: 0, subdivisionCount: 0, underruns: 0, endReason: 'none' });
-  const [reducedMotion, setReducedMotion] = useState(false);
   const [problem, setProblem] = useState('');
   const tapper = useRef(initialTap());
   const loaded = useRef(false);
 
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion).catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
     void (async () => {
       try { setSettings(await loadInstrumentSettings(await getDatabase())); } catch { /* defaults */ }
       loaded.current = true;
     })();
-    return () => sub.remove();
   }, []);
 
   // Persist the last configuration (debounced by React batching; tiny row).
@@ -157,7 +170,8 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     setProblem('');
     try { engine!.resume(); } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setProblem(endReasonMessage(msg.includes('audio-focus-denied') ? 'audio-focus-denied' : '') ?? 'The instrument could not resume.');
+      const code = ['audio-focus-denied', 'call-active', 'audio-unavailable'].find(c => msg.includes(c)) ?? '';
+      setProblem(endReasonMessage(code) ?? 'The instrument could not resume.');
     }
   };
 
@@ -179,7 +193,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     <>
       <Card ornate>
         <SectionHeading>Digital Wiltglass</SectionHeading>
-        <LiveTrace vertical={settings.traceOrientation === 'vertical'} reducedMotion={reducedMotion} active={state.running && !state.paused} />
+        <LiveTrace vertical={settings.traceOrientation === 'vertical'} active={state.running && !state.paused} beatsPerBar={settings.beatsPerBar} rhythm={settings.rhythm} />
         <View style={s.tempoRow}>
           <Action label="−10" a11yLabel="Tempo down 10" onPress={() => bump(-10)} />
           <Action label="−1" a11yLabel="Tempo down 1" onPress={() => bump(-1)} />
@@ -259,8 +273,13 @@ function Stopwatch() {
 
 const s = StyleSheet.create({
   trace: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md, paddingHorizontal: space.xs },
-  traceVertical: { flexDirection: 'column', height: 220, alignSelf: 'center' },
-  traceReduced: { alignItems: 'center', paddingVertical: space.md },
+  traceVertical: { flexDirection: 'column', alignSelf: 'center', gap: space.sm },
+  traceWrap: { alignItems: 'stretch' },
+  subs: { flexDirection: 'row', justifyContent: 'center', gap: space.xs, paddingBottom: space.sm, minHeight: 18 },
+  subDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: colors.muted },
+  subDotDone: { backgroundColor: colors.muted },
+  subDotNow: { backgroundColor: colors.accent, borderColor: colors.accent },
+  subDotHidden: { opacity: 0 },
   light: { width: 22, height: 22 },
   tempoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xxs },
   bpmBox: { alignItems: 'center', minWidth: 72 },

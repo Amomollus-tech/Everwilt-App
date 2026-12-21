@@ -112,12 +112,23 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
 
   /** Switches practice mode. A running session restarts on a fresh beat so its focus matches. */
   fun setMix(v: Boolean) = synchronized(control) {
-    val running = synchronized(lock) { mix = v; current }
+    val running = synchronized(lock) { current }
+    // G22 #5: refuse before touching the running session.
+    if (running != null && running.mix != v && v && callActive()) throw WiltglassStartException("call-active")
+    synchronized(lock) { mix = v }
     if (running == null || running.mix == v) return@synchronized
     endCurrent("mix-changed", keepPaused = true)
     synchronized(lock) { scheduler?.rebase(0) }
     begin()
     synchronized(lock) { paused = false }
+  }
+
+  /** Practice mode: the music lost the audio to another app, so the click pauses too (G22 #1). */
+  fun pauseFor(reason: String) = synchronized(control) {
+    require(reason == "music-focus-lost") { "unknown reason" }
+    val s = synchronized(lock) { current } ?: return@synchronized
+    if (!s.mix) return@synchronized
+    endCurrent(reason, keepPaused = true)
   }
 
   fun stop(reason: String = "stopped") = synchronized(control) {
@@ -177,7 +188,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
       current = null
       if (s != null) activeMsBefore += SystemClock.elapsedRealtime() - s.startedAt
       paused = keepPaused && (s != null || paused)
-      lastEndReason = reason
+      if (s != null || !keepPaused) lastEndReason = reason // a late pause (call guard vs fail) never masks a failure
     }
     if (s == null) return
     s.cancelled = true
@@ -278,7 +289,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         var head = headOf(s, t)
         drainAudible(s, head)
         while (!s.cancelled && s.framesWritten - head > maxAhead) { Thread.sleep(2); head = headOf(s, t) }
-        if (s.mix) guardCall(s)
+        if (s.mix && guardCall(s)) break@outer // stop writing at once; the guard thread retires the session
         if (s.framesWritten - lastStatsAt >= sampleRate * 5L) {
           lastStatsAt = s.framesWritten
           Log.i(TAG, "stats gen=${s.gen} written=${s.framesWritten} head=$head underruns=${t.underrunCount}")
@@ -385,7 +396,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
 
   private fun callActive(): Boolean {
     val m = audioManager?.mode ?: return false
-    return m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION
+    // RINGTONE 1, IN_CALL 2, IN_COMMUNICATION 3, CALL_SCREENING 4 (API 30), CALL_REDIRECT 5 and COMMUNICATION_REDIRECT 6 (API 33).
+    return m in 1..6
   }
 
   /**
@@ -393,15 +405,21 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
    * pauses like a transient focus loss. Runs on the writer, so the stop happens on another thread
    * (endCurrent joins the writer).
    */
-  private fun guardCall(s: Session) {
+  private fun guardCall(s: Session): Boolean {
     val now = SystemClock.elapsedRealtime()
-    if (s.callGuardFired || now - s.lastCallCheck < 200) return
+    if (s.callGuardFired || now - s.lastCallCheck < 200) return false
     s.lastCallCheck = now
-    if (!callActive()) return
+    if (!callActive()) return false
+    try {
+      Thread({
+        synchronized(control) { if (synchronized(lock) { current } === s) endCurrent("call", keepPaused = true) }
+      }, "wiltglass-call-guard").start()
+    } catch (e: Throwable) {
+      Log.w(TAG, "call guard could not start: $e")
+      return false // try again on the next check
+    }
     s.callGuardFired = true
-    Thread({
-      synchronized(control) { if (current === s) endCurrent("call", keepPaused = true) }
-    }, "wiltglass-call-guard").start()
+    return true
   }
 
   private fun attributes() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()

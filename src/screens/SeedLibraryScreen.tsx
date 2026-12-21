@@ -5,6 +5,7 @@ import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type RepeatMode, type SeedPlayerState } from '../seed/seed';
 import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
 import { PlaylistsCard } from './SeedPlaylists';
+import { clearSeedSession, seedSession } from '../seed/session';
 import {
   addSource, commitScan, disconnectSource, listItems, listSources, playable, reconnectSource, removeItem, removeSource, SeedLimitError, SeedValidationError, sourceUri,
   type LibraryItem, type ScanCommit, type SourceRow,
@@ -21,10 +22,6 @@ const UNAVAILABLE = require('../../assets/everwilt/seed/unavailable-entry.png');
 
 type Source = SourceRow & { connected: boolean; items: number };
 const SHOW_PER_FOLDER = 100;
-/** The entry last started in this app session; the native player outlives this screen. */
-let sessionPlayingId: string | null = null;
-/** Library entry ids in the playing playlist queue, or null for a single track. */
-let sessionQueue: string[] | null = null;
 const REPEAT_NEXT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
 const REPEAT_LABEL: Record<RepeatMode, string> = { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' };
 const now = () => new Date().toISOString();
@@ -54,8 +51,8 @@ export function SeedLibraryScreen() {
   openRef.current = openPl?.id ?? null;
   const [adding, setAdding] = useState<LibraryItem | null>(null);
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
-  const [playingId, setPlayingIdState] = useState<string | null>(sessionPlayingId);
-  const setPlayingId = (id: string | null) => { sessionPlayingId = id; setPlayingIdState(id); };
+  const [playingId, setPlayingIdState] = useState<string | null>(seedSession.playingId);
+  const setPlayingId = (id: string | null) => { seedSession.playingId = id; setPlayingIdState(id); };
   const inFlight = useRef(false);
 
   const playingRef = useRef<string | null>(null);
@@ -72,8 +69,8 @@ export function SeedLibraryScreen() {
       // Never keep playing an entry that was removed or is no longer available (Grok G18 5.2, C11).
       const pid = playingRef.current;
       const gone = (id: string) => !list.some(i => i.id === id && i.available);
-      if (seed && ((pid && gone(pid)) || (sessionQueue && sessionQueue.some(gone)))) {
-        sessionQueue = null;
+      if (seed && ((pid && gone(pid)) || (seedSession.queue && seedSession.queue.some(gone)))) {
+        seedSession.queue = null; seedSession.playlistId = null;
         await seed.stopPlayback('stopped').catch(() => undefined);
         setPlayingId(null); setPlayer(null);
         setStatus('Playback stopped: that entry is no longer available.');
@@ -81,7 +78,7 @@ export function SeedLibraryScreen() {
     } catch { setProblem('Your media library could not be loaded. Nothing was changed.'); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
-  useEffect(() => { if (seed && sessionPlayingId) void seed.playerState().then(setPlayer).catch(() => undefined); }, []);
+  useEffect(() => { if (seed && seedSession.playingId) void seed.playerState().then(setPlayer).catch(() => undefined); }, []);
 
   // Player status: poll only while something has been played; re-render only on change.
   useEffect(() => {
@@ -89,8 +86,9 @@ export function SeedLibraryScreen() {
     const native = seed;
     const id = setInterval(() => {
       void native.playerState().then(n => {
-        setPlayer(p => (p && p.playing === n.playing && p.suppressed === n.suppressed && p.lastStop === n.lastStop && p.currentId === n.currentId && p.shuffle === n.shuffle && p.repeat === n.repeat && p.index === n.index ? p : n));
-        if (sessionQueue && n.currentId && n.currentId !== sessionPlayingId) setPlayingId(n.currentId);
+        setPlayer(p => (p && p.playing === n.playing && p.suppressed === n.suppressed && p.lastStop === n.lastStop && p.currentId === n.currentId && p.shuffle === n.shuffle && p.repeat === n.repeat && p.index === n.index && p.count === n.count && p.hasNext === n.hasNext ? p : n));
+        if (seedSession.queue && ((n.count ?? 0) === 0 || n.lastStop === 'ended' || n.lastStop === 'app-background')) { seedSession.queue = null; seedSession.playlistId = null; }
+        else if (seedSession.queue && n.currentId && n.currentId !== seedSession.playingId) setPlayingId(n.currentId);
       }).catch(() => undefined);
     }, 500);
     return () => clearInterval(id);
@@ -145,7 +143,7 @@ export function SeedLibraryScreen() {
     const pr = await loadPractice(await getDatabase()).catch(() => null);
     await seed!.setVolume(pr?.on ? pr.musicVolume : 1).catch(() => undefined);
     await seed!.play(p.treeUri, p.documentId);
-    sessionQueue = null;
+    seedSession.queue = null; seedSession.playlistId = null;
     setPlayingId(it.id);
     setPlayer(await seed!.playerState());
   });
@@ -159,11 +157,21 @@ export function SeedLibraryScreen() {
     await seed!.setShuffle(shuffle);
     const start = shuffle ? Math.floor(Math.random() * q.entries.length) : 0;
     await seed!.playQueue(q.entries, start);
-    sessionQueue = q.entries.map(e => e.id);
+    seedSession.queue = q.entries.map(e => e.id);
+    seedSession.playlistId = id;
     setPlayingId(q.entries[start]!.id);
     setPlayer(await seed!.playerState());
     if (q.skipped) return `${q.skipped} track${q.skipped === 1 ? ' is' : 's are'} not available on this phone and will be skipped.`;
   });
+
+  /** Changing the playlist that is playing stops it, so the queue never plays a stale order. */
+  const stopIfPlaying = async (playlistId: string): Promise<string | undefined> => {
+    if (seedSession.playlistId !== playlistId || !seed) return undefined;
+    clearSeedSession();
+    await seed.stopPlayback('stopped').catch(() => undefined);
+    setPlayingId(null); setPlayer(null);
+    return 'Playback stopped because that playlist changed. Press Play to hear the new order.';
+  };
 
   const transport = (fn: () => Promise<void>) => run(async () => { await fn(); setPlayer(await seed!.playerState()); });
 
@@ -178,7 +186,7 @@ export function SeedLibraryScreen() {
     setOpenPl({ id, tracks: await playlistTracks(await getDatabase(), id) });
   });
 
-  const stop = () => run(async () => { sessionQueue = null; await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
+  const stop = () => run(async () => { seedSession.queue = null; seedSession.playlistId = null; await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
 
   if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
   if (sources === null) return <Text accessibilityLiveRegion="polite" style={ui.muted}>{problem || 'Loading your media library…'}</Text>;
@@ -190,11 +198,11 @@ export function SeedLibraryScreen() {
         <SectionHeading plain>{`Delete the playlist “${pl.name}”?`}</SectionHeading>
         <Text style={ui.muted}>Only the playlist goes. Its tracks stay in your library and the files stay where they are.</Text>
         <View style={ui.actions}>
-          <Action label="Delete" a11yLabel="Confirm delete playlist" disabled={busy} onPress={() => void run(async () => {
+          <Action label="Delete" a11yLabel={`Confirm delete playlist ${pl.name}`} disabled={busy} onPress={() => void run(async () => {
             await deletePlaylist(await getDatabase(), pl.id);
             if (openRef.current === pl.id) setOpenPl(null);
             setConfirm(null);
-            return 'Playlist deleted.';
+            return (await stopIfPlaying(pl.id)) ? 'Playlist deleted. Playback stopped.' : 'Playlist deleted.';
           })} />
           <Action label="Cancel" disabled={busy} onPress={() => setConfirm(null)} />
         </View>
@@ -251,12 +259,12 @@ export function SeedLibraryScreen() {
       {player && playingItem ? (
         <Card ornate>
           <SectionHeading>Now playing</SectionHeading>
-          <Text style={ui.text}>{playingItem.title ?? playingItem.filename}</Text>
+          <Text accessibilityLiveRegion="polite" style={ui.text}>{playingItem.title ?? playingItem.filename}</Text>
           <Text accessibilityLiveRegion="polite" style={ui.muted}>{playerStatus(player)}</Text>
-          {sessionQueue && (player.count ?? 0) > 1 ? <Text style={ui.muted}>{`Track ${(player.index ?? 0) + 1} of ${player.count}`}</Text> : null}
+          {seedSession.queue && (player.count ?? 0) > 1 ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{player.shuffle ? `Shuffled · ${player.count} tracks` : `Track ${(player.index ?? 0) + 1} of ${player.count}`}</Text> : null}
           <View style={ui.actions}>
-            {player.playing ? <Action label="Stop" a11yLabel="Stop playback" disabled={busy} onPress={() => void stop()} /> : null}
-            {sessionQueue && (player.count ?? 0) > 1 ? (
+            {player.playing || player.suppressed || player.lastStop === 'playing' ? <Action label="Stop" a11yLabel="Stop playback" disabled={busy} onPress={() => void stop()} /> : null}
+            {seedSession.queue && (player.count ?? 0) > 1 ? (
               <>
                 <Action label="Previous" a11yLabel="Previous track" disabled={busy} onPress={() => void transport(() => seed!.previous())} />
                 <Action label="Next" a11yLabel="Next track" disabled={busy || !player.hasNext} onPress={() => void transport(() => seed!.next())} />
@@ -272,8 +280,8 @@ export function SeedLibraryScreen() {
           onCreate={createPl}
           onPlay={(id, sh) => void playPlaylist(id, sh)}
           onToggleOpen={id => void togglePl(id)}
-          onMove={(id, from, to) => void run(async () => { await moveInPlaylist(await getDatabase(), id, from, to, now()); })}
-          onRemoveTrack={(id, pos) => void run(async () => { await removeFromPlaylist(await getDatabase(), id, pos, now()); return 'Removed from the playlist.'; })}
+          onMove={(id, from, to) => void run(async () => { await moveInPlaylist(await getDatabase(), id, from, to, now()); return stopIfPlaying(id); })}
+          onRemoveTrack={(id, pos) => void run(async () => { await removeFromPlaylist(await getDatabase(), id, pos, now()); return (await stopIfPlaying(id)) ?? 'Removed from the playlist.'; })}
           onDelete={pl => setConfirm({ kind: 'playlist', playlist: pl })} />
       ) : null}
       {sources.length === 0 ? (

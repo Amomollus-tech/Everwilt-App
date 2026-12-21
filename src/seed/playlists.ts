@@ -6,11 +6,13 @@
  */
 import { assertWithinBudget } from '../budget.ts';
 import type { SqlDatabase } from '../db.ts';
-import { cleanName, SeedDataError, SeedLimitError, SeedValidationError } from './store.ts';
+import { cleanName, isIsoUtc, SeedDataError, SeedLimitError, SeedValidationError } from './store.ts';
 
 export const MAX_PLAYLISTS = 200;
 export const MAX_PER_PLAYLIST = 1_000;
 export const MAX_PLAYLIST_ENTRIES = 20_000;
+/** G22 #4: positions stay far below 2^53 so appends never overflow. */
+export const MAX_POSITION = 1_000_000_000;
 
 export type PlaylistRow = { id: string; name: string; created_at: string; updated_at: string; revision: number };
 export type PlaylistEntryRow = { playlist_id: string; position: number; item_id: string };
@@ -20,7 +22,6 @@ export type PlaylistTrack = { position: number; item_id: string; title: string; 
 
 export const PLAYLIST_COLS = ['id', 'name', 'created_at', 'updated_at', 'revision'] as const;
 export const PLAYLIST_ENTRY_COLS = ['playlist_id', 'position', 'item_id'] as const;
-const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 
 function nameOrThrow(raw: string): string {
@@ -31,6 +32,7 @@ function nameOrThrow(raw: string): string {
 
 export async function createPlaylist(db: SqlDatabase, id: string, rawName: string, nowIso: string): Promise<string> {
   const name = nameOrThrow(rawName);
+  if (!ID.test(id) || !isIsoUtc(nowIso)) throw new SeedValidationError('That playlist could not be created.');
   await db.transaction(async tx => {
     const n = (await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM seed_playlists'))?.n ?? 0;
     if (n >= MAX_PLAYLISTS) throw new SeedLimitError(`You can have up to ${MAX_PLAYLISTS} playlists.`);
@@ -43,6 +45,7 @@ export async function createPlaylist(db: SqlDatabase, id: string, rawName: strin
 export async function renamePlaylist(db: SqlDatabase, id: string, rawName: string, nowIso: string): Promise<void> {
   const name = nameOrThrow(rawName);
   await db.transaction(async tx => {
+    if (!(await tx.getFirst('SELECT 1 AS x FROM seed_playlists WHERE id = ?', id))) throw new SeedValidationError('That playlist no longer exists.');
     await tx.run('UPDATE seed_playlists SET name = ?, updated_at = ?, revision = revision + 1 WHERE id = ?', name, nowIso, id);
     await assertWithinBudget(tx);
   });
@@ -69,7 +72,9 @@ export async function addToPlaylist(db: SqlDatabase, playlistId: string, itemId:
     if ((r?.n ?? 0) >= MAX_PER_PLAYLIST) throw new SeedLimitError(`A playlist can hold up to ${MAX_PER_PLAYLIST} tracks.`);
     const total = (await tx.getFirst<{ n: number }>('SELECT count(*) AS n FROM seed_playlist_entries'))?.n ?? 0;
     if (total >= MAX_PLAYLIST_ENTRIES) throw new SeedLimitError('Your playlists are full. Remove some tracks first.');
-    await tx.run('INSERT INTO seed_playlist_entries (playlist_id, position, item_id) VALUES (?, ?, ?)', playlistId, (r?.top ?? -1) + 1, itemId);
+    let top = r?.top ?? -1;
+    if (top >= MAX_POSITION) { await renumber(tx, playlistId); top = (r?.n ?? 0) - 1; }
+    await tx.run('INSERT INTO seed_playlist_entries (playlist_id, position, item_id) VALUES (?, ?, ?)', playlistId, top + 1, itemId);
     await touch(tx, playlistId, nowIso);
     await assertWithinBudget(tx);
   });
@@ -79,6 +84,7 @@ export async function removeFromPlaylist(db: SqlDatabase, playlistId: string, po
   await db.transaction(async tx => {
     await tx.run('DELETE FROM seed_playlist_entries WHERE playlist_id = ? AND position = ?', playlistId, position);
     await touch(tx, playlistId, nowIso);
+    await assertWithinBudget(tx); // the timestamp can grow
   });
 }
 
@@ -93,7 +99,14 @@ export async function moveInPlaylist(db: SqlDatabase, playlistId: string, from: 
     await tx.run('DELETE FROM seed_playlist_entries WHERE playlist_id = ?', playlistId);
     for (let i = 0; i < order.length; i++) await tx.run('INSERT INTO seed_playlist_entries (playlist_id, position, item_id) VALUES (?, ?, ?)', playlistId, i, order[i]);
     await touch(tx, playlistId, nowIso);
+    await assertWithinBudget(tx); // G22 #10
   });
+}
+
+async function renumber(tx: SqlDatabase, playlistId: string): Promise<void> {
+  const rows = await tx.getAll<{ item_id: string }>('SELECT item_id FROM seed_playlist_entries WHERE playlist_id = ? ORDER BY position', playlistId);
+  await tx.run('DELETE FROM seed_playlist_entries WHERE playlist_id = ?', playlistId);
+  for (let i = 0; i < rows.length; i++) await tx.run('INSERT INTO seed_playlist_entries (playlist_id, position, item_id) VALUES (?, ?, ?)', playlistId, i, rows[i]!.item_id);
 }
 
 export async function listPlaylists(db: SqlDatabase): Promise<PlaylistSummary[]> {
@@ -138,7 +151,7 @@ export function validatePlaylistExport(raw: unknown, itemIds: ReadonlySet<string
     exactKeys(p, PLAYLIST_COLS, 'Playlist');
     if (typeof p.id !== 'string' || !ID.test(p.id) || ids.has(p.id)) throw new SeedDataError('Duplicate or invalid playlist id');
     if (cleanName(p.name) !== p.name) throw new SeedDataError('Invalid playlist name');
-    for (const c of ['created_at', 'updated_at']) if (typeof p[c] !== 'string' || !ISO_UTC.test(p[c] as string)) throw new SeedDataError('Invalid playlist timestamp');
+    for (const c of ['created_at', 'updated_at']) if (!isIsoUtc(p[c])) throw new SeedDataError('Invalid playlist timestamp');
     if (Date.parse(p.updated_at as string) < Date.parse(p.created_at as string)) throw new SeedDataError('Playlist updated before created');
     if (!Number.isInteger(p.revision) || (p.revision as number) < 1 || (p.revision as number) > 1_000_000) throw new SeedDataError('Invalid playlist revision');
     ids.add(p.id);
@@ -150,7 +163,7 @@ export function validatePlaylistExport(raw: unknown, itemIds: ReadonlySet<string
     exactKeys(e, PLAYLIST_ENTRY_COLS, 'Playlist track');
     if (typeof e.playlist_id !== 'string' || !ids.has(e.playlist_id)) throw new SeedDataError('Playlist track refers to a missing playlist');
     if (typeof e.item_id !== 'string' || !itemIds.has(e.item_id)) throw new SeedDataError('Playlist track refers to a missing entry');
-    if (!Number.isSafeInteger(e.position) || (e.position as number) < 0) throw new SeedDataError('Invalid playlist position');
+    if (!Number.isSafeInteger(e.position) || (e.position as number) < 0 || (e.position as number) > MAX_POSITION) throw new SeedDataError('Invalid playlist position');
     const key = `${e.playlist_id}\u0000${e.position}`;
     if (seen.has(key)) throw new SeedDataError('Duplicate playlist position');
     seen.add(key);

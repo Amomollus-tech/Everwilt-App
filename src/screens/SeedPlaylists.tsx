@@ -48,9 +48,9 @@ export function PlaylistsCard(props: {
               <View key={`${t.position}`} style={{ gap: 2, paddingLeft: 8 }}>
                 <Text style={ui.text}>{`${i + 1}. ${t.title}${t.available ? '' : ' · not available on this phone'}`}</Text>
                 <View style={ui.actions}>
-                  {i > 0 ? <Action label="Up" a11yLabel={`Move ${t.title} up`} disabled={busy} onPress={() => props.onMove(p.id, i, i - 1)} /> : null}
-                  {i < open!.tracks.length - 1 ? <Action label="Down" a11yLabel={`Move ${t.title} down`} disabled={busy} onPress={() => props.onMove(p.id, i, i + 1)} /> : null}
-                  <Action label="Remove" a11yLabel={`Remove ${t.title} from ${p.name}`} disabled={busy} onPress={() => props.onRemoveTrack(p.id, t.position)} />
+                  {i > 0 ? <Action label="Up" a11yLabel={`Move track ${i + 1}, ${t.title}, up`} disabled={busy} onPress={() => props.onMove(p.id, i, i - 1)} /> : null}
+                  {i < open!.tracks.length - 1 ? <Action label="Down" a11yLabel={`Move track ${i + 1}, ${t.title}, down`} disabled={busy} onPress={() => props.onMove(p.id, i, i + 1)} /> : null}
+                  <Action label="Remove" a11yLabel={`Remove track ${i + 1}, ${t.title}, from ${p.name}`} disabled={busy} onPress={() => props.onRemoveTrack(p.id, t.position)} />
                 </View>
               </View>
             )) : null}

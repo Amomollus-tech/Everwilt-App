@@ -108,6 +108,7 @@ class EverwiltSeedModule : Module() {
     // Playlist queue: every track must come from a persisted read-only Seed folder grant.
     AsyncFunction("playQueue") { entries: List<QueueEntry>, startIndex: Int ->
       require(entries.isNotEmpty() && entries.size <= SeedPlayer.MAX_QUEUE) { "bad-queue" }
+      require(entries.all { it.doc.isNotBlank() && it.id.isNotBlank() }) { "bad-queue" }
       val trees = entries.map { Uri.parse(it.tree) }
       trees.distinct().forEach { requireSeedGrant(it) }
       val uris = entries.indices.map { DocumentsContract.buildDocumentUriUsingTree(trees[it], entries[it].doc) }
@@ -136,7 +137,8 @@ class EverwiltSeedModule : Module() {
 
   /** Only read-only tree grants this feature took; never another feature's write grant. */
   private fun requireSeedGrant(tree: Uri) {
-    val ok = resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && !it.isWritePermission }
+    val ok = DocumentsContract.isTreeUri(tree) &&
+      resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && !it.isWritePermission }
     if (!ok) throw IllegalArgumentException("not-a-seed-folder")
   }
 

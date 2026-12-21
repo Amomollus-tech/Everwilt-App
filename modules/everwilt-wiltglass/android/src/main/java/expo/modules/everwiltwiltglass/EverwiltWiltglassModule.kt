@@ -41,6 +41,7 @@ class EverwiltWiltglassModule : Module() {
     Function("setTone") { t: String -> engine().setTone(t) }
     Function("setVolume") { v: Double -> engine().setVolume(v.toFloat()) }
     Function("setMix") { v: Boolean -> engine().setMix(v) }
+    Function("pauseFor") { reason: String -> engine?.pauseFor(reason) ?: Unit }
     Function("getState") { engine().state() }
 
     OnDestroy { engine?.stop("app-closed") }

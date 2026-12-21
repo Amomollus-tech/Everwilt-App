@@ -64,10 +64,20 @@ class SeedPlayer(private val context: Context) {
     p.playWhenReady = true
   }
 
-  fun next() { player?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
+  fun next() { player?.let { if (it.hasNextMediaItem()) { it.seekToNextMediaItem(); recover(it) } } }
 
   /** Restarts the track if it has played a few seconds, otherwise goes to the previous one (Media3 default). */
-  fun previous() { player?.seekToPrevious() }
+  fun previous() { player?.let { it.seekToPrevious(); recover(it) } }
+
+  /** G22 #3: after a track failed the player sits idle; skipping must prepare and play again. */
+  private fun recover(p: ExoPlayer) {
+    if (p.playbackState == Player.STATE_IDLE || lastStop == "error") {
+      lastError = null
+      lastStop = "playing"
+      p.prepare()
+      p.playWhenReady = true
+    }
+  }
 
   fun setShuffle(on: Boolean) { ensure().shuffleModeEnabled = on }
 
@@ -80,6 +90,9 @@ class SeedPlayer(private val context: Context) {
     val p = ensure()
     lastError = null
     lastStop = "playing"
+    // G22 #2: a single track never inherits a playlist's repeat or shuffle.
+    p.repeatMode = Player.REPEAT_MODE_OFF
+    p.shuffleModeEnabled = false
     p.setMediaItem(MediaItem.fromUri(uri))
     p.prepare()
     p.playWhenReady = true

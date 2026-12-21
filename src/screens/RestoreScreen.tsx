@@ -3,6 +3,8 @@ import { Text, View } from 'react-native';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { compatibilityWarnings, containsSummary, copy, openErrorMessage, replacesWiltglass, seedRestoreNote, stopInstrumentFirst, wiltglassResetAfterRestore } from '../backupCopy';
 import { engine, instrumentActive, InstrumentPlayingError } from '../wiltglass/engine';
+import { seed } from '../seed/seed';
+import { clearSeedSession } from '../seed/session';
 import type { Snapshot } from '../backupData';
 import { openBackup, pickBackupFile, restoreIntoFreshDatabase, restoreSnapshot } from '../backupService';
 import { Action, Card, styles, SectionHeading } from '../ui/components';
@@ -65,6 +67,9 @@ export function RestoreScreen({ recovery, onClose, onRestored, onBackupFirst, se
     // Checked here for the message and again in the service (fails closed, G13 #3).
     if (instrumentActive()) { setProblem(stopInstrumentFirst); setBlockedByInstrument(true); return; }
     working.current = true;
+    // G22 #8: no Blighted Seed track keeps playing across a restore.
+    clearSeedSession();
+    await seed?.stopPlayback('stopped').catch(() => undefined);
     setProblem(''); setBlockedByInstrument(false);
     setStage('restoring');
     setBusy(true);

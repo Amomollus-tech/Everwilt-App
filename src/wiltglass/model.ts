@@ -110,3 +110,33 @@ export function formatElapsed(ms: number): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
 }
+
+export type BeatView = {
+  /** Pearls to draw: one per beat in the bar (one when there are no bars). */
+  pearls: number;
+  /** Lit pearl, or -1 when nothing is playing (or a lone pearl between flashes). */
+  lit: number;
+  /** True when the pearl at index 0 is the bar's accent (beats per bar > 0). */
+  accented: boolean;
+  /** Sounding onsets inside the current beat, and which one was heard last (-1 if none yet). */
+  subs: number;
+  sub: number;
+};
+
+/**
+ * C16 fix: the timing indicator follows the engine's audible beat (head position), not a sweep.
+ * Pearl = beat in the bar (beat 0 of a bar is the accent, as the engine counts it); dots = the
+ * rhythm's onsets inside this beat, the last one heard lit. Pure, so it's unit-tested.
+ */
+export function beatView(beat: number, phase: number, beatsPerBar: number, offsets: readonly number[], cycleBeats: number): BeatView {
+  const bars = beatsPerBar > 0;
+  const pearls = bars ? beatsPerBar : 1;
+  if (beat < 0) return { pearls, lit: -1, accented: bars, subs: 0, sub: -1 };
+  const p = Math.min(Math.max(phase, 0), 0.999999);
+  const lit = bars ? beat % beatsPerBar : p < 0.5 ? 0 : -1;
+  const at = beat % Math.max(1, cycleBeats);
+  const local = offsets.filter(o => Math.floor(o + 1e-9) === at).map(o => o - at).sort((a, b) => a - b);
+  let sub = -1;
+  local.forEach((o, i) => { if (o <= p + 1e-9) sub = i; });
+  return { pearls, lit, accented: bars, subs: local.length, sub };
+}

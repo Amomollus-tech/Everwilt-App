@@ -211,3 +211,25 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - Limits: 200 playlists, 1,000 tracks per playlist, 20,000 tracks in total, all inside the shared records budget.
 - Playback is a Media3 queue (`playQueue`). Each track's folder must be a granted read-only Seed folder. Next/previous, shuffle and repeat (off/all/one) are supported, and the current track is reported by library entry id. Tracks not available on this phone are skipped, with a count. If any queued entry is removed or becomes unavailable, playback stops.
 - Not yet: collections, renaming in the UI (the store supports it), drag reordering (Up/Down for now), search and paging.
+
+## D-WG-VIS-1: beat indicator rebuilt (C16 defect, 2026-12-21)
+- The owner reported the Wiltglass visualizer as not working. Source diagnosis found two causes:
+  1. With reduced motion on (likely on the owner's phone, given the book opening also never played), the lights were replaced by "Beat N", where N was the engine's running beat count ("Beat 57"), not the beat in the bar.
+  2. The 7-light ping-pong sweep never showed which beat of the bar was sounding, the accent, or subdivisions.
+- The replacement has one pearl per beat in the bar, a larger accent pearl, and the current beat lit, with dots for the rhythm's onsets inside the beat lit as heard. It is driven by the engine's playback head (`beat`, `phase`, engine-reported `beatsPerBar`), so it follows tempo and rhythm changes. It has discrete changes only, so it stays on under reduced motion. `beatView()` is pure and unit-tested (bars, no bars, offbeat, sixteenths, two-beat R7).
+- Not verified on a device or emulator yet: GitHub Actions is blocked by the account's billing.
+
+## D-G22: Grok G22 fixes (2026-12-21)
+- #1: an owner decision is pending. Default: in practice mode, when the music loses the audio to another app (focus loss, or suppressed), an app-level watcher pauses the click (`pauseFor('music-focus-lost')`). Call detection now covers modes 1–6 (screening and redirect included).
+- #2: `play()` resets repeat and shuffle.
+- #3: next/previous re-prepare after a failed track.
+- #4: playlist positions are capped at 1e9, and appends renumber if needed.
+- #5: `setMix` refuses before ending the session during a call; the copy now says what happened; resume maps `call-active` and `audio-unavailable`.
+- #6: the call guard reads `current` under lock, stops writing at once, latches only after the thread starts, and a late pause never masks a failure reason.
+- #7: timestamps must be real dates that round-trip (`isIsoUtc`).
+- #8: `seedSession` is shared and cleared on background, on restore (which also stops Seed), and on queue end; editing or deleting the playing playlist stops it; the poller compares count and hasNext.
+- #9: `replaceSeed` clears playlist tracks.
+- #10: move and remove check the budget.
+- #11: tree-URI check and non-blank queue fields; "Shuffled · N tracks" while shuffling.
+- #12: track-numbered labels, the playlist name in the delete confirm, live regions, Stop available while suppressed.
+- #13: removing an entry or folder bumps the playlists that held it; `removeSource` runs in one transaction; `createPlaylist` and `renamePlaylist` validate.

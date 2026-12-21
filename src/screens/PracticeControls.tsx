@@ -20,7 +20,17 @@ export function PracticeControls() {
     try {
       await savePractice(await getDatabase(), next);
       setP(next); setProblem('');
-      if (next.on !== p.on) { try { engine?.setMix(next.on); } catch { setProblem('Saved. It applies the next time you press Start.'); } }
+      if (next.on !== p.on) {
+        try { engine?.setMix(next.on); } catch (e) {
+          // G22 #5: say what actually happened to the running instrument.
+          const msg = e instanceof Error ? e.message : String(e);
+          let paused = false;
+          try { paused = !!engine?.getState().paused; } catch { /* unknown */ }
+          setProblem(msg.includes('call-active') ? "Saved. Can't switch during a call; it applies when you next press Start."
+            : paused ? 'Saved, but the instrument paused while switching. Press Resume when ready.'
+            : 'Saved. It applies the next time you press Start.');
+        }
+      }
       // Music volume is the practice balance: full volume when practice is off.
       const vol = (x: Practice) => (x.on ? x.musicVolume : 1);
       if (vol(next) !== vol(p)) await seed?.setVolume(vol(next)).catch(() => undefined);

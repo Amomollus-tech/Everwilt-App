@@ -575,7 +575,7 @@ def seed_media():
     tap(next_node_with_desc_prefix("Stop playback", swipes=6))
     scroll_to(text="Not playing.", up=True, max_swipes=6)
     tap(next_node_with_desc_prefix("Delete playlist Warmup", swipes=8))
-    tap(wait_for(desc="Confirm delete playlist"))
+    tap(wait_for(desc="Confirm delete playlist Warmup"))
     scroll_to(text="Playlist deleted.", up=True, max_swipes=8)
 
     step("seed (G16 #6): leaving the app stops playback")

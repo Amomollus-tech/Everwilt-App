@@ -1,5 +1,6 @@
 import { Ornament, useOrnamentsVisible } from './src/ui/ornaments';
 import { seed } from './src/seed/seed';
+import { engine } from './src/wiltglass/engine';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as ScreenCapture from 'expo-screen-capture';
@@ -24,6 +25,7 @@ import { clearLockAfterRestore, DEFAULT_TIMEOUT, lockStatus, shouldRelock, type 
 import { ForgotLock, LockScreen } from './src/screens/LockScreen';
 import { OpeningSequence, shouldPlayOpening } from './src/screens/OpeningSequence';
 import { loadOpeningMode, type OpeningMode } from './src/openingMode';
+import { clearSeedSession } from './src/seed/session';
 import { getDatabase } from './src/storage';
 import { colors, font, minTouch, navMinHeight, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
@@ -137,6 +139,25 @@ function Screen() {
   }, []);
 
   // Relock after the chosen time away. Measured on a monotonic clock.
+  // Practice mode (G22 #1, default pending the owner's call): the click holds no audio focus, so
+  // when another app takes the audio from the music, the click pauses too instead of playing over it.
+  useEffect(() => {
+    const eng = engine, native = seed;
+    if (!eng || !native) return;
+    let musicWasPlaying = false;
+    const id = setInterval(() => {
+      let st;
+      try { st = eng.getState(); } catch { return; }
+      if (!st.running || st.paused || !st.mix) { musicWasPlaying = false; return; }
+      void native.playerState().then(n => {
+        if (n.playing) { musicWasPlaying = true; return; }
+        if (musicWasPlaying && (n.lastStop === 'audio-focus-lost' || n.suppressed)) { try { eng.pauseFor('music-focus-lost'); } catch { /* engine reports */ } }
+        musicWasPlaying = false;
+      }).catch(() => undefined);
+    }, 500);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(() => {
     let awayAt: number | null = null;
     const now = () => globalThis.performance?.now?.() ?? Date.now();
@@ -145,7 +166,7 @@ function Screen() {
       if ((st === 'background' || st === 'inactive') && awayAt === null) awayAt = now();
       // No background media playback until the owner enables it (C11 D-SEED-7, Grok G16 #6).
       // The Wiltglass metronome is a separate, documented decision and keeps playing.
-      if (st === 'background') void seed?.stopPlayback('app-background').catch(() => undefined);
+      if (st === 'background') { clearSeedSession(); void seed?.stopPlayback('app-background').catch(() => undefined); }
       else if (st === 'active' && awayAt !== null) {
         const { on, timeoutS } = lockSettings.current;
         if (shouldRelock(on, timeoutS, now() - awayAt)) setLocked(true);
