@@ -1,4 +1,5 @@
 import { Ornament, useOrnamentsVisible } from './src/ui/ornaments';
+import { Page } from './src/ui/Page';
 import { seed } from './src/seed/seed';
 import { engine } from './src/wiltglass/engine';
 import React, { useEffect, useRef, useState } from 'react';
@@ -27,7 +28,7 @@ import { OpeningSequence, shouldPlayOpening } from './src/screens/OpeningSequenc
 import { loadOpeningMode, type OpeningMode } from './src/openingMode';
 import { clearSeedSession } from './src/seed/session';
 import { getDatabase } from './src/storage';
-import { colors, font, minTouch, navMinHeight, space } from './src/theme';
+import { colors, font, minTouch, navMinHeight, shell, space } from './src/theme';
 import { Action, Card, styles as ui } from './src/ui/components';
 
 function Screen() {
@@ -227,9 +228,10 @@ function Screen() {
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
           <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
-          <Text style={ui.muted}>Demonstration data only</Text>
+          <Text style={styles.headerNote}>Demonstration data only</Text>
         </View>
       </View>
+      <Page>
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.content}>
         {error && needsPrefs && !sub ? (
           <Card>
@@ -243,6 +245,7 @@ function Screen() {
         ) : null}
         <React.Fragment key={dataEpoch}>{body}</React.Fragment>
       </ScrollView>
+      </Page>
       <View accessibilityRole="tablist" style={styles.nav}>
         {ornaments ? <View style={styles.navFinial} pointerEvents="none"><Ornament name="tab" height={30} /></View> : null}
         {tabs.map(t => (
@@ -258,7 +261,7 @@ function Screen() {
             {/* Selection is carried by the gold bar, weight and accessibility state; the bloom only decorates it. */}
             {/* C12b chapter icons: decorative (the label is spoken); gold when selected. The bloom marks the selected chapter. */}
             <View style={styles.tabIconRow}>
-              <Image source={TAB_ICONS[t.id]} style={[styles.tabIcon, { tintColor: tab === t.id ? colors.accent : colors.muted }]} accessible={false} importantForAccessibility="no" fadeDuration={0} />
+              <Image source={TAB_ICONS[t.id]} style={[styles.tabIcon, { tintColor: tab === t.id ? shell.accent : shell.muted }]} accessible={false} importantForAccessibility="no" fadeDuration={0} />
               {ornaments && tab === t.id ? <Ornament name="bloom" height={14} style={styles.tabBloom} /> : null}
             </View>
             <Text style={[styles.tabText, tab === t.id && styles.tabTextSelected]}>{t.label}</Text>
@@ -273,6 +276,7 @@ function Screen() {
           <View style={styles.header}>
             <Text style={styles.eyebrow}>EVERWILT</Text>
           </View>
+          <Page>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {!lockKnown ? <ActivityIndicator accessibilityLabel="Opening Everwilt" color={colors.accent} />
               : forgot === 'explain' ? <ForgotLock onRestore={() => setForgot('restore')} onBack={() => setForgot(null)} />
@@ -291,6 +295,7 @@ function Screen() {
                   })()} />
               ) : <LockScreen onUnlocked={() => setLocked(false)} onForgot={() => setForgot('explain')} />}
           </ScrollView>
+          </Page>
         </View>
       ) : null}
     </SafeAreaView>
@@ -310,16 +315,18 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  // The dark frame around the book; the page itself is <Page> (C15 parchment).
+  screen: { flex: 1, backgroundColor: shell.outer },
   fill: { flex: 1 },
   hidden: { display: 'none' },
-  cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg },
+  cover: { ...StyleSheet.absoluteFillObject, backgroundColor: shell.outer },
   header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs, gap: space.xxs },
-  eyebrow: { color: colors.accent, ...font.eyebrow },
-  heading: { color: colors.text, ...font.title },
+  eyebrow: { color: shell.accent, ...font.eyebrow },
+  heading: { color: shell.text, ...font.title },
+  headerNote: { color: shell.muted, ...font.secondary },
   scroll: { flex: 1 },
   content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },
-  nav: { flexDirection: 'row', minHeight: navMinHeight, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.panel },
+  nav: { flexDirection: 'row', minHeight: navMinHeight, borderTopWidth: 1, borderColor: shell.border, backgroundColor: shell.nav },
   navFinial: { position: 'absolute', top: -22, left: 0, right: 0, alignItems: 'center' },
   tabBloom: { marginLeft: 2 },
   tabIconRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -328,10 +335,10 @@ const styles = StyleSheet.create({
   headerCorner: { marginLeft: -space.xs },
   headerText: { flex: 1, gap: space.xxs },
   tab: { flex: 1, minHeight: Math.max(minTouch, navMinHeight), alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxs, paddingVertical: space.xs },
-  tabPressed: { backgroundColor: colors.elevated },
+  tabPressed: { backgroundColor: shell.pressed },
   // Selected state is shown by a gold bar and heavier, brighter label, not colour alone.
   indicator: { position: 'absolute', top: 0, left: space.sm, right: space.sm, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: 'transparent' },
-  indicatorOn: { backgroundColor: colors.accent },
-  tabText: { color: colors.muted, ...font.nav, textAlign: 'center' },
-  tabTextSelected: { color: colors.text, fontWeight: '800' },
+  indicatorOn: { backgroundColor: shell.accent },
+  tabText: { color: shell.muted, ...font.nav, textAlign: 'center' },
+  tabTextSelected: { color: shell.text, fontWeight: '800' },
 });

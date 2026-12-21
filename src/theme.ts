@@ -1,21 +1,45 @@
 /**
- * Design tokens. Values from the APP03 visual spec (ChatGPT C1, PR #1); tests/theme.test.ts enforces WCAG contrast so any
- * replacement values must stay readable.
+ * Design tokens.
+ *
+ * `colors` is the parchment interior (ChatGPT C14 palette, C15 materials; owner-approved 2026-12-21,
+ * PR #1 "C15 — Owner decisions"): ink on paper for every screen's content. `shell` is the dark frame
+ * around the book (header, chapter tabs, the outer margin, the Wiltglass glass), keeping the APP03
+ * dark values (ChatGPT C1) with the C14 outer colour. tests/shell.test.ts enforces WCAG contrast for
+ * both, including text on the darkest tone of the paper texture.
  */
 export const colors = {
-  bg: '#101711',
-  panel: '#202D24',
-  elevated: '#29382C',
+  /** Flat paper: page fallback (ornaments off) and field backgrounds. */
+  bg: '#F5E7CC',
+  /** Solid backing for cards, so live text never sits on texture. */
+  panel: '#F7EBD3',
+  /** Pressed state. */
+  elevated: '#EAD9BA',
+  text: '#38251F',
+  muted: '#68483A',
+  accent: '#642B39',
+  accent2: '#2F5B3C',
+  border: '#805832',
+  borderInteractive: '#805832',
+  danger: '#9A2A22',
+  focus: '#3A1620',
+  onAccent: '#F5E7CC',
+  /** Not a fill: the darkest tone in the C15 paper tile's content area (225,201,170), for contrast checks of text set directly on the page. */
+  pageShade: '#E1C9AA',
+} as const;
+
+/** The dark frame around the page (APP03 values; outer is C14's). */
+export const shell = {
+  outer: '#24141B',
+  nav: '#202D24',
+  pressed: '#29382C',
   text: '#F1E8D6',
   muted: '#B5C5B1',
   accent: '#D7B56F',
-  accent2: '#9BC3A1',
   border: '#465B49',
-  borderInteractive: '#788C79',
-  danger: '#F3A7A0',
-  focus: '#E5C77D',
-  onAccent: '#101711',
 } as const;
+
+/** C14 book geometry (dp). */
+export const book = { margin: 4, binding: 12, edge: 8, paperTile: 192 } as const;
 
 /** Spacing scale (dp). */
 export const space = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32 } as const;
@@ -54,6 +78,24 @@ export const textPairs: ReadonlyArray<{ fg: keyof typeof colors; bg: keyof typeo
   { fg: 'danger', bg: 'bg', min: 4.5 },
   { fg: 'danger', bg: 'panel', min: 4.5 },
   { fg: 'onAccent', bg: 'accent', min: 4.5 },
+  // Text set straight on the textured page (headings, notes outside cards).
+  { fg: 'text', bg: 'pageShade', min: 4.5 },
+  { fg: 'muted', bg: 'pageShade', min: 4.5 },
+  { fg: 'accent', bg: 'pageShade', min: 4.5 },
+  { fg: 'accent2', bg: 'pageShade', min: 4.5 },
+  { fg: 'danger', bg: 'pageShade', min: 4.5 },
+];
+
+/** Text on the dark frame (header, chapter tabs, Wiltglass glass). */
+export const shellTextPairs: ReadonlyArray<{ fg: keyof typeof shell; bg: keyof typeof shell; min: number }> = [
+  { fg: 'text', bg: 'outer', min: 4.5 },
+  { fg: 'accent', bg: 'outer', min: 4.5 },
+  { fg: 'muted', bg: 'outer', min: 4.5 },
+  { fg: 'text', bg: 'nav', min: 4.5 },
+  { fg: 'muted', bg: 'nav', min: 4.5 },
+  { fg: 'accent', bg: 'nav', min: 4.5 },
+  { fg: 'text', bg: 'pressed', min: 4.5 },
+  { fg: 'muted', bg: 'pressed', min: 4.5 },
 ];
 
 /** Non-text UI boundaries/indicators that convey state (WCAG 1.4.11: 3:1). */
@@ -62,6 +104,8 @@ export const uiPairs: ReadonlyArray<{ fg: keyof typeof colors; bg: keyof typeof 
   { fg: 'borderInteractive', bg: 'panel', min: 3 },
   { fg: 'accent', bg: 'panel', min: 3 },
   { fg: 'focus', bg: 'panel', min: 3 },
+  { fg: 'borderInteractive', bg: 'pageShade', min: 3 },
+  { fg: 'borderInteractive', bg: 'elevated', min: 3 },
 ];
 
 function channel(hex: string, i: number): number {

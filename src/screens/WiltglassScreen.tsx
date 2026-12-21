@@ -5,7 +5,7 @@ import { engine, engineAvailable, type EngineState } from '../wiltglass/engine';
 import { beatView, clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONES, type BeatView, type InstrumentSettings } from '../wiltglass/model';
 import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwatchStart, stopwatchStop, stopwatchTick, tap as tapTempo, type StopwatchState } from '../wiltglass/timing';
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
-import { colors, font, minTouch, radius, space } from '../theme';
+import { colors, font, minTouch, radius, shell, space } from '../theme';
 import { Action, Card, styles as ui, SectionHeading, ChoiceChip } from '../ui/components';
 import { PracticeControls } from './PracticeControls';
 import { loadPractice } from '../practice';
@@ -274,11 +274,12 @@ function Stopwatch() {
 const s = StyleSheet.create({
   trace: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md, paddingHorizontal: space.xs },
   traceVertical: { flexDirection: 'column', alignSelf: 'center', gap: space.sm },
-  traceWrap: { alignItems: 'stretch' },
+  // The pearls were drawn to glow on dark glass, so the indicator keeps the dark frame on the paper page.
+  traceWrap: { alignItems: 'stretch', backgroundColor: shell.outer, borderRadius: radius.md },
   subs: { flexDirection: 'row', justifyContent: 'center', gap: space.xs, paddingBottom: space.sm, minHeight: 18 },
-  subDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: colors.muted },
-  subDotDone: { backgroundColor: colors.muted },
-  subDotNow: { backgroundColor: colors.accent, borderColor: colors.accent },
+  subDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: shell.muted },
+  subDotDone: { backgroundColor: shell.muted },
+  subDotNow: { backgroundColor: shell.accent, borderColor: shell.accent },
   subDotHidden: { opacity: 0 },
   light: { width: 22, height: 22 },
   tempoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xxs },

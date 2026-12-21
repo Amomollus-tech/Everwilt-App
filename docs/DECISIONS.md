@@ -246,3 +246,11 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - **Removing a folder** removes its entries' unlocks, and the confirm copy says so.
 - **Charter (g):** the clarification is recorded on PR #1 (C16 decisions) and quoted here. "Blighted Seed may implement owner-controlled media discovery, collection progression, archiving and library visibility. These features govern the application's presentation of local media and do not restrict access to the original files. They remain independent of sexual activity scoring or conditioning."
 - **Not yet:** redraw cost and resource, eligibility beyond locked-and-present, weights, rarity, tiers.
+
+## D-ART-7: C15 parchment interior integrated (owner-approved C15-A, 2026-12-21)
+- Every screen's content now sits on the parchment page: C15 paper (tiled every 192 dp, stretched across the width only, fixed behind the native scroll and clipped to it), the stitched binding on the left (12 dp) and the page edge on the right (8 dp), inside a 4 dp dark outer frame (C14 geometry, `src/ui/Page.tsx`). Texture is hidden from accessibility.
+- `colors` is now the C14 paper palette (ink #38251F, secondary #68483A, wine #642B39 for values and selection, border #805832); cards keep a solid paper backing (#F7EBD3) so live text never sits on texture. `shell` keeps the dark values for the frame: header, chapter tabs and the outer margin.
+- The Wiltglass beat indicator stays on a dark glass strip: the pearls were drawn to glow on dark, and on paper the lit pearl read as the empty one.
+- Contrast tests cover text on the darkest tone of the paper tile (225,201,170), not only on flat paper, and text on the dark frame.
+- Ornaments off (font scale ≥ 1.5 or under 340 dp) gives flat paper edge to edge, with no binding or edge. There is no in-app dark theme any more; the old dark palette survives only as the frame. Whether the owner wants a Dark choice in Settings is an open question.
+- Not done yet: the right-hand chapter rail (C14) waits for the brass-and-opal tabs (C15-B, ChatGPT); the bottom tab bar stays until then. Emulator screenshots 04–06 were added for visual review; nothing here is device-verified.

@@ -293,6 +293,7 @@ def calendar_create():
     tap(scroll_to(desc="Save"))
     wait_for(text="Event saved.", timeout=20)
     scroll_to(prefix="Dentist")
+    shot("04-calendar-parchment")
 
 
 def library_create():
@@ -347,6 +348,7 @@ def wiltglass():
     adb("logcat", "-c", check=False)
     tap(start)
     time.sleep(6)
+    shot("05-wiltglass-playing")  # C15: beat indicator on its dark glass over the paper page
     log = adb("logcat", "-d", "-s", "ReactNativeJS:V", "EverwiltWiltglass:V", check=False)
     if "wiltglass start resolved" not in log:
         raise AssertionError("Engine start did not resolve")
@@ -513,6 +515,7 @@ def seed_media():
     tap(next_node_with_desc_prefix("Discover new media", swipes=8))
     tap(next_node_with_desc_prefix("Choose tone2.wav", swipes=8))
     scroll_to(text="“tone2.wav” is now in your collection.", up=True, max_swipes=8)
+    shot("06-seed-collection")
     next_node_with_desc_prefix("Play tone2.wav", swipes=8)
     scroll_to(prefix="Nothing can be discovered right now", up=True, max_swipes=8)
 
