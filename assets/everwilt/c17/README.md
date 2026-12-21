@@ -1,0 +1,7 @@
+# C17 — Living grimoire animation layers
+
+Round 20 asset-only delivery. Original C16 design cells are now **37 separate ready-to-bundle 3x white-alpha PNGs** under sprites/: 8 ink strokes, 24 runes, 4 diagrams, 1 glow. No atlas cropping or Pillow needed. Exact C12b runtime first-page WebP (673×841) is included by reusing its existing Git blob; integration may reuse the original import instead to avoid duplication. It is the existing downsampled background, not a new 3x export. Review-sheet.png is a tinted art preview only, not a runtime asset. No readable text is baked into the decorative shapes.
+
+Use manifest.json for nominal dp, center pivots, source crops and normalized page placement. Preserve image aspect ratio and live transport. Tint with native Image tintColor; slow independent native-driver translation, rotation and opacity. Ink segments appear in sequence, runes drift, diagrams rotate, glow fades. Respect reduced motion, foreground/visibility and playback lifecycle; no flashing, mic permission, per-frame JS layout or new runtime dependency. Decorative layers never alter playback or timing.
+
+Validation: all 37 files round-tripped losslessly with white palette/per-index alpha, valid CRC/Adler, nonempty pixels and fully transparent outer borders. First-page WebP exact source blob; native rendering/composite/performance still need lead/G25 testing. C15 adoption and brass-and-opal rail tab revision are not approved in the available owner record, so no rail changes in C17. No merge or release.

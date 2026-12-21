@@ -1,0 +1,1118 @@
+{
+  "assignment": "C17",
+  "status": "asset delivery; owner art review and lead integration pending",
+  "baseline": "76f399c4ef6f3f83a411fc2ed3fe67ab20754e72",
+  "source": {
+    "commit": "53dd567c336353d1a8b06ea199b74dffbfcbd967",
+    "manifest": "assets/everwilt/c16/visualizer/manifest.json",
+    "note": "Original C16 artwork extracted losslessly as standalone files."
+  },
+  "density": 3,
+  "whiteAlpha": true,
+  "background": {
+    "file": "first-page.webp",
+    "pixelSize": [
+      673,
+      841
+    ],
+    "referenceCanvas": [
+      1122,
+      1402
+    ],
+    "safeRectReferencePx": [
+      225,
+      110,
+      790,
+      1080
+    ],
+    "safeRectNormalized": [
+      0.20053475935828877,
+      0.07845934379457917,
+      0.7040998217468806,
+      0.7703281027104137
+    ],
+    "blobSha": "191c4940144296346c84d0f0196d7fbbe806e94c",
+    "bytes": 17928,
+    "source": "assets/everwilt/opening/first-page.webp",
+    "placement": "aspect fit; map normalized anchors through safe rectangle",
+    "note": "Exact C12b runtime WebP. Existing downsampled 673×841 background, not a new 3x export or white-alpha mask. Preserve visual continuity; if full-density background is needed, render the C12b first-page vector master at the chosen display density."
+  },
+  "layers": [
+    {
+      "file": "sprites/ink-01@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "146df31aac3df30f21227f60461336620a12e223",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          0,
+          0,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-02@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "96719e5deea8cd308197a22adf00b00951242f65",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          240,
+          0,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-03@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "920dc95ce9431807dafe1b919bb2f690f3e58191",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          0,
+          96,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-04@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "b137b062be103f0b0102a9b64dac962e268109a5",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          240,
+          96,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-05@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "40fbc943f3bb1888af56880a102833eb5c8bfaa5",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          0,
+          192,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-06@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "bc4b4339e54cff3e394b8d2769da282eab696662",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          240,
+          192,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-07@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "f935c3da525b62b2301f2244102f658e33d52b60",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          0,
+          288,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/ink-08@3x.png",
+      "kind": "ink",
+      "pixelSize": [
+        240,
+        96
+      ],
+      "nominalDp": [
+        80,
+        32
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "abstract calligraphic mark, no readable text",
+      "blobSha": "cda4760d62013438861dd0c9be3017a916865412",
+      "source": {
+        "atlas": "ink-atlas@3x.png",
+        "cropPx": [
+          240,
+          288,
+          240,
+          96
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-01@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "1f96a17fe357e9fb4c4bc62abe41073f31b58207",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          0,
+          0,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-02@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "dc0e7bb61ef2bc29ad0067ce34c51e2d67cb4709",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          96,
+          0,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-03@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "edf6ebe4d82a58c113e462229f2fbfeb09efcf02",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          192,
+          0,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-04@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "4cba2bea7ff2f28e3d27e14e9ec04f1c63e91d9c",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          288,
+          0,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-05@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "6955e3e3079cb1b29bee6aa035e2e72bab9eaa6d",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          384,
+          0,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-06@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "83f236966141d4e1f47c4913806bdc42f99c2eec",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          480,
+          0,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-07@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "7b0160b968f64198c8af134596c535118de04f07",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          0,
+          120,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-08@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "4c01834f11a8c2b329aca95978e4c8257da87a33",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          96,
+          120,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-09@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "0b3316b0c34d06f8d1d55bdceda00c6f2a293e06",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          192,
+          120,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-10@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "57a0c8b3acc46a809128ea8998e360f5954e307e",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          288,
+          120,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-11@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "afe199d7339a432a407f2812b4bf48bb89bf2b07",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          384,
+          120,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-12@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "f3d932111984744574f809fed7aea056340f7582",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          480,
+          120,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-13@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "f8a473ce4e824824cc591399d895452ef7eec667",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          0,
+          240,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-14@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "579bde90f8b578c23779fc98b2904890a8aea07b",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          96,
+          240,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-15@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "ef74989d055f257f3a3ca0131cf06901bfcad3f2",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          192,
+          240,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-16@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "5e2e25dfbe7fa796e55477c4cd3956e1fe22027b",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          288,
+          240,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-17@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "7d6213d8c5c030b389c4cb2d8af169aa964ebd6d",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          384,
+          240,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-18@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "8920026021802a5c3787b83d19be2d27b9449048",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          480,
+          240,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-19@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "7241945c9da1f9212f03d4fe12dd133fed841fed",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          0,
+          360,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-20@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "a1194b9c120250398117dc9a10d38e1bd5e03dd7",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          96,
+          360,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-21@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "f56984f90329c645ec052b81ca353f33d42cc313",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          192,
+          360,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-22@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "d1f8ee8729d961f5e540c421dc1ccad79f818a5f",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          288,
+          360,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-23@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "fbe42eea20a5c396eb15c96d842f7f26d889c861",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          384,
+          360,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/rune-24@3x.png",
+      "kind": "rune",
+      "pixelSize": [
+        96,
+        120
+      ],
+      "nominalDp": [
+        32,
+        40
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "original invented decorative symbol",
+      "blobSha": "e774d00c128ef1584bf499a0fc902247780ac70f",
+      "source": {
+        "atlas": "rune-atlas@3x.png",
+        "cropPx": [
+          480,
+          360,
+          96,
+          120
+        ]
+      }
+    },
+    {
+      "file": "sprites/diagram-01@3x.png",
+      "kind": "diagram",
+      "pixelSize": [
+        384,
+        384
+      ],
+      "nominalDp": [
+        128,
+        128
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "rotate independently around center",
+      "blobSha": "16742fa28701230717a4905c005367121c5ab7c6",
+      "source": {
+        "atlas": "diagram-atlas@3x.png",
+        "cropPx": [
+          0,
+          0,
+          384,
+          384
+        ]
+      }
+    },
+    {
+      "file": "sprites/diagram-02@3x.png",
+      "kind": "diagram",
+      "pixelSize": [
+        384,
+        384
+      ],
+      "nominalDp": [
+        128,
+        128
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "rotate independently around center",
+      "blobSha": "288d8b0aed8179ea73c11a4ee13d9ee77185db17",
+      "source": {
+        "atlas": "diagram-atlas@3x.png",
+        "cropPx": [
+          384,
+          0,
+          384,
+          384
+        ]
+      }
+    },
+    {
+      "file": "sprites/diagram-03@3x.png",
+      "kind": "diagram",
+      "pixelSize": [
+        384,
+        384
+      ],
+      "nominalDp": [
+        128,
+        128
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "rotate independently around center",
+      "blobSha": "a6bb2fbeeed38f8fd53ef6d3636d4c7256ee9f41",
+      "source": {
+        "atlas": "diagram-atlas@3x.png",
+        "cropPx": [
+          0,
+          384,
+          384,
+          384
+        ]
+      }
+    },
+    {
+      "file": "sprites/diagram-04@3x.png",
+      "kind": "diagram",
+      "pixelSize": [
+        384,
+        384
+      ],
+      "nominalDp": [
+        128,
+        128
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "rotate independently around center",
+      "blobSha": "5b9bb60ea3a4716180b05b4c0b72954f6f0f8b44",
+      "source": {
+        "atlas": "diagram-atlas@3x.png",
+        "cropPx": [
+          384,
+          384,
+          384,
+          384
+        ]
+      }
+    },
+    {
+      "file": "sprites/glow-01@3x.png",
+      "kind": "glow",
+      "pixelSize": [
+        384,
+        384
+      ],
+      "nominalDp": [
+        128,
+        128
+      ],
+      "density": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "role": "soft radial illumination",
+      "blobSha": "34eb65977bd6699ab351e798bbaa150883333643",
+      "source": {
+        "atlas": "glow-atlas@3x.png",
+        "cropPx": [
+          0,
+          0,
+          384,
+          384
+        ]
+      }
+    }
+  ],
+  "render": {
+    "activeSpriteBudget": 14,
+    "exampleAllocation": {
+      "ink": 4,
+      "rune": 5,
+      "diagram": 3,
+      "glow": 1
+    },
+    "inkTint": "#68483A",
+    "runeTint": "#805832",
+    "diagramTint": "#805832",
+    "glowTint": "#C6A165",
+    "secondaryGlowTint": "#8C577E",
+    "inkOpacity": [
+      0.22,
+      0.7
+    ],
+    "runeOpacity": [
+      0.2,
+      0.65
+    ],
+    "diagramOpacity": [
+      0.13,
+      0.4
+    ],
+    "glowOpacity": [
+      0.08,
+      0.28
+    ],
+    "placement": "normalized safe-page coordinates; keep outside transport overlay and avoid page edges; native controls above",
+    "motion": "Native-driver transform and opacity; slow seeded drift; ink cross-fade or optional masked reveal, no flicker; no per-frame JS layout; paused hidden/background/off or reduced motion"
+  },
+  "verification": {
+    "performed": "All 37 source cells decoded and extracted. Each standalone indexed PNG decoded to verify exact alpha equality, dimensions, CRC/Adler, nonempty pixels and zero nontransparent boundary pixels. Existing background WebP header and blob verified.",
+    "pending": "Native Image tint, actual page composite, device rendering, reduced motion, performance and integration."
+  },
+  "c15": {
+    "parchment": "awaiting explicit owner decision",
+    "brassOpalRailTabs": "awaiting explicit owner decision; excluded"
+  }
+}
