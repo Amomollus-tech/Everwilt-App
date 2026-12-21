@@ -631,7 +631,10 @@ def seed_media():
     tap(use)
     _, allow = wait_any([{"itext": "Allow"}], timeout=30)
     tap(allow)
-    print("  ", wait_for(prefix="0 added, 2 reconnected", timeout=30).get("text"))
+    # The collection cards (C16) push the summary above the fold: wait for the folder to be
+    # connected again, then scroll up to the result line.
+    wait_for(desc="Disconnect Music", timeout=30)
+    print("  ", scroll_to(prefix="0 added, 2 reconnected", up=True, max_swipes=10).get("text"))
 
     step("seed: remove the folder from the library (files untouched)")
     tap(next_node_with_desc_prefix("Remove folder ", swipes=6))
