@@ -281,3 +281,10 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 ## D-NAV-2: annotated botanical manuscript studies (owner-approved, 2026-12-22)
 - Home and Calendar approved as the exact paired 1536 px studies supplied by the owner: mutated iris/heart and stump/mistletoe respectively. Their handwritten Greek notes, ink technique and individualized specimens replace the older visual art directions in D-NAV-1. No change to the route behavior or app mechanics. See [updated navigation specification](../assets/everwilt/navigation/PAGE_SYMBOL_NAVIGATION.md).
 - Full-resolution originals have not been transferred into GitHub; verified 96 px reference images and exact original SHA-256 values are provided. Import the originals and prepare owner-reviewed composites before runtime use. Library/Settings, actual placement and sizing, and the final four-artwork consistency audit remain open. Existing navigation remains until replacement passes tests. No migration, code change, merge or release.
+
+## D-SEED-BROWSE-1: collection search, paging, playlist rename (2026-12-22)
+- Functionality-first priority 2, from the D-SEED-PL-1 "not yet" list; no owner decision was needed (no new rules, prices or weights).
+- **Search:** one field above the folders ("Search your collection"). Case- and accent-insensitive; every word must appear in the title, in any order (`src/seed/browse.ts`, pure, unit-tested). It filters only the collection already shown: locked and archived entries are never searched or revealed. Each folder shows "N of M in your collection match"; a polite live region announces the total; Clear search resets it.
+- **Paging:** each folder shows 100 entries, then "Show more" adds 100 (it replaces "Showing the first 100. Search and paging are coming."). Changing the search resets every folder to one page.
+- **Rename:** an open playlist (Edit) has a name field and Rename, using the existing `renamePlaylist` (validated name, revision bump, budget check). Renaming doesn't change the order, so playback isn't stopped.
+- No schema or backup change. Not verified on a device; the screens are covered only by typecheck in CI.
