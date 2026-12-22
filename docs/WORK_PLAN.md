@@ -5,7 +5,7 @@ The owner requests minimal coordination burden. Work from one integration PR unt
 | ID | Scope | Acceptance |
 |---|---|---|
 | APP01 | Architecture | Review architecture and dependency baseline |
-| APP02 | Foundation | Install, lockfile, typecheck, tests, Android bundle and native compile |
+| APP02 | Foundation | Install, lockfile, typecheck, tests, Android bundle and native compile — CI-verified Dec 2026; device install pending |
 | APP03 | Visual identity | Accessible Android navigation, dark theme, icon assets |
 | APP04 | Dashboard | Edit visibility/order, save and reload, error recovery |
 | APP05 | Local data/admin | Safe migrations, neutral reference CRUD, export/restore and encryption verification |

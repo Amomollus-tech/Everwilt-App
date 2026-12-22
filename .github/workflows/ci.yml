@@ -1,6 +1,7 @@
 name: Android preview checks
+# Push-only (plus manual) so a branch with an open PR runs once, not twice.
+# Commit statuses from push runs still appear on the PR.
 on:
-  pull_request:
   push:
     branches: [main, 'app/**']
   workflow_dispatch:
@@ -20,7 +21,17 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: |
-          if test -f package-lock.json; then npm ci; else npm install; fi
+          if test -f package-lock.json; then
+            npm ci --no-audit --no-fund
+          else
+            echo "::warning::No package-lock.json committed; resolving fresh. Build is not reproducible."
+            npm install --no-audit --no-fund
+            # Lockfile capture (no secrets): gzip+base64 so it can be restored from the log.
+            echo "LOCKFILE_SHA256 $(sha256sum package-lock.json | cut -d' ' -f1)"
+            echo "LOCKFILE_B64_BEGIN"; gzip -9n -c package-lock.json | base64 -w 0; echo; echo "LOCKFILE_B64_END"
+          fi
+      - name: Dependency audit (informational)
+        run: npm audit --omit=dev || true
       - run: npm test
       - run: npm run typecheck
       - run: npm run doctor
@@ -30,3 +41,52 @@ jobs:
           name: android-js-preview
           path: dist
           if-no-files-found: error
+          retention-days: 7
+
+  android-apk:
+    # Native compile of an unsigned-for-distribution preview: the release build
+    # type is signed with the auto-generated Android debug key. Not for sharing.
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install dependencies
+        run: if test -f package-lock.json; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Compile release APK (arm64-v8a)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
+      - name: Report permissions, SDK levels and signing
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          {
+            echo "## Preview APK"
+            echo '```'
+            ls -l "$apk"; sha256sum "$apk"
+            "$bt/aapt" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|application-label):"
+            echo "--- permissions"
+            "$bt/aapt" dump permissions "$apk"
+            for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW VIBRATE; do
+              if "$bt/aapt" dump permissions "$apk" | grep -q "android.permission.$p'"; then echo "::error::Blocked permission $p present"; exit 1; fi
+            done
+            echo "--- signing"
+            "$bt/apksigner" verify --print-certs "$apk" 2>&1 | grep -E "certificate (DN|SHA-256)|ERROR|WARNING" || echo "apksigner produced no signer lines"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: everwilt-preview-apk-arm64
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7

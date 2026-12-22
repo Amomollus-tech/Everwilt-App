@@ -4,11 +4,15 @@ Private Android-first, offline-first personal dashboard and reference companion.
 
 ## Status
 
-APP01/02 foundation preview; not a verified installable release. The interface uses neutral demonstration data and stores presentation settings only. No external connections, sensitive campaign data, automatic rewards, or live integrations.
+APP01/02 foundation preview. CI compiles a debug-key-signed arm64 release APK for internal testing; it has not yet been installed or tested on a device, and it is not a distributable release. The interface uses neutral demonstration data and stores presentation settings only. No external connections, sensitive campaign data, automatic rewards, or live integrations.
 
 ## Development
 
-Node 22 and npm; Expo SDK 54 baseline (compatibility to be checked in CI). Run `npm install`, `npm test`, `npm run typecheck`, `npm run doctor` and `npm run android` with an Android device/emulator. Commit the resolved lockfile after compatibility verification; subsequent CI should use npm ci. `npm run bundle:android` checks JS bundling, not installation. The first native build and device test are explicit release gates.
+Node 22 and npm; Expo SDK 54 (expo 54.0.38, React Native 0.81.5). The lockfile is committed: use `npm ci`, then `npm test`, `npm run typecheck`, `npm run doctor` and `npm run android` with an Android device/emulator. `npm run bundle:android` checks JS bundling only.
+
+Storage tests run real SQLite through Node's built-in `node:sqlite` against the same schema/migration code the app uses (`src/schema.ts`, `src/preferencesStore.ts`); only the thin expo-sqlite adapter (`src/storage.ts`) is device-only.
+
+CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-doctor, Android JS export, then a native `assembleRelease` (arm64-v8a) that reports SDK levels, permissions and signer and uploads the APK as a 7-day artifact. The APK is signed with the auto-generated Android debug key: fine for sideloading on the owner's own device, not for distribution.
 
 - [Engineering charter](AGENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
