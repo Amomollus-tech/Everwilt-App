@@ -166,4 +166,15 @@ class BeatSchedulerTest {
   @Test(expected = IllegalArgumentException::class) fun rejectsUnorderedPattern() { BeatScheduler(sr, 120.0, 4, doubleArrayOf(0.0, 0.5, 0.5)) }
   @Test(expected = IllegalArgumentException::class) fun rejectsBeatsPerBarOver8() { BeatScheduler(sr, 120.0, 9, doubleArrayOf(0.0)) }
   @Test(expected = IllegalArgumentException::class) fun rejectsCycleOf3() { BeatScheduler(sr, 120.0, 6, doubleArrayOf(0.0), 3) }
+
+  // C16-H: every onset knows the time to the next onset of its rhythm (heartbeat fitting).
+  @Test fun onsetGapsMatchTheFollowingOnset() {
+    val s = BeatScheduler(sr, 120.0, 4, doubleArrayOf(0.0, 0.5, 0.75))
+    val o = onsets(s, 7)
+    for (k in 0 until 6) assertEquals("onset $k", (o[k + 1].frame - o[k].frame).toDouble(), o[k].gap, 1.0)
+    val r2 = onsets(BeatScheduler(sr, 250.0, 4, doubleArrayOf(0.5)), 3)
+    assertEquals(11_520.0, r2[0].gap, 1e-6) // offbeat: one beat to the next offbeat
+    val r7 = onsets(BeatScheduler(sr, 120.0, 4, doubleArrayOf(0.0, 2.0 / 3, 4.0 / 3), cycleBeats = 2), 4)
+    for (k in 0 until 3) assertEquals((r7[k + 1].frame - r7[k].frame).toDouble(), r7[k].gap, 1.0)
+  }
 }

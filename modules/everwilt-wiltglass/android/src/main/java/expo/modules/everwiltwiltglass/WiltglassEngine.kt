@@ -34,9 +34,19 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     val tone: String, val volume: Float,
     /** Practice mode (owner, 2026-12-21): play along with music instead of taking the audio. */
     val mix: Boolean = false,
+    /** C16-H: the accent's own sound and intensity (defaults: the accent the beat sound always had). */
+    val accentTone: String = tone, val accentLevel: Double = 1.0,
   )
 
-  private class Active(val samples: FloatArray, var pos: Int, var delay: Int)
+  /**
+   * A sound being played. [end] is where it stops: its length, or earlier when the next onset
+   * starts (C16-H: sounds never overlap, so they can't add up and clip). The last [CHOKE] samples
+   * before an early end fade out.
+   */
+  private class Active(val samples: FloatArray, var pos: Int, var delay: Int) {
+    var end = samples.size
+    var fadeFrom = samples.size
+  }
 
   private inner class Session(val gen: Long) {
     var track: AudioTrack? = null
@@ -63,9 +73,13 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   private var paused = false
   private var scheduler: BeatScheduler? = null
   private var tone = "click"
+  private var accentTone = "click"
+  private var accentLevel = 1.0
   private var volume = 0.8f
   private var mix = false
   private var voices: Map<Voices.Role, FloatArray> = emptyMap()
+  /** Fitted sounds (heartbeat) rendered per gap, keyed by role and gap in whole milliseconds. */
+  private val fitted = HashMap<Long, FloatArray>()
 
   private val ring = 64
   private val beatFrame = LongArray(ring)
@@ -81,14 +95,16 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   // ---- control -------------------------------------------------------------
 
   fun start(c: Config) = synchronized(control) {
-    Log.i(TAG, "start requested bpm=${c.bpm} beats=${c.beatsPerBar} onsets=${c.pattern.size} cycle=${c.cycleBeats} tone=${c.tone}")
+    Log.i(TAG, "start requested bpm=${c.bpm} beats=${c.beatsPerBar} onsets=${c.pattern.size} cycle=${c.cycleBeats} tone=${c.tone} accent=${c.accentTone}@${c.accentLevel}")
     // Validate before touching the running session (G7 #1): a bad request changes nothing.
     BeatScheduler.validate(c.bpm, c.beatsPerBar, c.pattern, c.cycleBeats)
-    require(c.tone in Voices.TONES) { "unknown tone" }
+    require(c.tone in Voices.TONES && c.accentTone in Voices.TONES) { "unknown tone" }
+    require(c.accentLevel.isFinite() && c.accentLevel in ACCENT_MIN..1.0) { "accent level out of range" }
+    stopPreview()
     endCurrent("restarted", keepPaused = false)
     synchronized(lock) {
       scheduler = BeatScheduler(sampleRate, c.bpm, c.beatsPerBar, c.pattern, c.cycleBeats)
-      setToneLocked(c.tone)
+      setVoicesLocked(c.tone, c.accentTone, c.accentLevel)
       volume = c.volume.coerceIn(0f, 1f)
       mix = c.mix
       audiblePrimary = 0L; audibleSubdivision = 0L; activeMsBefore = 0L
@@ -105,6 +121,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   /** Resumes on a fresh beat with the same settings and counts. Throws if focus is denied. */
   fun resume() = synchronized(control) {
     if (current != null || !paused) return@synchronized
+    stopPreview()
     synchronized(lock) { scheduler?.rebase(0) }
     begin() // stays paused if this throws
     synchronized(lock) { paused = false }
@@ -249,7 +266,13 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
               beatsRecorded++
             } else {
               val role = if (e.accent) Voices.Role.ACCENT else if (e.primary) Voices.Role.BEAT else Voices.Role.SUB
-              active.add(Active(voices.getValue(role), 0, (e.frame - s.framesWritten).toInt().coerceAtLeast(0)))
+              val at = (e.frame - s.framesWritten).toInt().coerceAtLeast(0)
+              // The previous sounds end where this one starts (they were all scheduled at or before it).
+              for (v in active) {
+                val stopAt = v.pos + (at - v.delay).coerceAtLeast(0)
+                if (stopAt < v.end) { v.end = stopAt; v.fadeFrom = maxOf(v.pos, stopAt - CHOKE) }
+              }
+              active.add(Active(samplesFor(role, e.gap), 0, at))
               s.pendingOnsets.addLast(longArrayOf(e.frame, if (e.primary) 1L else 0L))
             }
             next = sch.next()
@@ -261,9 +284,12 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         while (it.hasNext()) {
           val v = it.next()
           var i = v.delay
-          while (i < BUFFER && v.pos < v.samples.size) { buf[i] += v.samples[v.pos++]; i++ }
+          while (i < BUFFER && v.pos < v.end) {
+            val g = if (v.pos >= v.fadeFrom) (v.end - v.pos).toFloat() / (v.end - v.fadeFrom + 1) else 1f
+            buf[i] += g * v.samples[v.pos++]; i++
+          }
           v.delay = 0
-          if (v.pos >= v.samples.size) it.remove()
+          if (v.pos >= v.end) it.remove()
         }
         for (i in 0 until BUFFER) buf[i] = buf[i].coerceIn(-1f, 1f)
         // Write the whole buffer: a short write keeps the remainder instead of dropping it.
@@ -335,15 +361,90 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
 
   // ---- settings ------------------------------------------------------------
 
-  private fun setToneLocked(name: String) {
-    tone = name
-    voices = Voices.Role.values().associateWith { Voices.render(name, it, sampleRate) }
+  private fun toneFor(role: Voices.Role) = if (role == Voices.Role.ACCENT) accentTone else tone
+
+  /** Caller holds [lock]. Validates before changing anything. */
+  private fun setVoicesLocked(beatTone: String, accent: String, level: Double) {
+    require(beatTone in Voices.TONES && accent in Voices.TONES) { "unknown tone" }
+    require(level.isFinite() && level in ACCENT_MIN..1.0) { "accent level out of range" }
+    tone = beatTone; accentTone = accent; accentLevel = level
+    fitted.clear()
+    // Fitted sounds are rendered per gap in samplesFor; this nominal copy is only a fallback.
+    voices = Voices.Role.values().associateWith { Voices.render(toneFor(it), it, sampleRate, level) }
+  }
+
+  /** Caller holds [lock]. A fitted sound (heartbeat) is shaped to the time until the next onset. */
+  private fun samplesFor(role: Voices.Role, gapFrames: Double): FloatArray {
+    val t = toneFor(role)
+    if (t !in Voices.FITTED || gapFrames <= 0.0) return voices.getValue(role)
+    val ms = (gapFrames * 1000.0 / sampleRate).toLong().coerceIn(1L, 10_000L)
+    val key = role.ordinal * 100_000L + ms
+    fitted[key]?.let { return it }
+    if (fitted.size >= 64) fitted.clear() // tempo sweeps: keep the cache small
+    return Voices.render(t, role, sampleRate, accentLevel, ms / 1000.0).also { fitted[key] = it }
   }
 
   fun setTempo(bpm: Double) = synchronized(lock) { scheduler?.setTempo(bpm) ?: Unit }
   fun setBeatsPerBar(n: Int) = synchronized(lock) { scheduler?.setBeatsPerBar(n) ?: Unit }
   fun setRhythm(p: DoubleArray, cycleBeats: Int, beatsPerBar: Int) = synchronized(lock) { scheduler?.setRhythm(p, cycleBeats, beatsPerBar) ?: Unit }
-  fun setTone(name: String) { require(name in Voices.TONES) { "unknown tone" }; synchronized(lock) { setToneLocked(name) } }
+  fun setTone(name: String) = synchronized(lock) { setVoicesLocked(name, accentTone, accentLevel) }
+  /** C16-H: the accent's sound and intensity; heard from the next accent. */
+  fun setAccent(name: String, level: Double) = synchronized(lock) { setVoicesLocked(tone, name, level) }
+
+  // ---- preview (C16-H) -----------------------------------------------------
+
+  private val previewLock = Any()
+  private var previewTrack: AudioTrack? = null
+
+  /**
+   * Plays one sound once, at [vol], for choosing a sound while the instrument is stopped. Returns
+   * false (and plays nothing) while a session is running or paused: then changes are heard live.
+   * A preview takes no audio focus (it is shorter than half a second); a newer preview or a start
+   * stops it.
+   */
+  fun preview(name: String, accent: Boolean, level: Double, vol: Float): Boolean {
+    require(name in Voices.TONES) { "unknown tone" }
+    require(level.isFinite() && level in ACCENT_MIN..1.0) { "accent level out of range" }
+    if (synchronized(lock) { current != null || paused }) return false
+    val role = if (accent) Voices.Role.ACCENT else Voices.Role.BEAT
+    val samples = Voices.render(name, role, sampleRate, level)
+    synchronized(previewLock) {
+      stopPreviewLocked()
+      val t = AudioTrack.Builder()
+        .setAudioAttributes(attributes())
+        .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+        .setTransferMode(AudioTrack.MODE_STATIC)
+        .setBufferSizeInBytes(samples.size * 4)
+        .build()
+      try {
+        if (t.state != AudioTrack.STATE_NO_STATIC_DATA && t.state != AudioTrack.STATE_INITIALIZED) throw WiltglassStartException("audio-unavailable")
+        if (t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING) != samples.size) throw WiltglassStartException("audio-unavailable")
+        t.setVolume(vol.coerceIn(0f, 1f))
+        t.play()
+      } catch (e: Throwable) {
+        t.release()
+        throw if (e is WiltglassStartException) e else WiltglassStartException("audio-unavailable")
+      }
+      previewTrack = t
+      Log.i(TAG, "preview tone=$name accent=$accent frames=${samples.size}")
+      val ms = samples.size * 1000L / sampleRate + 150
+      Thread({
+        try { Thread.sleep(ms) } catch (_: InterruptedException) {}
+        synchronized(previewLock) { if (previewTrack === t) stopPreviewLocked() }
+      }, "wiltglass-preview").start()
+    }
+    return true
+  }
+
+  fun stopPreview() = synchronized(previewLock) { stopPreviewLocked() }
+
+  private fun stopPreviewLocked() {
+    val t = previewTrack ?: return
+    previewTrack = null
+    try { t.stop() } catch (_: IllegalStateException) {}
+    t.release()
+  }
+
   fun setVolume(v: Float) {
     val t = synchronized(lock) { volume = v.coerceIn(0f, 1f); current?.track }
     try { t?.setVolume(volume) } catch (_: IllegalStateException) {}
@@ -376,6 +477,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         "bpm" to sch?.bpm,
         "beatsPerBar" to sch?.beatsPerBar,
         "tone" to tone,
+        "accentTone" to accentTone,
+        "accentLevel" to accentLevel,
         "beat" to beat,
         "phase" to phase,
         "primaryCount" to audiblePrimary,
@@ -458,6 +561,9 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
 
   companion object {
     const val BUFFER = 256
+    /** Fade (samples, 2 ms at 48 kHz) when a sound is cut short by the next onset. */
+    const val CHOKE = 96
+    const val ACCENT_MIN = 0.1
     const val TAG = "EverwiltWiltglass"
   }
 }

@@ -15,6 +15,8 @@ class StartConfig : Record {
   @Field val tone: String = "click"
   @Field val volume: Double = 0.8
   @Field val mix: Boolean = false
+  @Field val accentTone: String = "click"
+  @Field val accentLevel: Double = 1.0
 }
 
 class EverwiltWiltglassModule : Module() {
@@ -30,7 +32,7 @@ class EverwiltWiltglassModule : Module() {
     Name("EverwiltWiltglass")
 
     AsyncFunction("start") { c: StartConfig ->
-      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.cycleBeats, c.tone, c.volume.toFloat(), c.mix))
+      engine().start(WiltglassEngine.Config(c.bpm, c.beatsPerBar, c.pattern.toDoubleArray(), c.cycleBeats, c.tone, c.volume.toFloat(), c.mix, c.accentTone, c.accentLevel))
     }
     Function("pause") { engine().pause() }
     Function("resume") { engine().resume() }
@@ -39,11 +41,13 @@ class EverwiltWiltglassModule : Module() {
     Function("setBeatsPerBar") { n: Int -> engine().setBeatsPerBar(n) }
     Function("setRhythm") { p: List<Double>, cycleBeats: Int, beatsPerBar: Int -> engine().setRhythm(p.toDoubleArray(), cycleBeats, beatsPerBar) }
     Function("setTone") { t: String -> engine().setTone(t) }
+    Function("setAccent") { t: String, level: Double -> engine().setAccent(t, level) }
+    Function("preview") { t: String, accent: Boolean, level: Double, volume: Double -> engine().preview(t, accent, level, volume.toFloat()) }
     Function("setVolume") { v: Double -> engine().setVolume(v.toFloat()) }
     Function("setMix") { v: Boolean -> engine().setMix(v) }
     Function("pauseFor") { reason: String -> engine?.pauseFor(reason) ?: Unit }
     Function("getState") { engine().state() }
 
-    OnDestroy { engine?.stop("app-closed") }
+    OnDestroy { engine?.stopPreview(); engine?.stop("app-closed") }
   }
 }

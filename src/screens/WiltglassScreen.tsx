@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { getDatabase } from '../storage';
 import { engine, engineAvailable, type EngineState } from '../wiltglass/engine';
-import { beatView, clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONES, type BeatView, type InstrumentSettings } from '../wiltglass/model';
+import { ACCENT_MAX, ACCENT_MIN, beatView, clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, RHYTHMS, rhythmSpec, TONE_LABELS, TONES, type BeatView, type InstrumentSettings, type Tone } from '../wiltglass/model';
 import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwatchStart, stopwatchStop, stopwatchTick, tap as tapTempo, type StopwatchState } from '../wiltglass/timing';
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { colors, font, minTouch, radius, shell, space } from '../theme';
@@ -147,6 +147,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
       engine.setTempo(next.bpm);
       engine.setRhythm(r.pattern, r.cycleBeats, next.beatsPerBar);
       engine.setTone(next.tone);
+      engine.setAccent(next.accentTone, next.accentLevel);
       engine.setVolume(next.volume);
     } catch { setProblem('That setting could not be applied.'); }
   };
@@ -157,7 +158,7 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
     try {
       const r = rhythmSpec(settings.rhythm);
       const p = await loadPractice(await getDatabase());
-      await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: settings.tone, volume: settings.volume, mix: p.on });
+      await engine!.start({ bpm: settings.bpm, beatsPerBar: settings.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: settings.tone, accentTone: settings.accentTone, accentLevel: settings.accentLevel, volume: settings.volume, mix: p.on });
       console.info('[everwilt] wiltglass start resolved');
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -187,6 +188,12 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
   }
 
   const bump = (d: number) => apply({ ...settings, bpm: clampBpm(settings.bpm + d) });
+  const tenth = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v * 10) / 10));
+  const preview = (t: Tone, accent: boolean) => {
+    setProblem('');
+    try { engine!.preview(t, accent, settings.accentLevel, settings.volume); } catch { setProblem('The sound could not be previewed. Audio output is not available right now.'); }
+  };
+  const live = state.running;
   const notice = endReasonMessage(state.endReason);
 
   return (
@@ -222,8 +229,22 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           return <ChoiceChip key={r.id} icon={RHYTHM_GLYPHS[r.id]} label={r.label} a11yLabel={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
         })}</View>
         {incompatibility('R7', settings.beatsPerBar) ? <Text style={ui.muted}>{incompatibility('R7', settings.beatsPerBar)}</Text> : null}
-        <SectionHeading>Tone</SectionHeading>
-        <View style={s.chips}>{TONES.map(t => <ChoiceChip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={settings.tone === t} onPress={() => apply({ ...settings, tone: t })} />)}</View>
+        <SectionHeading>Beat sound</SectionHeading>
+        <Text style={ui.muted}>Plays on every beat and subdivision.</Text>
+        <View style={s.chips}>{TONES.map(t => <ChoiceChip key={t} label={TONE_LABELS[t]} a11yLabel={`Beat sound ${TONE_LABELS[t]}`} selected={settings.tone === t} onPress={() => apply({ ...settings, tone: t })} />)}</View>
+        <View style={ui.actions}>
+          <Action label="Preview beat sound" disabled={live} onPress={() => preview(settings.tone, false)} />
+        </View>
+        <SectionHeading>Accent sound</SectionHeading>
+        <Text style={ui.muted}>{settings.beatsPerBar === 0 ? 'Plays on the first beat of each bar. With no accent (0 beats) there is no first beat, so it is not heard.' : 'Plays on the first beat of each bar.'}</Text>
+        <View style={s.chips}>{TONES.map(t => <ChoiceChip key={t} label={TONE_LABELS[t]} a11yLabel={`Accent sound ${TONE_LABELS[t]}`} selected={settings.accentTone === t} onPress={() => apply({ ...settings, accentTone: t })} />)}</View>
+        <SectionHeading>{`Accent intensity ${Math.round(settings.accentLevel * 100)}%`}</SectionHeading>
+        <View style={ui.actions}>
+          <Action label="Softer" a11yLabel="Accent softer" disabled={settings.accentLevel <= ACCENT_MIN} onPress={() => apply({ ...settings, accentLevel: tenth(settings.accentLevel - 0.1, ACCENT_MIN, ACCENT_MAX) })} />
+          <Action label="Stronger" a11yLabel="Accent stronger" disabled={settings.accentLevel >= ACCENT_MAX} onPress={() => apply({ ...settings, accentLevel: tenth(settings.accentLevel + 0.1, ACCENT_MIN, ACCENT_MAX) })} />
+          <Action label="Preview accent" disabled={live} onPress={() => preview(settings.accentTone, true)} />
+        </View>
+        {live ? <Text style={ui.muted}>While the instrument plays, sound changes are heard from the next beat; preview is available when it is stopped.</Text> : null}
         <SectionHeading>{`Volume ${Math.round(settings.volume * 100)}%`}</SectionHeading>
         <View style={ui.actions}>
           <Action label="Quieter" onPress={() => apply({ ...settings, volume: Math.max(0, Math.round((settings.volume - 0.1) * 10) / 10) })} />

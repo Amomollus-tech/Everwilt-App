@@ -6,7 +6,7 @@ import { RecordsBudgetError } from '../budget';
 import { getDatabase } from '../storage';
 import { colors, font, minTouch, radius, space } from '../theme';
 import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
-import { RHYTHM_LABELS, type InstrumentSettings } from '../wiltglass/model';
+import { RHYTHM_LABELS, TONE_LABELS, type InstrumentSettings } from '../wiltglass/model';
 import {
   createPreset, deletePreset, listPresets, MAX_NAME_CHARS, PresetLimitError, PresetMissingError, PresetStaleError, PresetValidationError,
   renamePreset, updatePresetSettings, WiltglassDataError, type Preset,
@@ -14,8 +14,10 @@ import {
 
 /** Copy from ChatGPT C10 §1–3. */
 const beatLabel = (n: number) => (n === 0 ? 'No accent' : `${n} beat${n === 1 ? '' : 's'} per bar`);
-const toneLabel = (t: string) => t[0]!.toUpperCase() + t.slice(1);
-export const summary = (s: InstrumentSettings) => `${s.bpm} BPM · ${beatLabel(s.beatsPerBar)} · ${RHYTHM_LABELS[s.rhythm]} · ${toneLabel(s.tone)}`;
+const soundLabel = (s: InstrumentSettings) => (s.beatsPerBar === 0 || (s.accentTone === s.tone && s.accentLevel === 1)
+  ? TONE_LABELS[s.tone]
+  : `${TONE_LABELS[s.tone]}, accent ${TONE_LABELS[s.accentTone]} ${Math.round(s.accentLevel * 100)}%`);
+export const summary = (s: InstrumentSettings) => `${s.bpm} BPM · ${beatLabel(s.beatsPerBar)} · ${RHYTHM_LABELS[s.rhythm]} · ${soundLabel(s)}`;
 
 type Form =
   | { kind: 'save' }
@@ -94,7 +96,7 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
       {form?.kind === 'save' || form?.kind === 'rename' ? (
         <View style={{ gap: space.xs }}>
           <Text style={ui.text}>{form.kind === 'save' ? 'Save as preset' : 'Rename preset'}</Text>
-          <Text style={ui.muted}>{form.kind === 'save' ? 'Save your selected tempo, beat, rhythm, tone, volume and trace.' : 'Only the name will change.'}</Text>
+          <Text style={ui.muted}>{form.kind === 'save' ? 'Save your selected tempo, beat, rhythm, sounds, accent intensity, volume and trace.' : 'Only the name will change.'}</Text>
           {form.kind === 'save' && playing ? <Text style={ui.muted}>Saves the selected settings, not the current playback position.</Text> : null}
           <Text style={ui.muted}>Preset name</Text>
           <TextInput accessibilityLabel="Preset name" value={name} onChangeText={setName} editable={!busy} maxLength={MAX_NAME_CHARS * 2}

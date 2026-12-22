@@ -27,7 +27,7 @@ export function WiltglassWidget({ onOpen }: { onOpen: () => void }) {
       const c = await loadInstrumentSettings(await getDatabase());
       const r = rhythmSpec(c.rhythm);
       const p = await loadPractice(await getDatabase());
-      await engine!.start({ bpm: c.bpm, beatsPerBar: c.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: c.tone, volume: c.volume, mix: p.on });
+      await engine!.start({ bpm: c.bpm, beatsPerBar: c.beatsPerBar, pattern: r.pattern, cycleBeats: r.cycleBeats, tone: c.tone, accentTone: c.accentTone, accentLevel: c.accentLevel, volume: c.volume, mix: p.on });
     } catch { /* full screen shows details */ }
   };
 

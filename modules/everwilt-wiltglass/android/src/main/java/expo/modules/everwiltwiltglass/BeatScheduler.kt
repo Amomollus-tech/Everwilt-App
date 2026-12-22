@@ -29,6 +29,12 @@ class BeatScheduler(val sampleRate: Int, bpm: Double, beatsPerBar: Int, pattern:
     val accent: Boolean,
     /** Beat length (frames) in force for this event's cycle. */
     val beatLength: Double,
+    /**
+     * Onsets: frames until the next onset of this rhythm at this cycle's tempo (C16-H, so a
+     * heartbeat fits before the next sound). A change applied at the next cycle can make the real
+     * gap differ; the engine also ends each sound at the next onset. Marks: 0.
+     */
+    val gap: Double = 0.0,
   )
 
   init { validate(bpm, beatsPerBar, pattern, cycleBeats) }
@@ -102,11 +108,12 @@ class BeatScheduler(val sampleRate: Int, bpm: Double, beatsPerBar: Int, pattern:
       val beat = cycleBeatBase + k
       out.add(Event((cycleStart + k * len).roundToLong(), beat, Kind.MARK, primary = true, accent = isGroupStart(beat), beatLength = len))
     }
-    for (o in pattern) {
+    for ((i, o) in pattern.withIndex()) {
       val whole = floor(o)
       val onBeat = o == whole
       val beat = cycleBeatBase + whole.toLong()
-      out.add(Event((cycleStart + o * len).roundToLong(), beat, Kind.ONSET, primary = onBeat, accent = onBeat && isGroupStart(beat), beatLength = len))
+      val nextOffset = if (i + 1 < pattern.size) pattern[i + 1] else cycleBeats + pattern[0]
+      out.add(Event((cycleStart + o * len).roundToLong(), beat, Kind.ONSET, primary = onBeat, accent = onBeat && isGroupStart(beat), beatLength = len, gap = (nextOffset - o) * len))
     }
     // Frame order; at equal frames the silent mark comes before the onset.
     out.sortWith(compareBy<Event>({ it.frame }, { it.kind.ordinal }))
