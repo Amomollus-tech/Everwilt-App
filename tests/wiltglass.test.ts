@@ -25,7 +25,7 @@ test('quarter triplet pairs only with even beats, with a readable reason', () =>
 
 test('saved settings from earlier previews keep their values; rhythm names map to C6', () => {
   const old = { bpm: 96, beatsPerBar: 3, rhythm: 'triplets', tone: 'bell', volume: 0.5, traceOrientation: 'vertical' };
-  assert.deepEqual(decodeSavedSettings(old), { ...old, rhythm: 'R3' });
+  assert.deepEqual(decodeSavedSettings(old), { ...old, rhythm: 'R3', accentTone: 'bell', accentLevel: 1 }, 'pre-C16-H settings keep the accent they always had');
   assert.equal(decodeSavedSettings({ ...old, rhythm: 'quintuplets' }).rhythm, 'R0'); // no C6 equivalent
   assert.equal(decodeSavedSettings({ ...old, rhythm: 'swing' }).rhythm, 'R4');
   assert.deepEqual(decodeSavedSettings({ ...old, bpm: 999 }), DEFAULT_SETTINGS);
@@ -63,4 +63,26 @@ test('elapsed time formatting', () => {
   assert.equal(formatElapsed(0), '00:00');
   assert.equal(formatElapsed(61_500), '01:01');
   assert.equal(formatElapsed(3_723_000), '1:02:03');
+});
+
+test('C16-H: ten sounds, a separate accent sound and accent intensity are validated', async () => {
+  const { TONES, TONE_LABELS, withAccentDefaults, legacyAccent, ACCENT_MIN } = await import('../src/wiltglass/model.ts');
+  assert.equal(TONES.length, 10);
+  for (const t of TONES) assert.ok(TONE_LABELS[t], t);
+  const ok = { ...DEFAULT_SETTINGS, tone: 'heartbeat' as const, accentTone: 'brass' as const, accentLevel: 0.6 };
+  assert.deepEqual(validateSettings(ok), ok);
+  for (const bad of [
+    { ...ok, accentTone: 'gong' },
+    { ...ok, accentLevel: 0 },
+    { ...ok, accentLevel: ACCENT_MIN - 0.01 },
+    { ...ok, accentLevel: 1.1 },
+    { ...ok, accentLevel: Number.NaN },
+    { ...ok, accentLevel: '1' },
+  ]) assert.throws(() => validateSettings(bad));
+  // Only both-absent counts as pre-C16-H; one field alone is not filled in.
+  const { accentLevel: _l, ...noLevel } = ok;
+  assert.throws(() => validateSettings(withAccentDefaults(noLevel)));
+  assert.equal(decodeSavedSettings(noLevel).accentTone, DEFAULT_SETTINGS.accentTone, 'unusable: defaults, not a guess');
+  assert.ok(legacyAccent(DEFAULT_SETTINGS));
+  assert.ok(!legacyAccent(ok));
 });

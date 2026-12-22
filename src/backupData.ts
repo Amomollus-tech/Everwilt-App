@@ -10,10 +10,11 @@ import { exportSeed, ITEM_COLS as SEED_ITEM_COLS, replaceSeed, SeedDataError, SO
 import { EVENT_COLS, exportCollection, OFFER_COLS, replaceCollection, UNLOCK_COLS, validateCollectionExport, type CollectionExport } from './seed/collection.ts';
 import { exportPlaylists, PLAYLIST_COLS, PLAYLIST_ENTRY_COLS, replacePlaylists, validatePlaylistExport, type PlaylistExport } from './seed/playlists.ts';
 import { exportWiltglass, replaceWiltglass, validateWiltglassExport, WiltglassDataError, type WiltglassExport } from './wiltglass/presets.ts';
+import { legacyAccent } from './wiltglass/model.ts';
 
 /** Version of the logical record layout inside a backup (independent of SQLite schema). */
-/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). 4: + wiltglass (settings, presets). 5: + blightedSeed (sources, items; never media or folder access). 6: + seedPlaylists. 7: + seedCollection (setup, unlocks, archive, offer, history). */
-export const RECORD_SCHEMA_VERSION = 7;
+/** 1: preferences only. 2: + calendar. 3: + library (entries, tags, links). 4: + wiltglass (settings, presets). 5: + blightedSeed (sources, items; never media or folder access). 6: + seedPlaylists. 7: + seedCollection (setup, unlocks, archive, offer, history). 8: Wiltglass settings gain accentTone and accentLevel (C16-H). */
+export const RECORD_SCHEMA_VERSION = 8;
 const EMPTY_COLLECTION: CollectionExport = { setupCompletedAt: null, unlocks: [], offer: [], events: [] };
 
 export type Snapshot = {
@@ -95,7 +96,7 @@ export function parseSnapshot(bytes: Uint8Array): Snapshot {
   // Before v4 there was no Wiltglass module: restoring resets settings and clears presets (C9 §7).
   let wiltglass: WiltglassExport = { settings: null, presets: [] };
   if (s.recordSchemaVersion >= 4) {
-    try { wiltglass = validateWiltglassExport(data.wiltglass); } catch (e) { if (e instanceof WiltglassDataError) invalid('Wiltglass settings or presets in the backup are invalid'); throw e; }
+    try { wiltglass = validateWiltglassExport(data.wiltglass, s.recordSchemaVersion); } catch (e) { if (e instanceof WiltglassDataError) invalid('Wiltglass settings or presets in the backup are invalid'); throw e; }
     if (counts.wiltglassSettings !== (wiltglass.settings ? 1 : 0) || counts.wiltglassPresets !== wiltglass.presets.length) invalid('Wiltglass record count does not match');
   }
   // Before v5 there was no Blighted Seed module: restoring clears its records (C11 §6).
@@ -253,8 +254,14 @@ export function canonicalData(d: Snapshot['data']): string {
   });
 }
 
+/**
+ * Settings whose accent is what pre-C16-H settings implied (accent sound = beat sound, full
+ * intensity) keep the earlier six-value tuple, so a v7 backup's digest still verifies after its
+ * settings gain the accent fields. Any other accent appends both values.
+ */
 function canonicalSettingsTuple(s: WiltglassExport['presets'][number]['settings']): unknown[] {
-  return [s.bpm, s.beatsPerBar, s.rhythm, s.tone, s.volume, s.traceOrientation];
+  const base: unknown[] = [s.bpm, s.beatsPerBar, s.rhythm, s.tone, s.volume, s.traceOrientation];
+  return legacyAccent(s) ? base : [...base, s.accentTone, s.accentLevel];
 }
 
 export function dataDigest(d: Snapshot['data']): string {

@@ -6,7 +6,7 @@
 import { getMeta, setMeta } from '../appMeta.ts';
 import { assertWithinBudget } from '../budget.ts';
 import type { SqlDatabase } from '../db.ts';
-import { DEFAULT_SETTINGS, validateSettings, workingSettingsOrNull, type InstrumentSettings } from './model.ts';
+import { DEFAULT_SETTINGS, LEGACY_SETTINGS_FIELDS, SETTINGS_FIELDS, validateSettings, withAccentDefaults, workingSettingsOrNull, type InstrumentSettings } from './model.ts';
 
 export const MAX_PRESETS = 100;
 export const MAX_NAME_CHARS = 60;
@@ -42,14 +42,15 @@ export function cleanName(raw: unknown): string {
 /** Fixed key order, so equal settings always serialize identically. */
 export function canonicalSettings(s: InstrumentSettings): string {
   const v = validateSettings(s);
-  return JSON.stringify({ bpm: v.bpm, beatsPerBar: v.beatsPerBar, rhythm: v.rhythm, tone: v.tone, volume: v.volume, traceOrientation: v.traceOrientation });
+  return JSON.stringify({ bpm: v.bpm, beatsPerBar: v.beatsPerBar, rhythm: v.rhythm, tone: v.tone, accentTone: v.accentTone, accentLevel: v.accentLevel, volume: v.volume, traceOrientation: v.traceOrientation });
 }
 
 type Row = { id: string; name: string; settings: string; created_at: string; updated_at: string; revision: number };
 
 function fromRow(r: Row): Preset {
   let settings: InstrumentSettings;
-  try { settings = validateSettings(JSON.parse(r.settings)); } catch { throw new WiltglassDataError('This preset contains settings Everwilt cannot use. Your instrument settings have not changed.'); }
+  // Presets saved before C16-H have no accent fields; they keep the accent they always had.
+  try { settings = validateSettings(withAccentDefaults(JSON.parse(r.settings))); } catch { throw new WiltglassDataError('This preset contains settings Everwilt cannot use. Your instrument settings have not changed.'); }
   return { id: r.id, name: r.name, settings, createdAt: r.created_at, updatedAt: r.updated_at, revision: r.revision };
 }
 
@@ -108,7 +109,7 @@ export async function updatePresetSettings(db: SqlDatabase, id: string, rev: num
   let changed = false;
   await db.transaction(async tx => {
     const r = await current(tx, id, rev);
-    if (r.settings === json) return;
+    if (r.settings === json || canonicalSettings(fromRow(r).settings) === json) return;
     await tx.run('UPDATE wiltglass_presets SET settings = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND revision = ?', json, now, id, rev);
     await assertWithinBudget(tx);
     changed = true;
@@ -143,8 +144,12 @@ export async function exportWiltglass(tx: SqlDatabase): Promise<WiltglassExport>
 
 const PRESET_KEYS = ['id', 'name', 'settings', 'created_at', 'updated_at', 'revision'] as const;
 
-/** Strict: exact keys, canonical values, no coercion (C9 §7). */
-export function validateWiltglassExport(raw: unknown): WiltglassExport {
+/**
+ * Strict: exact keys, canonical values, no coercion (C9 §7). Records v8 (C16-H) settings carry the
+ * accent fields; older backups carry exactly the earlier six, which gain the accent they always had.
+ */
+export function validateWiltglassExport(raw: unknown, recordVersion: number): WiltglassExport {
+  const strictSettings = (v: unknown) => strictSettingsFor(v, recordVersion >= 8 ? SETTINGS_FIELDS : LEGACY_SETTINGS_FIELDS);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new WiltglassDataError('Missing Wiltglass data');
   const o = raw as Record<string, unknown>;
   if (Object.keys(o).length !== 2 || !('settings' in o) || !Array.isArray(o.presets)) throw new WiltglassDataError('Unexpected Wiltglass fields');
@@ -172,12 +177,11 @@ export function validateWiltglassExport(raw: unknown): WiltglassExport {
   return { settings, presets };
 }
 
-const SETTINGS_FIELDS = ['bpm', 'beatsPerBar', 'rhythm', 'tone', 'volume', 'traceOrientation'];
-function strictSettings(v: unknown): InstrumentSettings {
+function strictSettingsFor(v: unknown, fields: readonly string[]): InstrumentSettings {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new WiltglassDataError('Invalid instrument settings');
   const keys = Object.keys(v);
-  if (keys.length !== SETTINGS_FIELDS.length || !SETTINGS_FIELDS.every(k => keys.includes(k))) throw new WiltglassDataError('Instrument settings have unexpected fields');
-  try { return validateSettings(v); } catch { throw new WiltglassDataError('Invalid instrument settings'); }
+  if (keys.length !== fields.length || !fields.every(k => keys.includes(k))) throw new WiltglassDataError('Instrument settings have unexpected fields');
+  try { return validateSettings(withAccentDefaults(v)); } catch { throw new WiltglassDataError('Invalid instrument settings'); }
 }
 
 /** Replaces presets and last-used settings inside the caller's restore transaction. Null settings → app defaults. */

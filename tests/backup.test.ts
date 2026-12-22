@@ -194,3 +194,21 @@ test('real default settings round-trip, and the default policy rejects weak file
   const weak = (await createBackupFile(db, PASS, meta(), deps)).bytes;
   assert.equal(await code(openBackupFile(weak, PASS)), 'bad-parameters');
 });
+
+test('C16-H: a records v7 backup (six-field Wiltglass settings) still verifies and restores with its accent', async () => {
+  const { canonicalData, dataDigest } = await import('../src/backupData.ts');
+  const { DEFAULT_SETTINGS } = await import('../src/wiltglass/model.ts');
+  const base = await buildSnapshot(await seeded(), meta());
+  const { accentTone: _t, accentLevel: _l, ...six } = { ...DEFAULT_SETTINGS, tone: 'bell' as const };
+  const v7 = { ...base, recordSchemaVersion: 7, data: { ...base.data, wiltglass: { settings: six, presets: [] } }, counts: { ...base.counts, wiltglassSettings: 1, wiltglassPresets: 0 } };
+  const parsed = parseSnapshot(new TextEncoder().encode(JSON.stringify(v7)));
+  assert.deepEqual(parsed.data.wiltglass.settings, { ...DEFAULT_SETTINGS, tone: 'bell', accentTone: 'bell', accentLevel: 1 });
+  // A v7 build digested the six-value tuple; the upgraded settings serialize to that same tuple.
+  assert.ok(canonicalData(parsed.data).includes('"wiltglassSettings":[120,4,"R0","bell",0.8,"horizontal"]'));
+  // A real accent choice is part of the digest.
+  const accented = { ...parsed.data, wiltglass: { settings: { ...parsed.data.wiltglass.settings!, accentLevel: 0.5 }, presets: [] } };
+  assert.notEqual(dataDigest(accented), dataDigest(parsed.data));
+  // v8 requires the accent fields.
+  const v8bad = { ...v7, recordSchemaVersion: 8 };
+  assert.equal(await code(Promise.resolve().then(() => parseSnapshot(new TextEncoder().encode(JSON.stringify(v8bad))))), 'invalid-contents');
+});

@@ -80,7 +80,7 @@ test('export/validate/replace round-trip, strict validation, settings migration'
   await setMeta(db, SETTINGS_KEY, JSON.stringify({ bpm: 96, beatsPerBar: 3, rhythm: 'triplets', tone: 'bell', volume: 0.5, traceOrientation: 'vertical' }));
   const w = await exportWiltglass(db);
   assert.equal(w.settings?.rhythm, 'R3', 'stage-1 settings exported as their C6 equivalent');
-  const parsed = validateWiltglassExport(JSON.parse(JSON.stringify(w)));
+  const parsed = validateWiltglassExport(JSON.parse(JSON.stringify(w)), 8);
   const dst = await fresh();
   await dst.transaction(async tx => { await replaceWiltglass(tx, parsed); });
   assert.deepEqual(await exportWiltglass(dst), w);
@@ -91,7 +91,7 @@ test('export/validate/replace round-trip, strict validation, settings migration'
     { ...w, presets: [w.presets[0], { ...w.presets[0], id: 'p2', name: 'BALLAD' }] },
     { ...w, settings: { ...slow, extra: true } },
     { ...w, presets: [{ ...w.presets[0], revision: 0 }] },
-  ]) assert.throws(() => validateWiltglassExport(bad), WiltglassDataError);
+  ]) assert.throws(() => validateWiltglassExport(bad, 8), WiltglassDataError);
   // Null settings on restore = app defaults (key removed), never stale settings left behind.
   await dst.transaction(async tx => { await replaceWiltglass(tx, { settings: null, presets: [] }); });
   assert.deepEqual(await exportWiltglass(dst), { settings: null, presets: [] });
@@ -111,14 +111,14 @@ test('G13 #2: saving instrument settings respects the records budget', async () 
 
 test('G13 #4: preset timestamps must be canonical UTC and ordered; ids reject DEL and lone surrogates', () => {
   const ok = { id: 'p1', name: 'Valid', settings: DEFAULT_SETTINGS, created_at: NOW, updated_at: LATER, revision: 2 };
-  validateWiltglassExport({ settings: null, presets: [ok] });
+  validateWiltglassExport({ settings: null, presets: [ok] }, 8);
   for (const bad of [
     { ...ok, created_at: 'Dec 18, 2026' },
     { ...ok, updated_at: '1' },
     { ...ok, created_at: LATER, updated_at: NOW },
     { ...ok, id: 'ok\u007Fid' },
     { ...ok, id: 'bad\uD800' },
-  ]) assert.throws(() => validateWiltglassExport({ settings: null, presets: [bad] }), WiltglassDataError);
+  ]) assert.throws(() => validateWiltglassExport({ settings: null, presets: [bad] }, 8), WiltglassDataError);
 });
 
 test('G13 #5: export carries what the screen loads for an unknown stage-1 rhythm', async () => {
@@ -129,4 +129,30 @@ test('G13 #5: export carries what the screen loads for an unknown stage-1 rhythm
   assert.deepEqual((await exportWiltglass(db)).settings, shown);
   assert.equal(shown.rhythm, 'R0');
   assert.equal(shown.bpm, 110);
+});
+
+test('C16-H: records v8 settings carry the accent; older backups carry exactly the earlier six fields', () => {
+  const { accentTone: _t, accentLevel: _l, ...six } = DEFAULT_SETTINGS;
+  const accented = { ...DEFAULT_SETTINGS, accentTone: 'bell' as const, accentLevel: 0.5 };
+  assert.deepEqual(validateWiltglassExport({ settings: accented, presets: [] }, 8).settings, accented);
+  // A v7 backup: six fields, restored with the accent it always had.
+  assert.deepEqual(validateWiltglassExport({ settings: { ...six, tone: 'chime' }, presets: [] }, 7).settings, { ...DEFAULT_SETTINGS, tone: 'chime', accentTone: 'chime', accentLevel: 1 });
+  // Exact field sets per version, no mixing.
+  assert.throws(() => validateWiltglassExport({ settings: six, presets: [] }, 8), WiltglassDataError);
+  assert.throws(() => validateWiltglassExport({ settings: accented, presets: [] }, 7), WiltglassDataError);
+  assert.throws(() => validateWiltglassExport({ settings: { ...six, accentTone: 'bell' }, presets: [] }, 8), WiltglassDataError);
+  const p = { id: 'p1', name: 'Old', settings: six, created_at: NOW, updated_at: NOW, revision: 1 };
+  assert.deepEqual(validateWiltglassExport({ settings: null, presets: [p] }, 7).presets[0]!.settings, DEFAULT_SETTINGS);
+  assert.throws(() => validateWiltglassExport({ settings: null, presets: [p] }, 8), WiltglassDataError);
+});
+
+test('C16-H: presets saved before the accent fields still load, and an equal overwrite writes nothing', async () => {
+  const db = await fresh();
+  const { accentTone: _t, accentLevel: _l, ...six } = { ...DEFAULT_SETTINGS, tone: 'woodblock' as const };
+  await db.run('INSERT INTO wiltglass_presets (id, name, name_key, settings, created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, 1)', 'p1', 'Old', 'old', JSON.stringify(six), NOW, NOW);
+  const [old] = await listPresets(db);
+  assert.deepEqual(old!.settings, { ...DEFAULT_SETTINGS, tone: 'woodblock', accentTone: 'woodblock', accentLevel: 1 });
+  assert.equal(await updatePresetSettings(db, 'p1', 1, old!.settings, LATER), false, 'same sound: no new revision');
+  assert.equal(await updatePresetSettings(db, 'p1', 1, { ...old!.settings, accentLevel: 0.7 }, LATER), true);
+  assert.equal((await listPresets(db))[0]!.settings.accentLevel, 0.7);
 });

@@ -7,8 +7,16 @@ import { isCompatible, RHYTHMS as CATALOGUE, rhythmById, TEMPO_MAX, TEMPO_MIN, t
 
 export const MIN_BPM = TEMPO_MIN;
 export const MAX_BPM = TEMPO_MAX;
-export const TONES = ['click', 'woodblock', 'beep', 'bell', 'chime'] as const;
+/** C16-H sound set (owner-approved): ten synthesized voices. Stable ids are what's stored. */
+export const TONES = ['click', 'woodblock', 'beep', 'bell', 'chime', 'tick', 'percussion', 'brass', 'heartbeat', 'thump'] as const;
 export type Tone = (typeof TONES)[number];
+export const TONE_LABELS: Record<Tone, string> = {
+  click: 'Digital click', woodblock: 'Woodblock', beep: 'Electronic beep', bell: 'Bell', chime: 'Chime',
+  tick: 'Mechanical tick', percussion: 'Soft percussion', brass: 'Brass strike', heartbeat: 'Heartbeat', thump: 'Bass thump',
+};
+/** Accent intensity: the accent sound's level, in tenths (C16-H). 100% is the level accents always had. */
+export const ACCENT_MIN = 0.1;
+export const ACCENT_MAX = 1;
 
 /** Plain-language labels for the C6 catalogue (stable ids R0–R7 are what's stored). */
 export const RHYTHM_LABELS: Record<RhythmId, string> = {
@@ -24,9 +32,29 @@ export const RHYTHM_LABELS: Record<RhythmId, string> = {
 export const RHYTHMS = CATALOGUE.map(r => ({ id: r.id, label: RHYTHM_LABELS[r.id] }));
 export type { RhythmId };
 
-export type InstrumentSettings = { bpm: number; beatsPerBar: number; rhythm: RhythmId; tone: Tone; volume: number; traceOrientation: 'horizontal' | 'vertical' };
+/**
+ * `tone` is the beat and subdivision sound; `accentTone` the sound of each bar's first beat;
+ * `accentLevel` its intensity (C16-H). Settings saved before C16-H have neither accent field:
+ * they mean "accent in the beat's sound at full intensity", which is how they always sounded.
+ */
+export type InstrumentSettings = { bpm: number; beatsPerBar: number; rhythm: RhythmId; tone: Tone; accentTone: Tone; accentLevel: number; volume: number; traceOrientation: 'horizontal' | 'vertical' };
 
-export const DEFAULT_SETTINGS: InstrumentSettings = { bpm: 120, beatsPerBar: 4, rhythm: 'R0', tone: 'click', volume: 0.8, traceOrientation: 'horizontal' };
+export const DEFAULT_SETTINGS: InstrumentSettings = { bpm: 120, beatsPerBar: 4, rhythm: 'R0', tone: 'click', accentTone: 'click', accentLevel: 1, volume: 0.8, traceOrientation: 'horizontal' };
+
+/** Exact field sets: the current one, and the one saved before C16-H (no accent fields). */
+export const SETTINGS_FIELDS = ['bpm', 'beatsPerBar', 'rhythm', 'tone', 'accentTone', 'accentLevel', 'volume', 'traceOrientation'] as const;
+export const LEGACY_SETTINGS_FIELDS = ['bpm', 'beatsPerBar', 'rhythm', 'tone', 'volume', 'traceOrientation'] as const;
+
+/** True when the accent is what pre-C16-H settings implied, so the two forms serialize alike. */
+export const legacyAccent = (s: InstrumentSettings) => s.accentTone === s.tone && s.accentLevel === 1;
+
+/** Pre-C16-H settings (both accent fields absent) gain the accent they always had. Anything else is returned as is. */
+export function withAccentDefaults(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const o = raw as Record<string, unknown>;
+  if ('accentTone' in o || 'accentLevel' in o) return raw;
+  return { ...o, accentTone: o.tone, accentLevel: 1 };
+}
 
 export const clampBpm = (bpm: number) => Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(bpm)));
 
@@ -57,12 +85,16 @@ export function validateSettings(s: unknown): InstrumentSettings {
   const rhythm = o.rhythm as RhythmId;
   if (!isCompatible(rhythm, bpb)) throw new Error('Rhythm and beat are incompatible');
   if (!(TONES as readonly unknown[]).includes(o.tone)) throw new Error('Invalid tone');
+  if (!(TONES as readonly unknown[]).includes(o.accentTone)) throw new Error('Invalid accent sound');
+  const lvl = o.accentLevel;
+  if (typeof lvl !== 'number' || !(lvl >= ACCENT_MIN && lvl <= ACCENT_MAX)) throw new Error('Invalid accent intensity');
   if (o.traceOrientation !== 'horizontal' && o.traceOrientation !== 'vertical') throw new Error('Invalid trace orientation');
-  return { bpm, beatsPerBar: bpb, rhythm, tone: o.tone as Tone, volume: vol, traceOrientation: o.traceOrientation };
+  return { bpm, beatsPerBar: bpb, rhythm, tone: o.tone as Tone, accentTone: o.accentTone as Tone, accentLevel: lvl, volume: vol, traceOrientation: o.traceOrientation };
 }
 
 /** Valid settings, or stage-1 settings with a known rhythm name mapped by onsets; otherwise null. No other coercion. */
-export function migrateSavedSettings(raw: unknown): InstrumentSettings | null {
+export function migrateSavedSettings(input: unknown): InstrumentSettings | null {
+  const raw = withAccentDefaults(input);
   try { return validateSettings(raw); } catch { /* try legacy below */ }
   if (raw && typeof raw === 'object') {
     const o = raw as Record<string, unknown>;
@@ -78,8 +110,9 @@ export function migrateSavedSettings(raw: unknown): InstrumentSettings | null {
  * by onsets, or a stage-1 one with an unknown rhythm kept with R0. Null if unusable.
  * The screen and backup export both use this, so a backup carries what you see (G13 #5).
  */
-export function workingSettingsOrNull(raw: unknown): InstrumentSettings | null {
-  const m = migrateSavedSettings(raw);
+export function workingSettingsOrNull(input: unknown): InstrumentSettings | null {
+  const m = migrateSavedSettings(input);
+  const raw = withAccentDefaults(input);
   if (m) return m;
   if (raw && typeof raw === 'object') {
     try { return validateSettings({ ...(raw as Record<string, unknown>), rhythm: 'R0' }); } catch { /* unusable */ }
