@@ -1,10 +1,11 @@
 import * as Crypto from 'expo-crypto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Text, TextInput, View } from 'react-native';
 import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type RepeatMode, type SeedPlayerState } from '../seed/seed';
-import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
+import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, renamePlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
 import { PlaylistsCard } from './SeedPlaylists';
+import { filterByQuery, MAX_QUERY_CHARS, nextLimit, queryTerms, shownCount } from '../seed/browse';
 import { clearSeedSession, seedSession } from '../seed/session';
 import { archiveEntry, chooseFromOffer, collectionState, completeSetup, drawOffer, listArchived, listCollection, restoreEntry, setupCandidates, type CollectionEntry, type CollectionState } from '../seed/collection';
 import {
@@ -13,7 +14,7 @@ import {
 } from '../seed/store';
 import { getDatabase } from '../storage';
 import { loadPractice } from '../practice';
-import { colors } from '../theme';
+import { colors, font, minTouch, radius, space } from '../theme';
 import { Action, Card, ChoiceChip, SectionHeading, styles as ui } from '../ui/components';
 import { EmptyEmblem, useOrnamentsVisible } from '../ui/ornaments';
 
@@ -22,7 +23,6 @@ const EMPTY_FOLDER = require('../../assets/everwilt/seed/empty-folder.png');
 const UNAVAILABLE = require('../../assets/everwilt/seed/unavailable-entry.png');
 
 type Source = SourceRow & { connected: boolean; items: number };
-const SHOW_PER_FOLDER = 100;
 const REPEAT_NEXT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
 const REPEAT_LABEL: Record<RepeatMode, string> = { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' };
 const now = () => new Date().toISOString();
@@ -59,6 +59,9 @@ export function SeedLibraryScreen() {
   const [setupPick, setSetupPick] = useState<Set<string>>(new Set());
   const [setupConfirm, setSetupConfirm] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  // Search and paging (D-SEED-PL-1 follow-up): narrows the collection shown; per-folder page limits.
+  const [query, setQuery] = useState('');
+  const [limits, setLimits] = useState<Record<string, number>>({});
   const [player, setPlayer] = useState<SeedPlayerState | null>(null);
   const [playingId, setPlayingIdState] = useState<string | null>(seedSession.playingId);
   const setPlayingId = (id: string | null) => { seedSession.playingId = id; setPlayingIdState(id); };
@@ -195,6 +198,12 @@ export function SeedLibraryScreen() {
     return ok;
   };
 
+  const renamePl = async (id: string, name: string): Promise<boolean> => {
+    let ok = false;
+    await run(async () => { await renamePlaylist(await getDatabase(), id, name, now()); ok = true; return 'Playlist renamed.'; });
+    return ok;
+  };
+
   const togglePl = (id: string) => run(async () => {
     if (openRef.current === id) { setOpenPl(null); return; }
     setOpenPl({ id, tracks: await playlistTracks(await getDatabase(), id) });
@@ -221,6 +230,9 @@ export function SeedLibraryScreen() {
   const restore = (e: CollectionEntry) => run(async () => { await restoreEntry(await getDatabase(), e.id, now()); return `“${e.title}” is back in your collection.`; });
 
   const stop = () => run(async () => { seedSession.queue = null; seedSession.playlistId = null; await seed!.stopPlayback('stopped'); setPlayer(await seed!.playerState()); });
+
+  const searching = queryTerms(query).length > 0;
+  const matchTotal = searching ? filterByQuery(collection, query).length : collection.length;
 
   if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
   if (sources === null) return <Text accessibilityLiveRegion="polite" style={ui.muted}>{problem || 'Loading your media library…'}</Text>;
@@ -366,6 +378,7 @@ export function SeedLibraryScreen() {
       {sources.length > 0 && cstate?.setupDone ? (
         <PlaylistsCard playlists={playlists} open={openPl} busy={busy}
           onCreate={createPl}
+          onRename={renamePl}
           onPlay={(id, sh) => void playPlaylist(id, sh)}
           onToggleOpen={id => void togglePl(id)}
           onMove={(id, from, to) => void run(async () => { await moveInPlaylist(await getDatabase(), id, from, to, now()); return stopIfPlaying(id); })}
@@ -378,13 +391,30 @@ export function SeedLibraryScreen() {
           <SectionHeading>No media yet</SectionHeading>
           <Text style={ui.muted}>Add a folder of music or videos. Everwilt only reads it; your files are never changed, moved or copied.</Text>
         </Card>
-      ) : sources.map(s => {
+      ) : null}
+      {sources.length > 0 && collection.length > 0 ? (
+        <Card>
+          <TextInput
+            value={query} onChangeText={q => { setQuery(q); setLimits({}); }} maxLength={MAX_QUERY_CHARS} placeholder="Search your collection"
+            placeholderTextColor={colors.placeholder} accessibilityLabel="Search your collection" style={searchStyle}
+            autoCorrect={false} autoCapitalize="none" returnKeyType="search"
+          />
+          {searching ? (
+            <>
+              <Text accessibilityLiveRegion="polite" style={ui.muted}>{matchTotal === 0 ? 'No matches in your collection.' : `${matchTotal} match${matchTotal === 1 ? '' : 'es'} in your collection.`}</Text>
+              <Action label="Clear search" disabled={busy} onPress={() => { setQuery(''); setLimits({}); }} />
+            </>
+          ) : null}
+        </Card>
+      ) : null}
+      {sources.length === 0 ? null : sources.map(s => {
         const own = collection.filter(i => i.source_id === s.id);
-        const shown = own.slice(0, SHOW_PER_FOLDER);
+        const matches = filterByQuery(own, query);
+        const shown = matches.slice(0, shownCount(matches.length, limits[s.id]));
         return (
           <Card key={s.id} ornate>
             <SectionHeading>{s.label}</SectionHeading>
-            <Text style={ui.muted}>{`${own.length} in your collection${s.connected ? '' : ' · not connected on this phone'}`}</Text>
+            <Text style={ui.muted}>{`${searching ? `${matches.length} of ${own.length} in your collection match` : `${own.length} in your collection`}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
             {s.connected && own.length === 0 && ornaments ? (
               <Image source={EMPTY_FOLDER} style={{ width: 32, height: 32, tintColor: colors.muted }} accessible={false} importantForAccessibility="no" />
             ) : null}
@@ -413,7 +443,13 @@ export function SeedLibraryScreen() {
                 </View>
               </View>
             ))}
-            {own.length > shown.length ? <Text style={ui.muted}>{`Showing the first ${SHOW_PER_FOLDER}. Search and paging are coming.`}</Text> : null}
+            {matches.length > shown.length ? (
+              <>
+                <Text style={ui.muted}>{`Showing ${shown.length} of ${matches.length}.`}</Text>
+                <Action label="Show more" a11yLabel={`Show more from ${s.label}`} disabled={busy}
+                  onPress={() => setLimits(prev => ({ ...prev, [s.id]: nextLimit(prev[s.id]) }))} />
+              </>
+            ) : null}
           </Card>
         );
       })}
@@ -433,3 +469,5 @@ export function SeedLibraryScreen() {
     </>
   );
 }
+
+const searchStyle = { minHeight: minTouch, borderWidth: 1, borderColor: colors.borderInteractive, borderRadius: radius.sm, paddingHorizontal: space.sm, color: colors.text, backgroundColor: colors.field, ...font.body };

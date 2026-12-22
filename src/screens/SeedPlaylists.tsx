@@ -13,6 +13,7 @@ export function PlaylistsCard(props: {
   open: { id: string; tracks: PlaylistTrack[] } | null;
   busy: boolean;
   onCreate: (name: string) => Promise<boolean>;
+  onRename: (id: string, name: string) => Promise<boolean>;
   onPlay: (id: string, shuffle: boolean) => void;
   onToggleOpen: (id: string) => void;
   onMove: (id: string, from: number, to: number) => void;
@@ -20,6 +21,8 @@ export function PlaylistsCard(props: {
   onDelete: (p: PlaylistSummary) => void;
 }) {
   const [name, setName] = useState('');
+  // Rename draft for the open playlist; reset whenever a different playlist is opened.
+  const [draft, setDraft] = useState<{ id: string; name: string } | null>(null);
   const { playlists, open, busy } = props;
   return (
     <Card ornate>
@@ -34,6 +37,7 @@ export function PlaylistsCard(props: {
       {playlists.length === 0 ? <Text style={ui.muted}>No playlists yet. Create one, then use “Add to playlist” on any entry.</Text> : null}
       {playlists.map(p => {
         const isOpen = open?.id === p.id;
+        const mine = draft !== null && draft.id === p.id ? draft : null;
         return (
           <View key={p.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
             <Text style={ui.text}>{p.name}</Text>
@@ -44,6 +48,20 @@ export function PlaylistsCard(props: {
               <Action label={isOpen ? 'Close' : 'Edit'} a11yLabel={`${isOpen ? 'Close' : 'Edit'} playlist ${p.name}`} disabled={busy} onPress={() => props.onToggleOpen(p.id)} />
               <Action label="Delete" a11yLabel={`Delete playlist ${p.name}`} disabled={busy} onPress={() => props.onDelete(p)} />
             </View>
+            {isOpen ? (
+              <View style={{ gap: 4 }}>
+                <TextInput
+                  value={mine ? mine.name : p.name} onChangeText={v => setDraft({ id: p.id, name: v })} maxLength={255}
+                  placeholder="Playlist name" placeholderTextColor={colors.placeholder} accessibilityLabel={`Name of playlist ${p.name}`}
+                  style={inputStyle} editable={!busy} autoCorrect={false}
+                />
+                <View style={ui.actions}>
+                  <Action label="Rename" a11yLabel={`Rename playlist ${p.name}`}
+                    disabled={busy || !mine || !mine.name.trim() || mine.name.trim() === p.name}
+                    onPress={() => { if (mine) void props.onRename(p.id, mine.name).then(ok => { if (ok) setDraft(null); }); }} />
+                </View>
+              </View>
+            ) : null}
             {isOpen ? open!.tracks.map((t, i) => (
               <View key={`${t.position}`} style={{ gap: 2, paddingLeft: 8 }}>
                 <Text style={ui.text}>{`${i + 1}. ${t.title}${t.available ? '' : ' · not available on this phone'}`}</Text>
