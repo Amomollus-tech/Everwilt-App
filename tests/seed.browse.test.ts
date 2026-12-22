@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { filterByQuery, foldForSearch, matchesTerms, MAX_QUERY_CHARS, nextLimit, PAGE_SIZE, queryTerms, shownCount } from '../src/seed/browse.ts';
+
+test('folding ignores case and accents', () => {
+  assert.equal(foldForSearch('ÉTÉ Beyoncé'), 'ete beyonce');
+  assert.equal(foldForSearch('Ｆｕｌｌ'), 'full'); // NFKD folds full-width letters
+});
+
+test('blank queries match everything', () => {
+  assert.deepEqual(queryTerms('   '), []);
+  assert.equal(matchesTerms('anything', []), true);
+  const list = [{ title: 'a' }, { title: 'b' }];
+  const out = filterByQuery(list, '');
+  assert.deepEqual(out, list);
+  assert.notEqual(out, list); // a copy, never the caller's array
+});
+
+test('every word must appear, in any order', () => {
+  const list = [{ title: 'Night Rain (live)' }, { title: 'Rain Song' }, { title: 'Night Bus' }];
+  assert.deepEqual(filterByQuery(list, 'rain').map(i => i.title), ['Night Rain (live)', 'Rain Song']);
+  assert.deepEqual(filterByQuery(list, 'LIVE night').map(i => i.title), ['Night Rain (live)']);
+  assert.deepEqual(filterByQuery(list, 'night   bus ').map(i => i.title), ['Night Bus']);
+  assert.deepEqual(filterByQuery(list, 'drum'), []);
+});
+
+test('queries are capped at the field length', () => {
+  const long = 'a'.repeat(MAX_QUERY_CHARS) + ' zzz';
+  assert.deepEqual(queryTerms(long), ['a'.repeat(MAX_QUERY_CHARS)]);
+});
+
+test('paging shows one page, then one more page per press', () => {
+  assert.equal(shownCount(250, undefined), PAGE_SIZE);
+  assert.equal(shownCount(40, undefined), 40);
+  assert.equal(shownCount(250, nextLimit(undefined)), 200);
+  assert.equal(shownCount(250, nextLimit(nextLimit(undefined))), 250);
+  assert.equal(shownCount(-3, undefined), 0);
+  // nonsense limits fall back to one page
+  assert.equal(shownCount(250, 7), PAGE_SIZE);
+  assert.equal(shownCount(250, 150.5), PAGE_SIZE);
+  assert.equal(nextLimit(Number.NaN), PAGE_SIZE * 2);
+});
