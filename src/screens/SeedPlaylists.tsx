@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import type { PlaylistSummary, PlaylistTrack } from '../seed/playlists';
 import { colors, font, minTouch, radius, space } from '../theme';
@@ -21,9 +21,13 @@ export function PlaylistsCard(props: {
   onDelete: (p: PlaylistSummary) => void;
 }) {
   const [name, setName] = useState('');
-  // Rename draft for the open playlist; reset whenever a different playlist is opened.
+  // Rename draft for the open playlist. C22 #3: it is dropped whenever the open playlist
+  // changes (Close, opening another, or deleting it), so an unsaved name never comes back on
+  // reopen. A failed rename keeps it, so the owner can correct it and retry.
   const [draft, setDraft] = useState<{ id: string; name: string } | null>(null);
   const { playlists, open, busy } = props;
+  const openId = open?.id ?? null;
+  useEffect(() => { setDraft(null); }, [openId]);
   return (
     <Card ornate>
       <SectionHeading>Playlists</SectionHeading>
@@ -37,7 +41,7 @@ export function PlaylistsCard(props: {
       {playlists.length === 0 ? <Text style={ui.muted}>No playlists yet. Create one, then use “Add to playlist” on any entry.</Text> : null}
       {playlists.map(p => {
         const isOpen = open?.id === p.id;
-        const mine = draft !== null && draft.id === p.id ? draft : null;
+        const mine = draft !== null && draft.id === p.id && openId === p.id ? draft : null;
         return (
           <View key={p.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 }}>
             <Text style={ui.text}>{p.name}</Text>
@@ -50,6 +54,7 @@ export function PlaylistsCard(props: {
             </View>
             {isOpen ? (
               <View style={{ gap: 4 }}>
+                <Text style={ui.muted} importantForAccessibility="no">Playlist name</Text>
                 <TextInput
                   value={mine ? mine.name : p.name} onChangeText={v => setDraft({ id: p.id, name: v })} maxLength={255}
                   placeholder="Playlist name" placeholderTextColor={colors.placeholder} accessibilityLabel={`Name of playlist ${p.name}`}
