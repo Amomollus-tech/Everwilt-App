@@ -3,8 +3,8 @@ name: Android preview checks
 # Commit statuses from push runs still appear on the PR.
 on:
   push:
-    # Every code push builds and runs the emulator suite. A push to app/preview also publishes
-    # the APK as a prerelease, only if everything passes.
+    # Every code push runs the quick checks and builds the app. The emulator suite runs only on
+    # request (see android-emulator). A push to app/preview also publishes the APK as a prerelease.
     branches: [main, 'app/**']
   workflow_dispatch:
 permissions:
@@ -131,6 +131,9 @@ jobs:
     # scripts/emulator_smoke.py: real expo-sqlite migration, persistence
     # across force-stop, back button. Synthetic data only.
     needs: android-apk
+    # Off by default (owner, 2026-12-23): runs only when the owner asks. To run it, put
+    # [phone-tests] in the pushed commit's message, or start the workflow by hand.
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phone-tests]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
@@ -192,7 +195,8 @@ jobs:
   publish-preview:
     # Owner-requested test downloads only (private repo prerelease).
     # Debug-key signed; never a production release.
-    if: github.ref == 'refs/heads/app/preview'
+    # Skipped phone tests don't block a test build; failed ones do.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/app/preview' && needs.android-apk.result == 'success' && (needs.android-emulator.result == 'success' || needs.android-emulator.result == 'skipped') }}
     needs: [android-apk, android-emulator]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -208,6 +212,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
           RUN: ${{ github.run_number }}
+          PHONE_TESTS: ${{ needs.android-emulator.result }}
         run: |
           TAG="preview-$(date -u +%Y%m%d)-r${RUN}"
           f=$(ls apk/*.apk | head -1)
@@ -217,7 +222,8 @@ jobs:
             echo
             echo "Install: tap \`everwilt-$TAG.apk\` below on your phone, then allow installing from your browser if Android asks. It installs over earlier test builds and keeps your data."
             echo
-            echo "Signed with the Android debug key (sideload only). Passed unit tests, typecheck, expo-doctor, native build and the emulator suite before publishing."
+            echo "Signed with the Android debug key (sideload only). Passed unit tests, typecheck, expo-doctor and the native build before publishing."
+            if [ "$PHONE_TESTS" = "success" ]; then echo "The emulator suite passed too."; else echo "**The emulator suite was not run for this build.**"; fi
             echo
             echo "SHA-256: \`$(sha256sum "everwilt-$TAG.apk" | cut -d' ' -f1)\`"
           } > notes.md
