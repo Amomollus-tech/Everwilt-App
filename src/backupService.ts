@@ -2,10 +2,10 @@ import { seed } from './seed/seed.ts';
 import { sourceIdForUri } from './seed/store.ts';
 import { instrumentActive, InstrumentPlayingError } from './wiltglass/engine.ts';
 import * as Crypto from 'expo-crypto';
-import * as DocumentPicker from 'expo-document-picker';
+import { PickedFileTooLargeError, pickFileBytes } from './pickFile';
 import * as LegacyFS from 'expo-file-system/legacy';
 import { getMeta, META_LAST_BACKUP, setMeta } from './appMeta.ts';
-import { base64ToBytes, bytesToBase64 } from './base64.ts';
+import { bytesToBase64 } from './base64.ts';
 import { applySnapshot, createBackupFile, currentDigest, dataDigest, openBackupFile, type Snapshot } from './backupData.ts';
 import { BackupError, MAX_FILE, type DeriveKey } from './backupFormat.ts';
 import { deriveArgon2id } from './kdf.ts';
@@ -111,28 +111,12 @@ export async function saveBackup(created: CreatedBackup): Promise<SaveResult> {
   return 'saved';
 }
 
-export class UnknownSizeError extends Error {
-  constructor() { super('The size of this file could not be checked'); this.name = 'UnknownSizeError'; }
-}
-
-/**
- * Returns null when the user cancels. Reads the file in place (no copy into app
- * storage) and only after its size is known to be within the backup limit.
- */
+/** Returns null when the user cancels. Works from Downloads and any other document provider. */
 export async function pickBackupFile(): Promise<Uint8Array | null> {
-  const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: false, multiple: false });
-  if (r.canceled || !r.assets?.length) return null;
-  const a = r.assets[0];
-  let size = typeof a.size === 'number' ? a.size : null;
-  if (size === null) {
-    const info = await LegacyFS.getInfoAsync(a.uri).catch(() => null);
-    if (info && info.exists && 'size' in info && typeof info.size === 'number') size = info.size;
+  try { return await pickFileBytes(MAX_FILE); } catch (e) {
+    if (e instanceof PickedFileTooLargeError) throw new BackupError('too-large', 'File too large');
+    throw e;
   }
-  if (size === null) throw new UnknownSizeError();
-  if (size > MAX_FILE) throw new BackupError('too-large', 'File too large');
-  const encoded = await LegacyFS.readAsStringAsync(a.uri, { encoding: LegacyFS.EncodingType.Base64 });
-  if (encoded.length > Math.ceil(MAX_FILE / 3) * 4 + 4) throw new BackupError('too-large', 'File too large');
-  return base64ToBytes(encoded);
 }
 
 export async function openBackup(bytes: Uint8Array, passphrase: string): Promise<Snapshot> {

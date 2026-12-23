@@ -360,3 +360,8 @@ The owner asked for a procedure that does not build and test everything for each
 - **Practice only:** rituals whose numbers are decided but whose completion rule is not, and items with placeholder prices, can be used in practice. Days are closed by hand. Ritual numbers can be changed in the app. This does not activate the owner's real campaign.
 - **Schema v9** adds `game_pack` and `game_events`. They are **not in backups** (the owner accepted losing practice data), and a restore leaves them alone.
 - No sexual activity scoring was added; the charter rule stands until the owner changes it.
+
+## D-PICK-1: picked files are read through a private copy (owner's phone, 2026-12-23)
+- Loading a game file from Downloads failed on the owner's phone with "Unsupported scheme for location". Reading a picked file in place works only for Android's external storage provider. Restoring a backup used the same read, so it had the same bug.
+- `src/pickFile.ts` now lets the picker copy the file into the app's cache, checks its size, reads it and deletes the copy. A game file is briefly unencrypted there; a backup is already encrypted. The size check now follows the copy.
+- Not covered by unit tests (native picker). The emulator suite picks backups from Documents, which is why it never caught this; it should also restore from Downloads when it next runs.
