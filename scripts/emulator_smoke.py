@@ -575,13 +575,13 @@ def seed_media():
     step("search (D-SEED-BROWSE-1): a match narrows the folder, no match says so, Clear resets")
     type_into("Search your collection", "TONE2")  # case-insensitive
     scroll_to(text="1 match in your collection.", up=True, max_swipes=8)
-    scroll_to(text="1 of 2 in your collection match", max_swipes=8)
+    scroll_to(text="1 of 2 entries match", max_swipes=8)
     next_node_with_desc_prefix("Play tone2.wav", swipes=8)
     if any((n.get("content-desc") or "").startswith("Play tone.wav") for n in nodes()):
         raise AssertionError("Search showed an entry that does not match")
     type_into("Search your collection", "zzqq")
-    scroll_to(text="No matches in your collection.", up=True, max_swipes=8)
-    scroll_to(text="0 of 2 in your collection match", max_swipes=8)
+    scroll_to(text="No titles match your search.", up=True, max_swipes=8)
+    scroll_to(text="0 of 2 entries match", max_swipes=8)
     tap(next_node_with_desc_prefix("Clear search", swipes=8))
     scroll_to(text="2 in your collection", max_swipes=8)
     next_node_with_desc_prefix("Play tone.wav", swipes=8)

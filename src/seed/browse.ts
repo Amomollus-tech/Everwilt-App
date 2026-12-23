@@ -50,10 +50,34 @@ export function nextLimit(limit: number | undefined): number {
  */
 export const ANNOUNCE_DELAY_MS = 600;
 
-/** The spoken and shown match line for a search. */
+const whole = (n: number) => (Number.isInteger(n) && n > 0 ? n : 0);
+const entries = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+
+/** The spoken and shown match line for a search (C22 #2 copy for no matches). */
 export function matchSummary(total: number): string {
-  const n = Number.isInteger(total) && total > 0 ? total : 0;
-  return n === 0 ? 'No matches in your collection.' : `${n} match${n === 1 ? '' : 'es'} in your collection.`;
+  const n = whole(total);
+  return n === 0 ? 'No titles match your search.' : `${n} match${n === 1 ? '' : 'es'} in your collection.`;
+}
+
+/** A folder's count line (C22 #2): "1 of 2 entries match" while searching, else "2 in your collection". */
+export function folderCountLine(matching: number, total: number, searching: boolean): string {
+  const t = whole(total);
+  if (!searching) return `${t} in your collection`;
+  const m = Math.min(whole(matching), t);
+  return `${m} of ${entries(t)} match${t === 1 ? 'es' : ''}`;
+}
+
+/** The paging line under a folder (C22 #2): "Showing 100 of 105 matching entries." while searching. */
+export function showingLine(shown: number, total: number, searching: boolean): string {
+  const t = whole(total);
+  const s = Math.min(whole(shown), t);
+  return `Showing ${s} of ${t} ${searching ? 'matching ' : ''}${t === 1 ? 'entry' : 'entries'}.`;
+}
+
+/** The Show more button (C22 #2): "Show 5 more" when fewer than a page remain, else "Show up to 100 more". */
+export function showMoreLabel(remaining: number): string {
+  const r = whole(remaining);
+  return r < PAGE_SIZE ? `Show ${r} more` : `Show up to ${PAGE_SIZE} more`;
 }
 
 /**

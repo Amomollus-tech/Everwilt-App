@@ -5,7 +5,7 @@ import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type RepeatMode, type SeedPlayerState } from '../seed/seed';
 import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, renamePlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
 import { PlaylistsCard } from './SeedPlaylists';
-import { ANNOUNCE_DELAY_MS, filterByQuery, matchSummary, MAX_QUERY_CHARS, nextLimit, queryTerms, settledSummary, shownCount } from '../seed/browse';
+import { ANNOUNCE_DELAY_MS, filterByQuery, folderCountLine, matchSummary, MAX_QUERY_CHARS, nextLimit, queryTerms, settledSummary, showingLine, showMoreLabel, shownCount } from '../seed/browse';
 import { useDebounced } from '../ui/useDebounced';
 import { clearSeedSession, seedSession } from '../seed/session';
 import { archiveEntry, chooseFromOffer, collectionState, completeSetup, drawOffer, listArchived, listCollection, restoreEntry, setupCandidates, type CollectionEntry, type CollectionState } from '../seed/collection';
@@ -424,7 +424,7 @@ export function SeedLibraryScreen() {
         return (
           <Card key={s.id} ornate>
             <SectionHeading>{s.label}</SectionHeading>
-            <Text style={ui.muted}>{`${searching ? `${matches.length} of ${own.length} in your collection match` : `${own.length} in your collection`}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
+            <Text style={ui.muted}>{`${folderCountLine(matches.length, own.length, searching)}${s.connected ? '' : ' · not connected on this phone'}`}</Text>
             {s.connected && own.length === 0 && ornaments ? (
               <Image source={EMPTY_FOLDER} style={{ width: 32, height: 32, tintColor: colors.muted }} accessible={false} importantForAccessibility="no" />
             ) : null}
@@ -455,8 +455,8 @@ export function SeedLibraryScreen() {
             ))}
             {matches.length > shown.length ? (
               <>
-                <Text style={ui.muted}>{`Showing ${shown.length} of ${matches.length}.`}</Text>
-                <Action label="Show more" a11yLabel={`Show more from ${s.label}`} disabled={busy}
+                <Text style={ui.muted}>{showingLine(shown.length, matches.length, searching)}</Text>
+                <Action label={showMoreLabel(matches.length - shown.length)} a11yLabel={`${showMoreLabel(matches.length - shown.length)} from ${s.label}`} disabled={busy}
                   onPress={() => setLimits(prev => ({ ...prev, [s.id]: nextLimit(prev[s.id]) }))} />
               </>
             ) : null}
