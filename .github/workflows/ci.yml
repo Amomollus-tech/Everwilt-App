@@ -167,7 +167,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
-          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
+          script: bash scripts/run_smoke.sh "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
       - name: Retry smoke test once (emulator setup is occasionally flaky)
         if: steps.emu1.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
@@ -177,7 +177,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
-          script: python3 scripts/emulator_smoke.py "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
+          script: bash scripts/run_smoke.sh "$(ls apk/*.apk | head -1)" emulator-shots "$(ls legacy-apk/*.apk 2>/dev/null | head -1)"
       - name: Flag retried run
         if: steps.emu1.outcome == 'failure'
         run: echo "::warning::First emulator attempt failed and was retried. Check whether the failure was infrastructure or the app."
