@@ -191,7 +191,12 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
   const tenth = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v * 10) / 10));
   const preview = (t: Tone, accent: boolean) => {
     setProblem('');
-    try { engine!.preview(t, accent, settings.accentLevel, settings.volume); } catch { setProblem('The sound could not be previewed. Audio output is not available right now.'); }
+    // C20 #3: a muted preview or one the engine refuses (it is playing or paused; the screen's
+    // state can lag the engine by up to half a second) says why instead of failing silently.
+    if (settings.volume <= 0) { setProblem('Volume is muted. Turn it up to hear a preview.'); return; }
+    try {
+      if (!engine!.preview(t, accent, settings.accentLevel, settings.volume)) setProblem('Stop the instrument to preview sounds.');
+    } catch { setProblem('The sound could not be previewed. Audio output is not available right now.'); }
   };
   const live = state.running;
   const notice = endReasonMessage(state.endReason);
@@ -229,14 +234,14 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           return <ChoiceChip key={r.id} icon={RHYTHM_GLYPHS[r.id]} label={r.label} a11yLabel={`${r.label}${off ? ', unavailable with an odd number of beats' : ''}`} selected={settings.rhythm === r.id} disabled={off} onPress={() => apply({ ...settings, rhythm: r.id })} />;
         })}</View>
         {incompatibility('R7', settings.beatsPerBar) ? <Text style={ui.muted}>{incompatibility('R7', settings.beatsPerBar)}</Text> : null}
-        <SectionHeading>Beat sound</SectionHeading>
-        <Text style={ui.muted}>Plays on every beat and subdivision.</Text>
+        <SectionHeading>{'Beat & subdivision sound'}</SectionHeading>
+        <Text style={ui.muted}>Used for regular beats and subdivisions. The first beat of an accented bar uses the accent sound instead.</Text>
         <View style={s.chips}>{TONES.map(t => <ChoiceChip key={t} label={TONE_LABELS[t]} a11yLabel={`Beat sound ${TONE_LABELS[t]}`} selected={settings.tone === t} onPress={() => apply({ ...settings, tone: t })} />)}</View>
         <View style={ui.actions}>
           <Action label="Preview beat sound" disabled={live} onPress={() => preview(settings.tone, false)} />
         </View>
         <SectionHeading>Accent sound</SectionHeading>
-        <Text style={ui.muted}>{settings.beatsPerBar === 0 ? 'Plays on the first beat of each bar. With no accent (0 beats) there is no first beat, so it is not heard.' : 'Plays on the first beat of each bar.'}</Text>
+        <Text style={ui.muted}>{settings.beatsPerBar === 0 ? 'No accent in this beat mode. Your accent settings are saved for later, and you can still preview them.' : 'Plays on the first beat of each bar.'}</Text>
         <View style={s.chips}>{TONES.map(t => <ChoiceChip key={t} label={TONE_LABELS[t]} a11yLabel={`Accent sound ${TONE_LABELS[t]}`} selected={settings.accentTone === t} onPress={() => apply({ ...settings, accentTone: t })} />)}</View>
         <SectionHeading>{`Accent intensity ${Math.round(settings.accentLevel * 100)}%`}</SectionHeading>
         <View style={ui.actions}>
@@ -244,11 +249,11 @@ export function WiltglassScreen({ onClose }: { onClose: () => void }) {
           <Action label="Stronger" a11yLabel="Accent stronger" disabled={settings.accentLevel >= ACCENT_MAX} onPress={() => apply({ ...settings, accentLevel: tenth(settings.accentLevel + 0.1, ACCENT_MIN, ACCENT_MAX) })} />
           <Action label="Preview accent" disabled={live} onPress={() => preview(settings.accentTone, true)} />
         </View>
-        {live ? <Text style={ui.muted}>While the instrument plays, sound changes are heard from the next beat; preview is available when it is stopped.</Text> : null}
+        {live ? <Text style={ui.muted}>{state.paused ? 'Paused. Sound changes are heard after you resume. Stop the instrument to preview a sound.' : 'Sound changes apply from the next beat or accent. Stop the instrument to preview a sound.'}</Text> : null}
         <SectionHeading>{`Volume ${Math.round(settings.volume * 100)}%`}</SectionHeading>
         <View style={ui.actions}>
-          <Action label="Quieter" onPress={() => apply({ ...settings, volume: Math.max(0, Math.round((settings.volume - 0.1) * 10) / 10) })} />
-          <Action label="Louder" onPress={() => apply({ ...settings, volume: Math.min(1, Math.round((settings.volume + 0.1) * 10) / 10) })} />
+          <Action label="Quieter" a11yLabel="Volume quieter" disabled={settings.volume <= 0} onPress={() => apply({ ...settings, volume: tenth(settings.volume - 0.1, 0, 1) })} />
+          <Action label="Louder" a11yLabel="Volume louder" disabled={settings.volume >= 1} onPress={() => apply({ ...settings, volume: tenth(settings.volume + 0.1, 0, 1) })} />
         </View>
         <PracticeControls />
         <SectionHeading>Trace</SectionHeading>
