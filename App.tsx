@@ -223,7 +223,10 @@ function Screen() {
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
       {renderMain ? (
-      <View style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover || openingNow ? 'no-hide-descendants' : 'auto'} pointerEvents={cover || openingNow ? 'none' : 'auto'}>
+      <View
+        // Never view-flattened, so locking changes only display and accessibility props on one stable
+        // native view (a Fabric "Unable to find viewState" crash was seen once on relock, CI run 51138839852).
+        collapsable={false} style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover || openingNow ? 'no-hide-descendants' : 'auto'} pointerEvents={cover || openingNow ? 'none' : 'auto'}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
@@ -272,7 +275,7 @@ function Screen() {
       ) : null}
       {openingNow ? <OpeningSequence mode={openingMode ?? 'follow'} onDone={() => setOpening(false)} /> : null}
       {cover ? (
-        <View style={styles.cover} accessibilityViewIsModal>
+        <View collapsable={false} style={styles.cover} accessibilityViewIsModal>
           <View style={styles.header}>
             <Text style={styles.eyebrow}>EVERWILT</Text>
           </View>
