@@ -2,24 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beatInBar, clockTenths, neighbour, ONE_SWEEP_MAX_BPM, opalLevel, timeSignature } from '../src/wiltglass/instrument.ts';
+import { beatInBar, clockTenths, neighbour, opalLevel, timeSignature } from '../src/wiltglass/instrument.ts';
 import { BUTTONS, fitFrame, FRAME, OPALS, READOUT, type Box } from '../src/wiltglass/layout.ts';
 
-const sweep = (beat: number, bpm: number) => Array.from({ length: 101 }, (_, i) => opalLevel(beat, i / 100, bpm));
+const sweep = (beat: number) => Array.from({ length: 101 }, (_, i) => opalLevel(beat, i / 100));
 
-test('opals climb to seven and fall back once per beat', () => {
-  assert.equal(opalLevel(-1, 0.5, 60), 0);
-  for (const beat of [0, 1, 7]) {
-    const l = sweep(beat, 60);
-    assert.deepEqual([l[0], l[50], l[100]], [1, 7, 1]);
-    assert.deepEqual([...new Set(l)].sort(), [1, 2, 3, 4, 5, 6, 7]);
-    for (let i = 1; i <= 100; i++) assert.ok(i <= 50 ? l[i]! >= l[i - 1]! : l[i]! <= l[i - 1]!, `step ${i}`);
-  }
-});
-
-test('fast tempos climb on one beat and fall on the next, meeting without a jump', () => {
-  const up = sweep(0, ONE_SWEEP_MAX_BPM + 1), down = sweep(1, ONE_SWEEP_MAX_BPM + 1);
+test('each beat is one full trip of the opals, at an end when the beat sounds', () => {
+  assert.equal(opalLevel(-1, 0.5), 0);
+  const up = sweep(0), down = sweep(1);
   assert.deepEqual([up[0], up[100], down[0], down[100]], [1, 7, 7, 1]);
+  assert.deepEqual([sweep(56), sweep(57)], [up, down]);
+  for (const l of [up, down]) assert.deepEqual([...new Set(l)].sort(), [1, 2, 3, 4, 5, 6, 7]);
+  for (let i = 1; i <= 100; i++) assert.ok(up[i]! >= up[i - 1]! && down[i]! <= down[i - 1]!, `step ${i}`);
 });
 
 test('beat of the bar, never a running count', () => {

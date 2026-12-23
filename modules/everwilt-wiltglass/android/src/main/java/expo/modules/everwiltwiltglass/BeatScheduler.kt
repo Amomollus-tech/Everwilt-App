@@ -156,6 +156,14 @@ class BeatScheduler(val sampleRate: Int, bpm: Double, beatsPerBar: Int, pattern:
   }
 }
 
+/**
+ * The frame reaching the speaker now. The playback head runs ahead of that by the output delay (small on
+ * the phone's speaker, large on Bluetooth), so a display that follows the head is early. [frame] was
+ * presented at [atNanos], as the audio system reports it. Never ahead of the head, nor over 1 s behind.
+ */
+fun heardFrame(frame: Long, atNanos: Long, nowNanos: Long, sampleRate: Int, head: Long): Long =
+  (frame + (nowNanos - atNanos) * sampleRate / 1_000_000_000L).coerceIn(maxOf(0L, head - sampleRate), maxOf(0L, head))
+
 /** Extends AudioTrack's unsigned 32-bit playback head to 64 bits across wraps (~24.9 h at 48 kHz). */
 class HeadClock {
   private var lastRaw = -1L

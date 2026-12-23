@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
@@ -61,6 +62,10 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     /** Frames fully accepted by this session's track. */
     var framesWritten = 0L
     val head = HeadClock()
+    /** Last presentation time from the audio system, refreshed twice a second (display only). */
+    val stamp = AudioTimestamp()
+    var stampOk = false
+    var stampAt = 0L
     val startedAt = SystemClock.elapsedRealtime()
     /** Scheduled onsets not yet played: frame, and 1 for primary / 0 for subdivision. */
     val pendingOnsets = ArrayDeque<LongArray>()
@@ -245,6 +250,16 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
 
   private fun headOf(s: Session, t: AudioTrack): Long =
     try { s.head.extend(t.playbackHeadPosition.toLong()) } catch (_: IllegalStateException) { s.head.extend(0L) }
+
+  /** What is being heard now, for the display. Falls back to [head] until the audio system reports times. */
+  private fun heardOf(s: Session, head: Long): Long = synchronized(s.stamp) {
+    val now = System.nanoTime()
+    if (s.stampAt == 0L || now - s.stampAt > 500_000_000L) {
+      s.stampOk = try { s.track?.getTimestamp(s.stamp) == true && s.stamp.framePosition > 0 } catch (_: IllegalStateException) { false }
+      s.stampAt = now
+    }
+    if (s.stampOk) heardFrame(s.stamp.framePosition, s.stamp.nanoTime, now, sampleRate, head) else head
+  }
 
   private fun loop(s: Session) {
     val t = s.track ?: return
@@ -466,6 +481,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     val s = synchronized(lock) { current }
     val head = s?.track?.let { t -> headOf(s, t) } ?: 0L
     if (s != null) drainAudible(s, head)
+    val heard = if (s != null) heardOf(s, head) else 0L
     synchronized(lock) {
       val sch = scheduler
       val live = current === s && s != null
@@ -476,10 +492,10 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         val n = minOf(beatsRecorded, ring.toLong()).toInt()
         for (k in 0 until n) {
           val i = ((beatsRecorded - 1 - k) % ring).toInt()
-          if (beatFrame[i] <= head) {
+          if (beatFrame[i] <= heard) {
             beat = beatNumber[i]
             heardBars = beatBars[i]
-            phase = ((head - beatFrame[i]) / beatLen[i]).coerceIn(0.0, 0.999)
+            phase = ((heard - beatFrame[i]) / beatLen[i]).coerceIn(0.0, 0.999)
             break
           }
         }

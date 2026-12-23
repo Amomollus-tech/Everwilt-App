@@ -3,21 +3,15 @@ import type { RhythmId } from './timing.ts';
 
 export const OPAL_COUNT = 7;
 /**
- * Up to this tempo the opals climb and fall once per beat (the folio). Faster, that would flicker, so
- * they climb on one beat and fall on the next ("or per set cadence").
+ * How many opals are lit, counted from the bottom: 0 when nothing plays, else 1–7. Each beat is one
+ * trip: up during one beat, down during the next, at an end exactly when a beat sounds (owner,
+ * 2026-12-23). `beat` and `phase` are the engine's playback position, so the light follows what is
+ * heard. Steps, not a tween, so it is the same with reduced motion on.
  */
-export const ONE_SWEEP_MAX_BPM = 150;
-
-/**
- * How many opals are lit, counted from the bottom: 0 when nothing plays, else 1–7. `beat` and `phase`
- * are the engine's playback position, so the light follows what is heard. Steps, not a tween, so it is
- * the same with reduced motion on.
- */
-export function opalLevel(beat: number, phase: number, bpm: number): number {
+export function opalLevel(beat: number, phase: number): number {
   if (beat < 0) return 0;
   const p = Math.min(Math.max(phase, 0), 1);
-  const height = bpm <= ONE_SWEEP_MAX_BPM ? 1 - Math.abs(2 * p - 1) : beat % 2 === 0 ? p : 1 - p;
-  return 1 + Math.round(height * (OPAL_COUNT - 1));
+  return 1 + Math.round((beat % 2 === 0 ? p : 1 - p) * (OPAL_COUNT - 1));
 }
 
 /** Which beat of the bar is sounding (0 is the accent), or -1. */

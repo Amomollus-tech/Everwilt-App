@@ -55,9 +55,13 @@ const place = (b: Box, k: number) => ({ position: 'absolute' as const, left: b.x
 
 /** One line of instrument lettering, sized to its place on the glass (the label carries it for screen readers). */
 function Readout({ box, k, size, label, glow, children }: { box: Box; k: number; size: number; label?: string; glow?: boolean; children: string }) {
+  // Android clips lettering to its own box, and an italic leans past its measured width. So the text
+  // spans the whole box, in a line much taller than the letters, centred on the drawn place.
+  const h = size * 1.6;
+  const room = { ...box, y: box.y + box.h / 2 - h / 2, h };
   return (
-    <View pointerEvents="none" style={[place(box, k), s.center]} accessible={!!label} accessibilityLabel={label} importantForAccessibility={label ? 'yes' : 'no-hide-descendants'}>
-      <Text allowFontScaling={false} style={[s.ink, { fontSize: size * k, lineHeight: size * 1.2 * k }, glow && s.glow]}>{children}</Text>
+    <View pointerEvents="none" style={place(room, k)} accessible={!!label} accessibilityLabel={label} importantForAccessibility={label ? 'yes' : 'no-hide-descendants'}>
+      <Text allowFontScaling={false} style={[s.ink, { fontSize: size * k, lineHeight: h * k }, glow && s.glow]}>{children}</Text>
     </View>
   );
 }
@@ -78,7 +82,7 @@ function LiveGlass({ k, active, activeMs, settings }: { k: number; active: boole
         const st = eng.getState();
         // The bar being heard, not the one already scheduled, so dots and accent agree after a change.
         const bars = st.heardBeatsPerBar ?? st.beatsPerBar ?? 0;
-        const next = { level: opalLevel(st.beat, st.phase, st.bpm ?? 120), at: beatInBar(st.beat, bars), bars, tenths: Math.floor(st.activeMs / 100) };
+        const next = { level: opalLevel(st.beat, st.phase), at: beatInBar(st.beat, bars), bars, tenths: Math.floor(st.activeMs / 100) };
         setLive(p => (p.level === next.level && p.at === next.at && p.bars === next.bars && p.tenths === next.tenths ? p : next));
       } catch { /* keep the last frame */ }
       timer = setTimeout(tick, 25);
@@ -421,7 +425,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
       {note ? <Text accessibilityLiveRegion="polite" style={ui.text}>{note}</Text> : null}
       <SectionHeading>This session</SectionHeading>
       <Text style={ui.muted}>{`Beats this session: ${state.primaryCount}. Sounds played: ${state.primaryCount + state.subdivisionCount}. Audio underruns: ${state.underruns}.`}</Text>
-      <Text style={ui.muted}>{settings.bpm > 150 ? 'Above 150 BPM the opals climb on one beat and fall on the next, so they do not flicker.' : 'The opals climb and fall once per beat.'}</Text>
+      <Text style={ui.muted}>Each beat is one trip of the opals: up on one beat, down on the next.</Text>
       <Text style={ui.muted}>Preview: timing is sample-scheduled; output latency is not yet measured.</Text>
     </>
   );
@@ -452,7 +456,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
           {key('settings', 'Settings', open('settings'))}
           {live ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Stop" onPress={stop} style={[place(READOUT.stop, k), s.stopHit]}>
-              {({ pressed }) => <View style={[s.stop, pressed && s.keyPressed, { height: 40 * k, paddingHorizontal: 16 * k, gap: 8 * k }]}><View style={{ width: 13 * k, height: 13 * k, backgroundColor: INK }} /><Text allowFontScaling={false} style={[s.ink, { fontSize: 31 * k, lineHeight: 38 * k }]}>stop</Text></View>}
+              {({ pressed }) => <View style={[s.stop, pressed && s.keyPressed, { height: 40 * k, paddingHorizontal: 16 * k, gap: 8 * k }]}><View style={{ width: 13 * k, height: 13 * k, backgroundColor: INK }} /><Text allowFontScaling={false} style={[s.ink, { fontSize: 31 * k, lineHeight: 50 * k, marginVertical: -8 * k, paddingRight: 5 * k }]}>stop</Text></View>}
             </Pressable>
           ) : limitMin ? <Readout box={{ ...READOUT.stop, h: 36 }} k={k} size={28} label={`Timer set to ${limitMin} minutes`}>{`of ${limitMin} min`}</Readout> : null}
           {message && !panel ? (
@@ -469,7 +473,6 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: WILTGLASS_BACKDROP, overflow: 'hidden' },
-  center: { alignItems: 'center', justifyContent: 'center' },
   // Crimson Text (SIL OFL), embedded by the expo-font plugin: close to the approved lettering.
   ink: { color: INK, fontFamily: 'CrimsonText-Italic', includeFontPadding: false, textAlign: 'center' },
   glow: { textShadowColor: '#FF3B6B', textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 } },

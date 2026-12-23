@@ -152,6 +152,14 @@ class BeatSchedulerTest {
     assertEquals(0x1_0000_0020L, c.extend(0x20L))
   }
 
+  @Test fun heardFrameTrailsTheHeadByTheOutputDelay() {
+    val ms = 1_000_000L
+    assertEquals(48_000L, heardFrame(43_200, 0, 100 * ms, sr, 57_600)) // 100 ms after frame 43 200
+    assertEquals(50_000L, heardFrame(48_000, 0, 500 * ms, sr, 50_000)) // never ahead of the head
+    assertEquals(52_000L, heardFrame(10, 0, 0, sr, 100_000)) // a stale report is ignored past 1 s
+    assertEquals(0L, heardFrame(1, 0, 0, sr, 0))
+  }
+
   // DM04
   @Test fun quarterTripletRejectsOddBeats() {
     for (b in 0..9) {
