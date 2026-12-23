@@ -194,6 +194,7 @@ def type_into(desc, value):
 
 PASSPHRASE = "garden-ledger-2026"
 LOCK_PASS = "lockpass42"
+RELOCK_CYCLES = 10
 
 
 def report_kdf(require_native=True):
@@ -628,6 +629,24 @@ def app_lock():
     type_into("App passphrase", LOCK_PASS)
     tap(scroll_to(desc="Unlock"))
     scroll_to(desc="Turn off app lock")  # same screen, still mounted
+    # G34 (Grok): the relock crash (Fabric "Unable to find viewState", CI run 51138839852) was
+    # intermittent, so one cycle can miss it. Repeat the same Home -> relaunch -> relock path.
+    step(f"app lock (G34): relock stress, {RELOCK_CYCLES} Home/relaunch cycles, fail on any crash")
+    t0 = time.time()
+    for i in range(RELOCK_CYCLES):
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(0.5)
+        launch()
+        try:
+            wait_for(text="Everwilt is locked", timeout=30)
+        except AssertionError:
+            check_no_crash()
+            raise AssertionError(f"Relock cycle {i + 1}: no lock screen")
+        check_no_crash()
+        type_into("App passphrase", LOCK_PASS)
+        tap(scroll_to(desc="Unlock"))
+        scroll_to(desc="Turn off app lock")
+    print(f"   {RELOCK_CYCLES} relock cycles clean in {time.time() - t0:.0f} s")
     step("app lock: turn off")
     tap(scroll_to(desc="Turn off app lock"))
     type_into("Current app passphrase", LOCK_PASS)
@@ -869,6 +888,62 @@ def seed_media():
     tap(wait_for(desc="Dashboard"))
 
 
+def seed_paging():
+    """Show more (D-SEED-BROWSE-1, C22 #2) needs over 100 entries in the collection. Grok's G33
+    fixture, moved to its own fresh install at the end of the run: the starting collection can be
+    chosen only once, and a 106-row folder would push Archived and the other Seed controls out of
+    reach of the earlier steps' scrolling."""
+    import struct, tempfile, wave
+    step("seed paging (G33): 104 tiny synthetic WAVs beside tone.wav and tone2.wav; fresh install")
+    d = tempfile.mkdtemp()
+    frames = b"".join(struct.pack("<h", 1000 if i % 2 else -1000) for i in range(80))  # 10 ms at 8 kHz
+    names = [f"z{i:03d}.wav" for i in range(1, 105)]  # sort after tone.wav and tone2.wav
+    for name in names:
+        with wave.open(os.path.join(d, name), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(frames)
+    adb("push", *[os.path.join(d, n) for n in names], "/sdcard/Music/EverwiltTest/")
+    adb("uninstall", PKG, check=False)
+    adb("install", "-r", APK)
+    launch()
+    wait_for(desc="Dashboard", timeout=60)
+    open_seed()
+    wait_for(text="No media yet", timeout=20)
+    tap(next_node_with_desc_prefix("Add folder to Blighted Seed", swipes=4))
+    _, use = wait_any([{"itext": "Use this folder"}], timeout=60)
+    tap(use)
+    _, allow = wait_any([{"itext": "Allow"}], timeout=30)
+    tap(allow)
+    print("  ", wait_for(prefix="106 added", timeout=60).get("text"))
+    tap(scroll_either(desc="Select all"))
+    # 106 "Include" chips sit between Select all and Start: allow for several screens of them.
+    tap(next_node_with_desc_prefix("Start my collection", swipes=20))
+    tap(wait_for(desc="Confirm start collection"))
+    scroll_to(text="Your collection starts with 106 entries.", up=True, max_swipes=8)
+
+    step("seed paging: the first page shows 100 rows, Show 6 more shows the rest")
+    t0 = time.time()
+    scroll_to(text="Showing 100 of 106 entries.", max_swipes=80)
+    print(f"   end of the first page reached in {time.time() - t0:.0f} s")
+    absent(desc="Play z099.wav")  # row 101 (tone, tone2, z001-z098 are the first 100)
+    tap(scroll_to(desc="Show 6 more from Music", max_swipes=4))
+    scroll_to(desc="Play z104.wav", max_swipes=10)
+    absent(prefix="Showing ")
+
+    step("seed paging: a new search starts again from one page; Clear does too")
+    scroll_to(desc="Search your collection", up=True, max_swipes=80)
+    type_into("Search your collection", "z")  # the 104 z files; neither tone matches
+    scroll_to(text="104 matches in your collection.", up=True, max_swipes=8)
+    scroll_to(text="104 of 106 entries match", max_swipes=8)
+    scroll_to(text="Showing 100 of 104 matching entries.", max_swipes=80)
+    scroll_to(desc="Show 4 more from Music", max_swipes=4)
+    tap(scroll_to(desc="Clear search", up=True, max_swipes=80))
+    scroll_to(text="Showing 100 of 106 entries.", max_swipes=80)
+    print(f"   paging checks took {time.time() - t0:.0f} s")
+    check_no_crash()
+    tap(wait_for(desc="Dashboard"))
+
+
 def opening():
     """The grimoire opening (C12b contract, Grok G20): CI disables animations, so turn them on for this step."""
     scales = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
@@ -1061,6 +1136,7 @@ def main():
     opening()
     opening_setting()
     seed_media()
+    seed_paging()
 
     step("back button on Dashboard leaves the app")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
