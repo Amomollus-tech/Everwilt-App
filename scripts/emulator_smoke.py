@@ -430,7 +430,7 @@ def wiltglass():
     tap(scroll_to(desc="Use preset Practice"))
     scroll_to(text="Preset loaded. Press Start when you are ready.", up=True, max_swipes=10)
     wait_tempo(120)
-    tap(scroll_to(desc="Back to dashboard"))
+    tap(scroll_to(desc="Back to dashboard", max_swipes=20))  # from the top of a long screen
     wait_for(text="Dashboard")
 
 
