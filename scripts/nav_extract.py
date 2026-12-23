@@ -19,9 +19,14 @@ Outputs under docs/nav-extract/ (full-size PNGs are git-ignored; see full-size-r
 Prototype by Grok (G35). Lead review fixes: a local paper estimate (so the baked vignette and
 foxing stains become transparent), highlights lighter than the paper kept fully opaque, and the
 C page laid out at its real scale (stretched across a 412 dp page, repeated down it) instead of
-the tile squeezed into a square. Run from the repo root: python3 scripts/nav_extract.py
+the tile squeezed into a square.
+
+G38: optional per-master crop boxes (from docs/nav-extract/placeholder-crops.json or CLI).
+Crop is applied to the master before extraction; 40 px edge fade is applied to the crop.
+Placeholders until C23 provides real boxes. Run from the repo root: python3 scripts/nav_extract.py
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -32,6 +37,7 @@ from PIL import Image, ImageFilter
 MASTERS_DIR = Path("assets/everwilt/navigation/masters")
 PAPER_PATH = Path("assets/everwilt/interior/paper@3x.png")
 OUT_DIR = Path("docs/nav-extract")
+CROPS_PATH = Path("docs/nav-extract/placeholder-crops.json")
 
 MASTERS = [
     "home-bound-heart.webp",
@@ -46,6 +52,17 @@ SCALES = {
     "64dp": 192,   # 64 * 3
     "96dp": 288,   # 96 * 3
 }
+
+
+def load_crops() -> dict:
+    """Load optional crop boxes [x, y, w, h] keyed by master filename. Placeholders if present."""
+    if not CROPS_PATH.exists():
+        return {}
+    try:
+        return json.loads(CROPS_PATH.read_text())
+    except Exception as e:
+        print(f"Warning: could not load crops: {e}")
+        return {}
 
 
 def estimate_paper_color(arr: np.ndarray) -> np.ndarray:
@@ -97,8 +114,17 @@ def local_paper(arr: np.ndarray, global_paper: np.ndarray, work: int = 192, radi
     return np.asarray(big).astype(np.float32)
 
 
-def extract_layers(master_path: Path):
+def extract_layers(master_path: Path, crop_box: list | None = None):
     im = Image.open(master_path).convert("RGB")
+    if crop_box and len(crop_box) == 4:
+        x, y, cw, ch = crop_box
+        # Clamp to image bounds
+        x = max(0, min(x, im.width - 1))
+        y = max(0, min(y, im.height - 1))
+        cw = max(1, min(cw, im.width - x))
+        ch = max(1, min(ch, im.height - y))
+        im = im.crop((x, y, x + cw, y + ch))
+        print(f"  cropped to {cw}x{ch} at ({x},{y})")
     arr = np.array(im).astype(np.float32)
     h, w = arr.shape[:2]
 
@@ -122,7 +148,7 @@ def extract_layers(master_path: Path):
     alpha = np.maximum(alpha, lift)
     colour = arr
 
-    # Mild edge fade to reduce remaining vignette in alpha
+    # Mild edge fade to reduce remaining vignette in alpha (applied to the crop)
     yy, xx = np.mgrid[0:h, 0:w]
     edge = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
     edge_fade = np.clip(edge / 40.0, 0, 1)
@@ -167,6 +193,9 @@ def composite_on_paper(colour: Image.Image, alpha: Image.Image, paper: Image.Ima
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     paper = Image.open(PAPER_PATH).convert("RGB")
+    crops = load_crops()
+    if crops:
+        print(f"Loaded {len(crops)} placeholder crop boxes from {CROPS_PATH}")
 
     for name in MASTERS:
         src = MASTERS_DIR / name
@@ -175,7 +204,8 @@ def main():
             continue
         stem = src.stem
         print(f"Processing {name} ...")
-        colour, alpha = extract_layers(src)
+        crop = crops.get(name)
+        colour, alpha = extract_layers(src, crop)
 
         for label, px in SCALES.items():
             rendered = composite_on_paper(colour, alpha, paper, px)
