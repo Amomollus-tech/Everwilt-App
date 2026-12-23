@@ -1,0 +1,1426 @@
+{
+  "schema": 1,
+  "source": "Existing GitHub branch artwork; original app paths unchanged",
+  "images": [
+    {
+      "dest": "artwork/grimoire/app/adaptive-foreground.png",
+      "cat": "grimoire",
+      "rel": "app/adaptive-foreground.png",
+      "source": "assets/adaptive-foreground.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "ae839ca2a5983b5f78d004a657397e7a93c48105",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/app/adaptive-monochrome.png",
+      "cat": "grimoire",
+      "rel": "app/adaptive-monochrome.png",
+      "source": "assets/adaptive-monochrome.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "e50ea7c4b71f7e3db20f6987a1ebaeaf463a8960",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/app/brand/sigil.svg",
+      "cat": "grimoire",
+      "rel": "app/brand/sigil.svg",
+      "source": "assets/brand/sigil.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "8522ef31503a9ad717648bd9f10ed466af99de62",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/c13/lock/clasped-grimoire.svg",
+      "cat": "grimoire",
+      "rel": "c13/lock/clasped-grimoire.svg",
+      "source": "assets/everwilt/c13/lock/clasped-grimoire.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "59da8f81eeff50fdca84c44511e54b684e8428d4",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c13/review-sheet.svg",
+      "cat": "interface-designs",
+      "rel": "c13/review-sheet.svg",
+      "source": "assets/everwilt/c13/review-sheet.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d3614ac33910e0badb8eef8a0baa2fd001a60420",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r0.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r0.svg",
+      "source": "assets/everwilt/c13/rhythm/r0.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "986101df19396f4797af0bc7d651e78ac96ec7a6",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r1.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r1.svg",
+      "source": "assets/everwilt/c13/rhythm/r1.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a8a5663ddf070e7811518a71ccbf836cab7a38ef",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r2.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r2.svg",
+      "source": "assets/everwilt/c13/rhythm/r2.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "dca809d0351d701c2c7bd51b5dc98590f4e3abff",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r3.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r3.svg",
+      "source": "assets/everwilt/c13/rhythm/r3.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "32089bed76f9598cb111c5e8229b832216a63e07",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r4.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r4.svg",
+      "source": "assets/everwilt/c13/rhythm/r4.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "5ec8375ef31b7670b0742efe0e78af21e0ba081b",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r5.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r5.svg",
+      "source": "assets/everwilt/c13/rhythm/r5.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "90f211d8a33cb814c9bfcd2151d57ab248665227",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r6.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r6.svg",
+      "source": "assets/everwilt/c13/rhythm/r6.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "5c2a834ed8412f57f7a190b18185d5a5618ab979",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/rhythm/r7.svg",
+      "cat": "wiltglass",
+      "rel": "c13/rhythm/r7.svg",
+      "source": "assets/everwilt/c13/rhythm/r7.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "4b93d702ecd627d70d9c1225d9409d5cc243a062",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c13/seed-wireframe.svg",
+      "cat": "interface-designs",
+      "rel": "c13/seed-wireframe.svg",
+      "source": "assets/everwilt/c13/seed-wireframe.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a6fb9b31500b3d03ffaf863536669fc0bdc9ce45",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/trace/pearl-lit.svg",
+      "cat": "wiltglass",
+      "rel": "c13/trace/pearl-lit.svg",
+      "source": "assets/everwilt/c13/trace/pearl-lit.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "b493d4e24ad42f52ecfd24e1463ee9df61e8337a",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/c13/trace/pearl-off.svg",
+      "cat": "wiltglass",
+      "rel": "c13/trace/pearl-off.svg",
+      "source": "assets/everwilt/c13/trace/pearl-off.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a2b011d46dd2be62e75605f8934d1cf778dcd024",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/binding-tile@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/binding-tile@3x.png",
+      "source": "assets/everwilt/c14/interior/binding-tile@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "386c391260e0b1552a6ca0cfa1920abcffea3965",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/bottom-cap@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/bottom-cap@3x.png",
+      "source": "assets/everwilt/c14/interior/bottom-cap@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a1c809da36a8429de473e937b73d1d4a722ad498",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/page-edge-tile@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/page-edge-tile@3x.png",
+      "source": "assets/everwilt/c14/interior/page-edge-tile@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "3f5cd5a0f7f4ab0a08e8b1c534f5ad5f80d9e2ef",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/paper-tile@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/paper-tile@3x.png",
+      "source": "assets/everwilt/c14/interior/paper-tile@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "7604efa0b44e30900a197ec5e7988c43f934f4a0",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/tab-inactive@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/tab-inactive@3x.png",
+      "source": "assets/everwilt/c14/interior/tab-inactive@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "f1d60bcb3701db9ff8f04affd3bc3943a38d795f",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/tab-selected@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/tab-selected@3x.png",
+      "source": "assets/everwilt/c14/interior/tab-selected@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "1e1a9bb965e1f674d53abb68bf8ed861dfecec40",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/interior/top-cap@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/interior/top-cap@3x.png",
+      "source": "assets/everwilt/c14/interior/top-cap@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "5adc3a4eb0c1277f943c80511e9beeb1e2d6b760",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/seed/empty-folder@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/seed/empty-folder@3x.png",
+      "source": "assets/everwilt/c14/seed/empty-folder@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "e8ec42705ecb2d7816a34c0dce73fccbb38c8b78",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/seed/folder-header@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/seed/folder-header@3x.png",
+      "source": "assets/everwilt/c14/seed/folder-header@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "21c59087ce55eecbcce933a771baa8e6e60fc415",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/seed/player-header@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/seed/player-header@3x.png",
+      "source": "assets/everwilt/c14/seed/player-header@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "b4d09456527c0f2bb32d6cc7e20442bdeda18330",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c14/seed/unavailable-entry@3x.png",
+      "cat": "interface-designs",
+      "rel": "c14/seed/unavailable-entry@3x.png",
+      "source": "assets/everwilt/c14/seed/unavailable-entry@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "333e6a959b79eb7d1933de2e859f552e33f24253",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c15/binding-tile@3x.png",
+      "cat": "interface-designs",
+      "rel": "c15/binding-tile@3x.png",
+      "source": "assets/everwilt/c15/binding-tile@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "cd766c7b7db2563c9a35eff6dbb9f993fdd7debe",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c15/page-edge-tile@3x.png",
+      "cat": "interface-designs",
+      "rel": "c15/page-edge-tile@3x.png",
+      "source": "assets/everwilt/c15/page-edge-tile@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "5782c0fc0a8fc7259cadee9eb97a2cd1db14f0d8",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/c15/paper-tile@3x.png",
+      "cat": "interface-designs",
+      "rel": "c15/paper-tile@3x.png",
+      "source": "assets/everwilt/c15/paper-tile@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "ff9df68dccd8c8e90a9ec4895fb9c25bb0479911",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/C-reference.jpg",
+      "cat": "grimoire",
+      "rel": "grimoire/C-reference.jpg",
+      "source": "assets/everwilt/grimoire/C-reference.jpg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d536e1c87daeb1fc3d62d609feeafbf18221b49b",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/opening/clasp.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/opening/clasp.svg",
+      "source": "assets/everwilt/grimoire/c12b/opening/clasp.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d926e8349fe8e87f8d1c72c8e5ee943fd6feb307",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/opening/cover-without-clasp.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/opening/cover-without-clasp.svg",
+      "source": "assets/everwilt/grimoire/c12b/opening/cover-without-clasp.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d5ae116e2e2295716364c2e43f9ab37eaaf8804a",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/opening/first-page.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/opening/first-page.svg",
+      "source": "assets/everwilt/grimoire/c12b/opening/first-page.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "1886e820d1ad22c5a229283ebc85dd349bbc33e1",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/opening/inside-cover.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/opening/inside-cover.svg",
+      "source": "assets/everwilt/grimoire/c12b/opening/inside-cover.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "fe8609b376b4e90b506530983aecca045ff79ed5",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/opening/page-edges.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/opening/page-edges.svg",
+      "source": "assets/everwilt/grimoire/c12b/opening/page-edges.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "257715186eecafa90c7eae7daf30ffb406dfccca",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/opening/spine-hinge.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/opening/spine-hinge.svg",
+      "source": "assets/everwilt/grimoire/c12b/opening/spine-hinge.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "2276ec7667ac9ce5dc64988f153bd89d1f41480e",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/navigation-emblems/grimoire/c12b/tabs/calendar.svg",
+      "cat": "navigation-emblems",
+      "rel": "grimoire/c12b/tabs/calendar.svg",
+      "source": "assets/everwilt/grimoire/c12b/tabs/calendar.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "8f9030647478954b74e51167d8d6714999a2fe18",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/grimoire/c12b/tabs/dashboard.svg",
+      "cat": "navigation-emblems",
+      "rel": "grimoire/c12b/tabs/dashboard.svg",
+      "source": "assets/everwilt/grimoire/c12b/tabs/dashboard.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "faa991cb277c4cd5f0434f61209d558520e776e4",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/grimoire/c12b/tabs/library.svg",
+      "cat": "navigation-emblems",
+      "rel": "grimoire/c12b/tabs/library.svg",
+      "source": "assets/everwilt/grimoire/c12b/tabs/library.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "1b9a4ae44b6e202a73f99f1ac20fb841fdddc6a7",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/grimoire/c12b/tabs/settings.svg",
+      "cat": "navigation-emblems",
+      "rel": "grimoire/c12b/tabs/settings.svg",
+      "source": "assets/everwilt/grimoire/c12b/tabs/settings.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "596a41e46fa826770eab8f81b0507fea48c64dc1",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/c12b/themed-iris.svg",
+      "cat": "grimoire",
+      "rel": "grimoire/c12b/themed-iris.svg",
+      "source": "assets/everwilt/grimoire/c12b/themed-iris.svg",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "fa476e269f18e9c3525c981437762ade88ad8613",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/grimoire-cover.webp",
+      "cat": "grimoire",
+      "rel": "grimoire/grimoire-cover.webp",
+      "source": "assets/everwilt/grimoire/grimoire-cover.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "0e876425e8154542482cc32808ebb621276bdb06",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/interior/binding@3x.png",
+      "cat": "interface-designs",
+      "rel": "interior/binding@3x.png",
+      "source": "assets/everwilt/interior/binding@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "cd766c7b7db2563c9a35eff6dbb9f993fdd7debe",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/interior/page-edge@3x.png",
+      "cat": "interface-designs",
+      "rel": "interior/page-edge@3x.png",
+      "source": "assets/everwilt/interior/page-edge@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "45ee95189a9f6613ba7e65c7bf715ed312ba0eef",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/interior/paper@3x.png",
+      "cat": "interface-designs",
+      "rel": "interior/paper@3x.png",
+      "source": "assets/everwilt/interior/paper@3x.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "ebd742b1a0c1551fa9595d562014ed9b1b20c4b9",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/lock/clasped-grimoire.png",
+      "cat": "grimoire",
+      "rel": "lock/clasped-grimoire.png",
+      "source": "assets/everwilt/lock/clasped-grimoire.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "efef23fdeae26eaf30aa68dced276a0683257806",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/navigation-emblems/navigation/calendar-study-reference.webp",
+      "cat": "navigation-emblems",
+      "rel": "navigation/calendar-study-reference.webp",
+      "source": "assets/everwilt/navigation/calendar-study-reference.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "dcc81d4559703ea7c1aa2f1c6d13981fe41fa424",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/navigation/home-emblem-reference.webp",
+      "cat": "navigation-emblems",
+      "rel": "navigation/home-emblem-reference.webp",
+      "source": "assets/everwilt/navigation/home-emblem-reference.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "15d93ce861f4377ccc4d89613dfd870e70036044",
+      "status": "Approved Bound Heart emblem reference"
+    },
+    {
+      "dest": "artwork/navigation-emblems/navigation/home-study-reference.webp",
+      "cat": "navigation-emblems",
+      "rel": "navigation/home-study-reference.webp",
+      "source": "assets/everwilt/navigation/home-study-reference.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "4c89e84e07b5f397f7d2faa2408a55e2fd0c97ee",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/approved-manuscripts/calendar-rings-of-time.webp",
+      "cat": "approved-manuscripts",
+      "rel": "calendar-rings-of-time.webp",
+      "source": "assets/everwilt/navigation/masters/calendar-rings-of-time.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a5d7a62cab08d4122d43b14b50205237d8ed25ee",
+      "status": "C21 manuscript master — owner-approved design family"
+    },
+    {
+      "dest": "artwork/approved-manuscripts/home-bound-heart.webp",
+      "cat": "approved-manuscripts",
+      "rel": "home-bound-heart.webp",
+      "source": "assets/everwilt/navigation/masters/home-bound-heart.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d7c348a45e81726f269bb28e46bb7763dd7fad95",
+      "status": "C21 manuscript master — owner-approved design family"
+    },
+    {
+      "dest": "artwork/approved-manuscripts/library-hidden-network.webp",
+      "cat": "approved-manuscripts",
+      "rel": "library-hidden-network.webp",
+      "source": "assets/everwilt/navigation/masters/library-hidden-network.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "e9f32a9b95d961468fcb7b041e216810729cee5a",
+      "status": "C21 manuscript master — owner-approved design family"
+    },
+    {
+      "dest": "artwork/approved-manuscripts/settings-hidden-blossom.webp",
+      "cat": "approved-manuscripts",
+      "rel": "settings-hidden-blossom.webp",
+      "source": "assets/everwilt/navigation/masters/settings-hidden-blossom.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d818881c465e9fd8b69b94cf159e42ae13933b83",
+      "status": "C21 manuscript master — owner-approved design family"
+    },
+    {
+      "dest": "artwork/grimoire/opening/clasp.webp",
+      "cat": "grimoire",
+      "rel": "opening/clasp.webp",
+      "source": "assets/everwilt/opening/clasp.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d4e34e36e17acb2270f95f541fa8be9219199bb2",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/opening/cover-without-clasp.webp",
+      "cat": "grimoire",
+      "rel": "opening/cover-without-clasp.webp",
+      "source": "assets/everwilt/opening/cover-without-clasp.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "e5f5dd1e977fce5d3bc0431fe62f6caf2607004b",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/opening/first-page.webp",
+      "cat": "grimoire",
+      "rel": "opening/first-page.webp",
+      "source": "assets/everwilt/opening/first-page.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "8d8a9895cc5df912f8da9b5edf2d3ff6468a3a88",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/opening/inside-cover.webp",
+      "cat": "grimoire",
+      "rel": "opening/inside-cover.webp",
+      "source": "assets/everwilt/opening/inside-cover.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "36ba6c661d34cd99481b55021d84c7891f80198c",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/opening/page-edges.webp",
+      "cat": "grimoire",
+      "rel": "opening/page-edges.webp",
+      "source": "assets/everwilt/opening/page-edges.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d343c6e3ae6099aac3658a36d3a362af4ebce8a4",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/opening/spine-hinge.webp",
+      "cat": "grimoire",
+      "rel": "opening/spine-hinge.webp",
+      "source": "assets/everwilt/opening/spine-hinge.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "19fdd1568a03f269f94490afbbb64c3dc08c0132",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r0.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r0.png",
+      "source": "assets/everwilt/rhythm/r0.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "3738a5dad5570e7da7600362114bd7c69b32c491",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r1.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r1.png",
+      "source": "assets/everwilt/rhythm/r1.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "e19c307e43dea764a40b83eddae3d9df025c0265",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r2.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r2.png",
+      "source": "assets/everwilt/rhythm/r2.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "e4b492dc7fdd6b44d2987d87124a1effe06fd54a",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r3.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r3.png",
+      "source": "assets/everwilt/rhythm/r3.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "4b2276e8cfa45715bedb6ec55dc84ab70a55d708",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r4.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r4.png",
+      "source": "assets/everwilt/rhythm/r4.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "67afb5aa3242aa7dcadd7c519466e84f0277abfe",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r5.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r5.png",
+      "source": "assets/everwilt/rhythm/r5.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "2295a2ad3998ca70c2a75982c845093573511cd2",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r6.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r6.png",
+      "source": "assets/everwilt/rhythm/r6.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "cd0ce8ae67baf63eed66ed46c04c2573ce6b11c3",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/rhythm/r7.png",
+      "cat": "wiltglass",
+      "rel": "rhythm/r7.png",
+      "source": "assets/everwilt/rhythm/r7.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d3f8a4046820f6ec5715c2f5241a2b4f71f82e4e",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/seed/empty-folder.png",
+      "cat": "interface-designs",
+      "rel": "seed/empty-folder.png",
+      "source": "assets/everwilt/seed/empty-folder.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "7d1d9cf1b449c0242858342c14be0f9d5e1648e0",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/seed/unavailable-entry.png",
+      "cat": "interface-designs",
+      "rel": "seed/unavailable-entry.png",
+      "source": "assets/everwilt/seed/unavailable-entry.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "be1fe410f0ded6b76c3a5856e81fbdc2826bd34d",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/navigation-emblems/tabs/calendar.png",
+      "cat": "navigation-emblems",
+      "rel": "tabs/calendar.png",
+      "source": "assets/everwilt/tabs/calendar.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "b82bee63ee03176a04ae34c00edc456254ce678f",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/tabs/dashboard.png",
+      "cat": "navigation-emblems",
+      "rel": "tabs/dashboard.png",
+      "source": "assets/everwilt/tabs/dashboard.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "cf92cd55ae38e74d10da60314c9acf03a1915f80",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/tabs/library.png",
+      "cat": "navigation-emblems",
+      "rel": "tabs/library.png",
+      "source": "assets/everwilt/tabs/library.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "d571682c85eb3152c87066d8e954cafd5b663f92",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/navigation-emblems/tabs/settings.png",
+      "cat": "navigation-emblems",
+      "rel": "tabs/settings.png",
+      "source": "assets/everwilt/tabs/settings.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "ab4f375b493ff62701fb7176dd4e18b6fae8d007",
+      "status": "Navigation reference or implementation asset"
+    },
+    {
+      "dest": "artwork/wiltglass/trace/pearl-lit.png",
+      "cat": "wiltglass",
+      "rel": "trace/pearl-lit.png",
+      "source": "assets/everwilt/trace/pearl-lit.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "2fc0615d58a82b91dcf8eb0debaf77ffe9c75f64",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/trace/pearl-off.png",
+      "cat": "wiltglass",
+      "rel": "trace/pearl-off.png",
+      "source": "assets/everwilt/trace/pearl-off.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "dc1f0fb13b96565528da1aa3365df07460c1b2f3",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/webp/card-corner.webp",
+      "cat": "interface-designs",
+      "rel": "webp/card-corner.webp",
+      "source": "assets/everwilt/webp/card-corner.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "eafc9d38a34bde89c1d23fa3b84c5c1c50fac46e",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/webp/empty-state-emblem.webp",
+      "cat": "interface-designs",
+      "rel": "webp/empty-state-emblem.webp",
+      "source": "assets/everwilt/webp/empty-state-emblem.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "c4dc7baac20647fff7a0f3aaa16d73e1b8be0e8c",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/webp/section-divider.webp",
+      "cat": "interface-designs",
+      "rel": "webp/section-divider.webp",
+      "source": "assets/everwilt/webp/section-divider.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "b9f0afc132d4c3047554efa90797687b3a134fc2",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/webp/selected-state-bloom.webp",
+      "cat": "interface-designs",
+      "rel": "webp/selected-state-bloom.webp",
+      "source": "assets/everwilt/webp/selected-state-bloom.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "113fd867fe2d4952e718d1ff6aaca1302bc3df21",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/webp/tab-ornament.webp",
+      "cat": "interface-designs",
+      "rel": "webp/tab-ornament.webp",
+      "source": "assets/everwilt/webp/tab-ornament.webp",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a91ab4a8080d9776d1494cb372916f176157571c",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/app/icon.png",
+      "cat": "grimoire",
+      "rel": "app/icon.png",
+      "source": "assets/icon.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "a9a41a4ce236b9fb0f0bee831411e4c1df4b5b56",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/app/splash-icon.png",
+      "cat": "grimoire",
+      "rel": "app/splash-icon.png",
+      "source": "assets/splash-icon.png",
+      "commit": "9a7d66c0dd0da724b1a65f8def61b8540665a33e",
+      "branch": "manuscript-masters",
+      "sha": "174cdbee325d7cb72725cbd72cf11eaf1a140db0",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/first-page.webp",
+      "cat": "animation-assets",
+      "rel": "c17/first-page.webp",
+      "source": "assets/everwilt/c17/first-page.webp",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "191c4940144296346c84d0f0196d7fbbe806e94c",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/review-sheet.png",
+      "cat": "animation-assets",
+      "rel": "c17/review-sheet.png",
+      "source": "assets/everwilt/c17/review-sheet.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "f40ea374dc9496cdd585f9e977b69e3c15956cfd",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/diagram-01@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/diagram-01@3x.png",
+      "source": "assets/everwilt/c17/sprites/diagram-01@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "16742fa28701230717a4905c005367121c5ab7c6",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/diagram-02@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/diagram-02@3x.png",
+      "source": "assets/everwilt/c17/sprites/diagram-02@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "288d8b0aed8179ea73c11a4ee13d9ee77185db17",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/diagram-03@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/diagram-03@3x.png",
+      "source": "assets/everwilt/c17/sprites/diagram-03@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "a6bb2fbeeed38f8fd53ef6d3636d4c7256ee9f41",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/diagram-04@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/diagram-04@3x.png",
+      "source": "assets/everwilt/c17/sprites/diagram-04@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "5b9bb60ea3a4716180b05b4c0b72954f6f0f8b44",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/glow-01@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/glow-01@3x.png",
+      "source": "assets/everwilt/c17/sprites/glow-01@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "34eb65977bd6699ab351e798bbaa150883333643",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-01@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-01@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-01@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "146df31aac3df30f21227f60461336620a12e223",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-02@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-02@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-02@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "96719e5deea8cd308197a22adf00b00951242f65",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-03@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-03@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-03@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "920dc95ce9431807dafe1b919bb2f690f3e58191",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-04@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-04@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-04@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "b137b062be103f0b0102a9b64dac962e268109a5",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-05@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-05@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-05@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "40fbc943f3bb1888af56880a102833eb5c8bfaa5",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-06@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-06@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-06@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "bc4b4339e54cff3e394b8d2769da282eab696662",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-07@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-07@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-07@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "f935c3da525b62b2301f2244102f658e33d52b60",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/ink-08@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/ink-08@3x.png",
+      "source": "assets/everwilt/c17/sprites/ink-08@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "cda4760d62013438861dd0c9be3017a916865412",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-01@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-01@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-01@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "1f96a17fe357e9fb4c4bc62abe41073f31b58207",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-02@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-02@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-02@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "dc0e7bb61ef2bc29ad0067ce34c51e2d67cb4709",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-03@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-03@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-03@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "edf6ebe4d82a58c113e462229f2fbfeb09efcf02",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-04@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-04@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-04@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "4cba2bea7ff2f28e3d27e14e9ec04f1c63e91d9c",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-05@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-05@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-05@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "6955e3e3079cb1b29bee6aa035e2e72bab9eaa6d",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-06@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-06@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-06@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "83f236966141d4e1f47c4913806bdc42f99c2eec",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-07@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-07@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-07@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "7b0160b968f64198c8af134596c535118de04f07",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-08@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-08@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-08@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "4c01834f11a8c2b329aca95978e4c8257da87a33",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-09@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-09@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-09@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "0b3316b0c34d06f8d1d55bdceda00c6f2a293e06",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-10@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-10@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-10@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "57a0c8b3acc46a809128ea8998e360f5954e307e",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-11@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-11@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-11@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "afe199d7339a432a407f2812b4bf48bb89bf2b07",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-12@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-12@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-12@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "f3d932111984744574f809fed7aea056340f7582",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-13@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-13@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-13@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "f8a473ce4e824824cc591399d895452ef7eec667",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-14@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-14@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-14@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "579bde90f8b578c23779fc98b2904890a8aea07b",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-15@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-15@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-15@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "ef74989d055f257f3a3ca0131cf06901bfcad3f2",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-16@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-16@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-16@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "5e2e25dfbe7fa796e55477c4cd3956e1fe22027b",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-17@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-17@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-17@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "7d6213d8c5c030b389c4cb2d8af169aa964ebd6d",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-18@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-18@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-18@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "8920026021802a5c3787b83d19be2d27b9449048",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-19@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-19@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-19@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "7241945c9da1f9212f03d4fe12dd133fed841fed",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-20@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-20@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-20@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "a1194b9c120250398117dc9a10d38e1bd5e03dd7",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-21@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-21@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-21@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "f56984f90329c645ec052b81ca353f33d42cc313",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-22@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-22@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-22@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "d1f8ee8729d961f5e540c421dc1ccad79f818a5f",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-23@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-23@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-23@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "fbe42eea20a5c396eb15c96d842f7f26d889c861",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c17/sprites/rune-24@3x.png",
+      "cat": "animation-assets",
+      "rel": "c17/sprites/rune-24@3x.png",
+      "source": "assets/everwilt/c17/sprites/rune-24@3x.png",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "e774d00c128ef1584bf499a0fc902247780ac70f",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/archived-concepts/living-grimoire-c17/opening/first-page.webp",
+      "cat": "archived-concepts",
+      "rel": "living-grimoire-c17/opening/first-page.webp",
+      "source": "assets/everwilt/opening/first-page.webp",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "191c4940144296346c84d0f0196d7fbbe806e94c",
+      "status": "Earlier or alternate version — retained for reference"
+    },
+    {
+      "dest": "artwork/archived-concepts/living-grimoire-c17/opening/page-edges.webp",
+      "cat": "archived-concepts",
+      "rel": "living-grimoire-c17/opening/page-edges.webp",
+      "source": "assets/everwilt/opening/page-edges.webp",
+      "commit": "fffad7bd9d725ba24cce5ce5a8ca0d266fcdac76",
+      "branch": "living-grimoire-c17",
+      "sha": "687e60086f963b04ff789d478ac75f41322c5e98",
+      "status": "Earlier or alternate version — retained for reference"
+    },
+    {
+      "dest": "artwork/archived-concepts/parchment-revision/interior/page-edge@3x.png",
+      "cat": "archived-concepts",
+      "rel": "parchment-revision/interior/page-edge@3x.png",
+      "source": "assets/everwilt/interior/page-edge@3x.png",
+      "commit": "cf88eef7f0359b8f18e77ae5333a33946709338b",
+      "branch": "parchment-revision",
+      "sha": "5782c0fc0a8fc7259cadee9eb97a2cd1db14f0d8",
+      "status": "Earlier or alternate version — retained for reference"
+    },
+    {
+      "dest": "artwork/archived-concepts/parchment-revision/interior/paper@3x.png",
+      "cat": "archived-concepts",
+      "rel": "parchment-revision/interior/paper@3x.png",
+      "source": "assets/everwilt/interior/paper@3x.png",
+      "commit": "cf88eef7f0359b8f18e77ae5333a33946709338b",
+      "branch": "parchment-revision",
+      "sha": "ff9df68dccd8c8e90a9ec4895fb9c25bb0479911",
+      "status": "Earlier or alternate version — retained for reference"
+    },
+    {
+      "dest": "artwork/animation-assets/c16/visualizer/diagram-atlas@3x.png",
+      "cat": "animation-assets",
+      "rel": "c16/visualizer/diagram-atlas@3x.png",
+      "source": "assets/everwilt/c16/visualizer/diagram-atlas@3x.png",
+      "commit": "53dd567c336353d1a8b06ea199b74dffbfcbd967",
+      "branch": "c16-art",
+      "sha": "6e2ff6b597f807c42671914b92132efca0ceb41c",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c16/visualizer/glow-atlas@3x.png",
+      "cat": "animation-assets",
+      "rel": "c16/visualizer/glow-atlas@3x.png",
+      "source": "assets/everwilt/c16/visualizer/glow-atlas@3x.png",
+      "commit": "53dd567c336353d1a8b06ea199b74dffbfcbd967",
+      "branch": "c16-art",
+      "sha": "34eb65977bd6699ab351e798bbaa150883333643",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c16/visualizer/ink-atlas@3x.png",
+      "cat": "animation-assets",
+      "rel": "c16/visualizer/ink-atlas@3x.png",
+      "source": "assets/everwilt/c16/visualizer/ink-atlas@3x.png",
+      "commit": "53dd567c336353d1a8b06ea199b74dffbfcbd967",
+      "branch": "c16-art",
+      "sha": "8e59a78b51e1d61c38b8e1b807ff2a5a4a3f0db2",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c16/visualizer/review-sheet.png",
+      "cat": "animation-assets",
+      "rel": "c16/visualizer/review-sheet.png",
+      "source": "assets/everwilt/c16/visualizer/review-sheet.png",
+      "commit": "53dd567c336353d1a8b06ea199b74dffbfcbd967",
+      "branch": "c16-art",
+      "sha": "f40ea374dc9496cdd585f9e977b69e3c15956cfd",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/animation-assets/c16/visualizer/rune-atlas@3x.png",
+      "cat": "animation-assets",
+      "rel": "c16/visualizer/rune-atlas@3x.png",
+      "source": "assets/everwilt/c16/visualizer/rune-atlas@3x.png",
+      "commit": "53dd567c336353d1a8b06ea199b74dffbfcbd967",
+      "branch": "c16-art",
+      "sha": "f9652303b088bf0d14a1804d7275a5a14aa804cd",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/dashboard/approved-concept-sheet.png",
+      "cat": "dashboard",
+      "rel": "approved-concept-sheet.png",
+      "source": "assets/everwilt/approved-concept-sheet.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "4534f352702cae3f2aaca0447f0b1153ff9c3a22",
+      "status": "Earlier dashboard/concept reference — not the current approved layout"
+    },
+    {
+      "dest": "artwork/dashboard/asset-preview.png",
+      "cat": "dashboard",
+      "rel": "asset-preview.png",
+      "source": "assets/everwilt/asset-preview.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "852d0e2b4072fc8e621361442f9ba8ccdcdb728c",
+      "status": "Earlier dashboard/concept reference — not the current approved layout"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/interior-concept-02.webp",
+      "cat": "grimoire",
+      "rel": "grimoire/interior-concept-02.webp",
+      "source": "assets/everwilt/grimoire/interior-concept-02.webp",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "30a1526b6bf1c85132a5a6e36325de049e3d9b47",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/launcher-icon.png",
+      "cat": "grimoire",
+      "rel": "grimoire/launcher-icon.png",
+      "source": "assets/everwilt/grimoire/launcher-icon.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "70910deed65a480ea3d0180cafe3c2d574c50f10",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/launcher-preview.png",
+      "cat": "grimoire",
+      "rel": "grimoire/launcher-preview.png",
+      "source": "assets/everwilt/grimoire/launcher-preview.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "a9256e811d750eef0563c0eb0c61ec6b7e0f1989",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/grimoire/grimoire/splash-reference.webp",
+      "cat": "grimoire",
+      "rel": "grimoire/splash-reference.webp",
+      "source": "assets/everwilt/grimoire/splash-reference.webp",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "844dbf2657cb226c705f2d29817e8ac4a5463193",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/png/card-corner.png",
+      "cat": "interface-designs",
+      "rel": "png/card-corner.png",
+      "source": "assets/everwilt/png/card-corner.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "05f2b67e742589998c09f0e43469fab09d276ac8",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/png/empty-state-emblem.png",
+      "cat": "interface-designs",
+      "rel": "png/empty-state-emblem.png",
+      "source": "assets/everwilt/png/empty-state-emblem.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "3c2cf4e5e5ac359d21f8242b5bca683b754e34c0",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/png/section-divider.png",
+      "cat": "interface-designs",
+      "rel": "png/section-divider.png",
+      "source": "assets/everwilt/png/section-divider.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "3b74a3c56111b83c5dea1cb8088471838e7cfb16",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/png/selected-state-bloom.png",
+      "cat": "interface-designs",
+      "rel": "png/selected-state-bloom.png",
+      "source": "assets/everwilt/png/selected-state-bloom.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "e48c3f3fa25fe8d5e80165852503cfcaa44dd5ba",
+      "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/interface-designs/png/tab-ornament.png",
+      "cat": "interface-designs",
+      "rel": "png/tab-ornament.png",
+      "source": "assets/everwilt/png/tab-ornament.png",
+      "commit": "422fa3e729311a1bf2e982e1f0653ff148cef159",
+      "branch": "foundation",
+      "sha": "a3c111128dd7a35ebd8b74c1270ce2fd2206e972",
+      "status": "Development asset — approval not implied"
+    }
+  ]
+}
