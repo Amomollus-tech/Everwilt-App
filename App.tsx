@@ -231,7 +231,6 @@ function Screen() {
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
           <Text accessibilityRole="header" style={styles.heading}>{sub ? 'Data & backups' : tabLabel(tab)}</Text>
-          <Text style={styles.headerNote}>Demonstration data only</Text>
         </View>
       </View>
       <Page>
@@ -327,7 +326,6 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs, gap: space.xxs },
   eyebrow: { color: shell.accent, ...font.eyebrow },
   heading: { color: shell.text, ...font.title },
-  headerNote: { color: shell.muted, ...font.secondary },
   scroll: { flex: 1 },
   content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },
   nav: { flexDirection: 'row', minHeight: navMinHeight, borderTopWidth: 1, borderColor: shell.border, backgroundColor: shell.nav },
@@ -337,7 +335,8 @@ const styles = StyleSheet.create({
   tabIcon: { width: 24, height: 24 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   headerCorner: { marginLeft: -space.xs },
-  headerText: { flex: 1, gap: space.xxs },
+  // No flex here: in this auto-height column it squashed the title to nothing.
+  headerText: { gap: space.xxs },
   tab: { flex: 1, minHeight: Math.max(minTouch, navMinHeight), alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxs, paddingVertical: space.xs },
   tabPressed: { backgroundColor: shell.pressed },
   // Selected state is shown by a gold bar and heavier, brighter label, not colour alone.

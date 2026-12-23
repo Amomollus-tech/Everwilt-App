@@ -42,6 +42,8 @@ const every = (r: Ritual) => {
 export function EverwiltGame() {
   const [game, setGame] = useState<Game | null>(null);
   const [ready, setReady] = useState(false);
+  /** A file is stored but can't be opened. */
+  const [broken, setBroken] = useState(false);
   const [page, setPage] = useState<Page>('today');
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState('');
@@ -54,7 +56,7 @@ export function EverwiltGame() {
   const reload = useCallback(async () => { const g = await loadGame(await getDatabase()); if (alive.current) setGame(g); }, []);
   useEffect(() => {
     void (async () => {
-      try { await reload(); } catch (e) { if (alive.current) setProblem(e instanceof PackError ? e.message : 'The game could not be opened.'); }
+      try { await reload(); } catch (e) { if (alive.current) { setBroken(true); setProblem(e instanceof PackError ? e.message : 'The game could not be opened.'); } }
       if (alive.current) setReady(true);
     })();
   }, [reload]);
@@ -65,7 +67,7 @@ export function EverwiltGame() {
     inFlight.current = true; setBusy(true); setProblem(''); setNote(''); setLast('');
     void (async () => {
       try { const m = await fn(); if (alive.current && m) setNote(m); }
-      catch (e) { if (alive.current) setProblem(e instanceof GameRefused || e instanceof PackError ? e.message : 'That did not work. Try again.'); }
+      catch (e) { if (alive.current) setProblem(e instanceof GameRefused || e instanceof PackError ? e.message : `That did not work (${e instanceof Error ? e.message.slice(0, 140) : 'unknown reason'}).`); }
       finally { inFlight.current = false; if (alive.current) setBusy(false); }
     })();
   };
@@ -96,7 +98,7 @@ export function EverwiltGame() {
       <Text style={ui.muted}>Load your private Everwilt game file to bring in your character, rituals, shop and lore. It stays encrypted on this phone.</Text>
       {messages}
       <Action label="Load game file" disabled={busy} onPress={load} />
-      {problem ? <Action label="Remove the loaded file" disabled={busy} onPress={() => run(async () => { await removeGame(await getDatabase()); await reload(); return 'Removed.'; })} /> : null}
+      {broken ? <Action label="Remove the loaded file" disabled={busy} onPress={() => run(async () => { await removeGame(await getDatabase()); await reload(); setBroken(false); return 'Removed.'; })} /> : null}
     </Card>
   );
 

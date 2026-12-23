@@ -9,7 +9,7 @@ The CI emulator job (`scripts/emulator_smoke.py`) already automates steps 2–4 
 | # | Action | Expected | Pass/Fail |
 |---|---|---|---|
 | 1 | Install the APK | Installs with no permission prompts | ☐ |
-| 2 | Open the app | Dashboard tab selected (gold bar); Agenda, Reference library, Overview cards; "Demonstration data only" | ☐ |
+| 2 | Open the app | Dashboard tab selected (gold bar); Agenda, Reference library, Overview cards | ☐ |
 | 3 | Tap Calendar, then Library | Each says it isn't built yet | ☐ |
 | 4 | Settings → Hide Agenda, Move Overview up | Changes apply immediately; Dashboard reflects them | ☐ |
 | 5 | Swipe the app away (or Settings → Apps → Force stop), reopen | Layout from step 4 is still there | ☐ |
