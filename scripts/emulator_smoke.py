@@ -105,6 +105,34 @@ def scroll_either(max_swipes=12, **kw):
         return scroll_to(max_swipes=max_swipes, up=True, **kw)
 
 
+def fling_to(up=False, burst=4, max_bursts=15, **kw):
+    """Travel a long list fast (G39): bursts of quick flings with a single dump per burst
+    instead of a dump per swipe (a dump of ~100 rows is what made seed_paging take 16 minutes).
+    Stops when the target is on screen or the list has stopped moving (the end of the page);
+    scroll_to then places the target, trying the other direction too in case a burst
+    overshot it."""
+    w, h = screen_size()
+    y1, y2 = (int(h * 0.25), int(h * 0.8)) if up else (int(h * 0.8), int(h * 0.25))
+    prev, ended = None, False
+    for _ in range(max_bursts):
+        ns = nodes()
+        if find(ns, **kw) is not None:
+            break
+        seen = [(n.get("text"), n.get("content-desc"), n.get("bounds")) for n in ns]
+        if seen == prev:
+            ended = True  # nothing moved: the end (or top) of the page, so a burst overshot
+            break
+        prev = seen
+        for _ in range(burst):
+            adb("shell", "input", "swipe", str(w // 2), str(y1), str(w // 2), str(y2), "60")
+        time.sleep(1.5)  # let the fling settle before the next dump
+    first = (not up) if ended else up
+    try:
+        return scroll_to(max_swipes=12, up=first, **kw)
+    except AssertionError:
+        return scroll_to(max_swipes=12, up=not first, **kw)
+
+
 def absent(**kw):
     n = find(nodes(), **kw)
     if n is not None:
@@ -774,7 +802,7 @@ def seed_paging():
 
     step("seed paging: the first page shows 100 rows, Show 6 more shows the rest")
     t0 = time.time()
-    scroll_to(text="Showing 100 of 106 entries.", max_swipes=80)
+    fling_to(text="Showing 100 of 106 entries.")
     print(f"   end of the first page reached in {time.time() - t0:.0f} s")
     absent(desc="Play z099.wav")  # row 101 (tone, tone2, z001-z098 are the first 100)
     tap(scroll_to(desc="Show 6 more from Music", max_swipes=4))
@@ -782,14 +810,14 @@ def seed_paging():
     absent(prefix="Showing ")
 
     step("seed paging: a new search starts again from one page; Clear does too")
-    scroll_to(desc="Search your collection", up=True, max_swipes=80)
+    fling_to(desc="Search your collection", up=True)
     type_into("Search your collection", "z")  # the 104 z files; neither tone matches
     scroll_to(text="104 matches in your collection.", up=True, max_swipes=8)
     scroll_to(text="104 of 106 entries match", max_swipes=8)
-    scroll_to(text="Showing 100 of 104 matching entries.", max_swipes=80)
+    fling_to(text="Showing 100 of 104 matching entries.")
     scroll_to(desc="Show 4 more from Music", max_swipes=4)
-    tap(scroll_to(desc="Clear search", up=True, max_swipes=80))
-    scroll_to(text="Showing 100 of 106 entries.", max_swipes=80)
+    tap(fling_to(desc="Clear search", up=True))
+    fling_to(text="Showing 100 of 106 entries.")
     print(f"   paging checks took {time.time() - t0:.0f} s")
     check_no_crash()
     tap(wait_for(desc="Dashboard"))
