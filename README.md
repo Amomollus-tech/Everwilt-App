@@ -21,6 +21,10 @@ CI (push to `main` or `app/**`): install, unit/storage tests, typecheck, expo-do
 
 The owner controls repository access, release credentials and distribution. No real records or tokens belong in Git.
 
+## Artwork and visual design
+
+[Browse the Everwilt artwork gallery](artwork/README.md) — manuscript masters, navigation emblems, Wiltglass, grimoire, interface art, animation assets and archived concepts. Approved art is maintained independently of application integration.
+
 ## Data protection (APP05)
 
 - Working database: SQLCipher, 256-bit random key held by Android Keystore via expo-secure-store. The app refuses to run if the file is readable without the key.
