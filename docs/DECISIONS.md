@@ -332,6 +332,10 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - **G34 (Grok research), integrated as a test.** The Fabric `addViewAt` crash matches known RN 0.81 reports; the `collapsable={false}` mitigation (D-G32) is plausible but not a guaranteed fix. The smoke test now repeats Home → relaunch → relock → unlock 10 times with a crash-buffer check each time. Grok's proposed loop waited for the Dashboard, which the lock screen hides, so it unlocks each cycle instead.
 - Script-only; no app code, schema or backup change.
 
-## D-CI-PHONE: emulator suite on request only (owner, 2026-12-23)
-- The owner asked to skip the emulator tests until he says to run them, because they take 30 to 40 minutes. Unit tests, typecheck, expo-doctor, bundling and the native build still run on every push.
-- To run them when he asks: put `[phone-tests]` in the pushed commit's message. Release notes state whether they ran. A skipped suite is never reported as passed.
+## D-CI-PHONE: checks sized to the change (owner, 2026-12-23)
+The owner asked for a procedure that does not build and test everything for each small update.
+1. **Small update** (any `app/**` push): unit tests, typecheck, expo-doctor and bundling only. Agents batch small changes on their branch.
+2. **Test build** (push to `app/preview`): the above plus the native build and native unit tests, then the APK is published. Push here when there is something worth trying on the phone, not for each commit.
+3. **Emulator suite** (30 to 40 minutes): only when the owner says so. Put `[phone-tests]` in the pushed commit's message.
+- `[build]` in a commit message compiles the app on a working branch; use it for native (Kotlin or Gradle) changes, which the quick checks do not compile.
+- Release notes state whether the emulator suite ran. A skipped suite is never reported as passed.
