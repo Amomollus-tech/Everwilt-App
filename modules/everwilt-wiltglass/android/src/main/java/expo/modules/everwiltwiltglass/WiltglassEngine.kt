@@ -422,7 +422,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   /**
    * Plays one sound once, at [vol], for choosing a sound while the instrument is stopped. Returns
    * false (and plays nothing) while a session is running or paused: then changes are heard live.
-   * A preview takes no audio focus (it is shorter than half a second); a newer preview or a start
+   * A preview takes no audio focus (it is under a second and a half); a newer preview or a start
    * stops it.
    */
   fun preview(name: String, accent: Boolean, level: Double, vol: Float): Boolean {

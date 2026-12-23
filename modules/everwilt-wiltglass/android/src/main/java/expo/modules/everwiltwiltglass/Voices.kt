@@ -6,22 +6,21 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Synthesized, offline tones (C16-H: ten owner-approved sounds, all original synthesis).
- * Pure functions; output is mono float in [-1, 1]. The new C16-H sounds peak at most at their
- * role's gain (accent: the accent intensity, beat 0.8, subdivision 0.5); the original five are
- * unchanged. The engine ends each sound before the next onset starts, so sounds never add up;
- * the engine ends each sound before the next onset starts, so sounds never add up either.
+ * The instrument's sounds, all offline. Heartbeat and Deep 808 are recordings the owner chose; the rest
+ * are original synthesis (C16-H). Output is mono float in [-1, 1], peaking at most at its role's gain
+ * (accent: the accent intensity, beat 0.8, subdivision 0.5) for everything but the original five, which
+ * are unchanged. The engine ends each sound before the next onset starts, so sounds never add up.
  */
 object Voices {
-  val TONES = listOf("click", "woodblock", "beep", "bell", "chime", "tick", "percussion", "brass", "heartbeat", "thump")
+  val TONES = listOf("click", "woodblock", "beep", "bell", "chime", "tick", "percussion", "brass", "heartbeat", "thump", "deep808")
 
   enum class Role { ACCENT, BEAT, SUB }
 
   /** Sounds whose length depends on the time to the next onset (rendered per gap by the engine). */
   val FITTED = setOf("heartbeat")
 
-  /** Nominal heartbeat length: lub, a short pause, dub. Shrinks to fit shorter gaps. */
-  const val HEART_SECONDS = 0.34
+  /** From the start of the lub to the start of the dub, as recorded (scripts/wiltglass_samples.py). */
+  const val DUB_AT_SECONDS = 13114.0 / 44100.0
 
   fun gain(role: Role, accentLevel: Double = 1.0): Double = when (role) {
     Role.ACCENT -> accentLevel.coerceIn(0.0, 1.0)
@@ -49,37 +48,46 @@ object Voices {
       "percussion" -> mix(gain, noise(sr, 0.090, 0.020, (0.10 * pitch).coerceIn(0.05, 0.3), 0x5DEECE66L) to 0.65, partials(sr, 0.090, 0.030, 1.0, listOf(190.0 * pitch to 1.0, 380.0 * pitch to 0.3)) to 0.35)
       // Brass strike: a struck brass plate, inharmonic partials with a bright start and a shorter ring than the bell.
       "brass" -> partials(sr, 0.30, 0.09, gain, listOf(620.0 * pitch to 1.0, 1438.0 * pitch to 0.6, 2635.0 * pitch to 0.35, 4110.0 * pitch to 0.18))
-      "heartbeat" -> heartbeat(sr, gain, pitch, gapSeconds)
+      "heartbeat" -> heartbeat(sr, gain, gapSeconds)
       // Bass thump: a low drum with a falling pitch; the 2nd and 3rd harmonics keep it audible on phone speakers.
       "thump" -> mix(gain, drop(sr, 0.18, 0.055, 95.0 * pitch, 58.0 * pitch, 0.025, listOf(1.0 to 1.0, 2.0 to 0.55, 3.0 to 0.3)) to 0.85, noise(sr, 0.004, 0.001, 0.4, 0x2545F491L) to 0.15)
+      // Deep 808 (Freesound 208447): the recording as supplied; role and accent change level only.
+      "deep808" -> level(Samples.at("deep808", sr, 1.0), gain)
       else -> throw IllegalArgumentException("unknown tone")
     }
   }
 
   /**
-   * C16-H heartbeat: a full lub-dub on every onset (the scheduler's event count is unchanged).
-   * Nominally [HEART_SECONDS]; for shorter gaps the whole figure is scaled to 85% of the gap,
-   * so it always ends before the next onset.
+   * The owner-approved recording (Freesound 670465): one real lub-dub on every onset. Given room it is
+   * exactly as recorded. When the next onset is close, the silence between lub and dub shrinks first, so
+   * the recorded sound and its pitch are untouched; only below about 260 ms are the two parts themselves
+   * shortened (which raises their pitch). It ends by 85% of the gap. Role and accent change level only.
    */
-  internal fun heartbeat(sr: Int, gain: Double, pitch: Double, gapSeconds: Double): FloatArray {
-    val total = if (gapSeconds.isFinite() && gapSeconds > 0) min(HEART_SECONDS, 0.85 * gapSeconds) else HEART_SECONDS
-    val k = total / HEART_SECONDS
-    val n = (sr * total).toInt().coerceAtLeast(1)
-    val out = FloatArray(n)
-    val harm = listOf(1.0 to 1.0, 2.0 to 0.6, 3.0 to 0.35)
-    val lub = drop(sr, 0.15 * k, 0.045 * k, 78.0 * pitch, 58.0 * pitch, 0.03 * k, harm)
-    val dub = drop(sr, 0.14 * k, 0.035 * k, 96.0 * pitch, 70.0 * pitch, 0.025 * k, harm)
-    val dubAt = (sr * 0.19 * k).toInt()
-    for (i in lub.indices) if (i < n) out[i] += lub[i]
-    for (i in dub.indices) if (dubAt + i < n) out[dubAt + i] += 0.75f * dub[i]
-    // lub and dub don't overlap (0.15 < 0.19), so the peak is lub's; still normalize defensively.
-    val peak = out.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1e-9f)
-    val fade = (sr * 0.002).toInt().coerceAtLeast(1)
-    for (i in 0 until n) {
-      val edge = min(1.0, (n - 1 - i).toDouble() / fade)
-      out[i] = (gain * edge * out[i] / peak).toFloat()
+  internal fun heartbeat(sr: Int, gain: Double, gapSeconds: Double): FloatArray {
+    var lub = Samples.at("heart-lub", sr, 1.0)
+    var dub = Samples.at("heart-dub", sr, 1.0)
+    var dubAt = (DUB_AT_SECONDS * sr).toInt()
+    if (gapSeconds.isFinite() && gapSeconds > 0) {
+      val room = (0.85 * gapSeconds * sr).toInt().coerceAtLeast(2)
+      if (dubAt + dub.size > room) {
+        if (lub.size + dub.size > room) {
+          val k = room.toDouble() / (lub.size + dub.size + 2)
+          lub = Samples.at("heart-lub", sr, k); dub = Samples.at("heart-dub", sr, k)
+        }
+        dubAt = maxOf(lub.size, room - dub.size)
+      }
     }
-    return out
+    val out = FloatArray(dubAt + dub.size)
+    lub.copyInto(out)
+    dub.copyInto(out, dubAt)
+    return level(out, gain)
+  }
+
+  /** Scales a recording to peak at [gain], easing its last 2 ms to zero. */
+  private fun level(s: FloatArray, gain: Double): FloatArray {
+    val peak = s.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1e-9f)
+    val fade = (s.size / 20).coerceIn(1, 96)
+    return FloatArray(s.size) { i -> (gain * s[i] / peak * min(1.0, (s.size - 1 - i).toDouble() / fade)).toFloat() }
   }
 
   /** Weighted sum of unit-peak parts, scaled to [gain]. Parts may differ in length. */

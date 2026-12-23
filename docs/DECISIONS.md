@@ -345,3 +345,10 @@ The owner asked for a procedure that does not build and test everything for each
 - Now the end opal changes exactly at the beat and swells briefly, at the top and at the bottom. The opals run as a native animation started from the engine's heard position, re-aimed when it strays by more than 10 ms, and run 35 ms ahead for the display (an estimate of two frames, not a measurement).
 - Settings opens a Light timing adjustment in a short leaf that leaves the opals in view: ±200 ms in tens, kept on the device only (not in presets or backups), and shows the sound delay the phone reports.
 - Unit tests check the light windows against the beat from 30 to 250 BPM. Sync by eye and ear on a phone is not verified.
+
+## D-WG-SND-2: recorded Heartbeat and Deep 808 (owner, 2026-12-23)
+- **Heartbeat** is now the approved recording (Freesound 670465, recorded by Andy Jack, uploaded by JonasTisell, CC0), replacing the synthesized voice. One lub-dub per onset. If the next onset is close, the silence between lub and dub shrinks first; below a gap of about 260 ms (faster than 230 BPM, or subdivisions) the two parts are also shortened, which raises their pitch.
+- **Deep 808** (`deep808`) is a new eleventh voice from the owner's file (Freesound 208447, "808 Deep kick" by EKVelika, CC0; SHA-256 `60e1b0b50e988b78eacb03891668a2a9e641a4049c3bf6269cf513348d6aa030`), used whole. Bass thump is kept until the owner decides otherwise.
+- For both, accent and subdivision differ in level only, not pitch, to keep the recordings as they are.
+- Measured: over 99% of the heartbeat's energy is below 150 Hz, and 70% of the 808's is below 40 Hz. Phone speakers reproduce little of that, so both may be faint without headphones or a speaker. No EQ was added.
+- A backup or preset using Deep 808 cannot be restored by earlier test builds.

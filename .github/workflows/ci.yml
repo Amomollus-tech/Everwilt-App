@@ -98,6 +98,12 @@ jobs:
             if grep -rlq "$m" android node_modules/expo/android 2>/dev/null; then echo "linked: $m"
             else echo "::error::$m was not autolinked"; exit 1; fi
           done
+      - name: Verify the recorded sounds are in the APK
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          for f in heart-lub heart-dub deep808; do
+            unzip -l "$apk" "wiltglass/$f.wav" || { echo "::error::$f.wav is missing from the APK"; exit 1; }
+          done
       - name: Report permissions, SDK levels and signing
         run: |
           apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)

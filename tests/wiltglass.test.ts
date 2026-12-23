@@ -67,7 +67,7 @@ test('elapsed time formatting', () => {
 
 test('C16-H: ten sounds, a separate accent sound and accent intensity are validated', async () => {
   const { TONES, TONE_LABELS, withAccentDefaults, legacyAccent, ACCENT_MIN } = await import('../src/wiltglass/model.ts');
-  assert.equal(TONES.length, 10);
+  assert.equal(TONES.length, 11);
   for (const t of TONES) assert.ok(TONE_LABELS[t], t);
   const ok = { ...DEFAULT_SETTINGS, tone: 'heartbeat' as const, accentTone: 'brass' as const, accentLevel: 0.6 };
   assert.deepEqual(validateSettings(ok), ok);

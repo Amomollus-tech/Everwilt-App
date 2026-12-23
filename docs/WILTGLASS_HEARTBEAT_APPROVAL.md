@@ -21,4 +21,4 @@ The owner separately liked the earlier Deep 808 (42 Hz) and Heavy club kick (50 
 
 ## Status
 
-Approval and source provenance committed; WAV acquisition, extraction, implementation and physical listening verification pending. Documentation-only; no runtime changes, tests or migrations. Claude to review/integrate; owner retains merge and release authority.
+Integrated 2026-12-23. The owner supplied the original WAV (SHA-256 `757c128511e91b0b5b16fb8f9624df0026a87563cd85017485c40d36c446d988`). `scripts/wiltglass_samples.py` cuts one lub-dub from it (the third beat, about 2.1 s in) with no EQ, pitch or level change. Listening on a phone and headphones is pending.

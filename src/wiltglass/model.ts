@@ -9,12 +9,12 @@ export const MIN_BPM = TEMPO_MIN;
 export const MAX_BPM = TEMPO_MAX;
 /** Beats per bar: 0 (no accent) to 9 (the approved design's 9/8). */
 export const MAX_BEATS = 9;
-/** C16-H sound set (owner-approved): ten synthesized voices. Stable ids are what's stored. */
-export const TONES = ['click', 'woodblock', 'beep', 'bell', 'chime', 'tick', 'percussion', 'brass', 'heartbeat', 'thump'] as const;
+/** Sound set (owner-approved): Heartbeat and Deep 808 are recordings, the rest synthesized. Stable ids are what's stored. */
+export const TONES = ['click', 'woodblock', 'beep', 'bell', 'chime', 'tick', 'percussion', 'brass', 'heartbeat', 'thump', 'deep808'] as const;
 export type Tone = (typeof TONES)[number];
 export const TONE_LABELS: Record<Tone, string> = {
   click: 'Digital click', woodblock: 'Woodblock', beep: 'Electronic beep', bell: 'Bell', chime: 'Chime',
-  tick: 'Mechanical tick', percussion: 'Soft percussion', brass: 'Brass strike', heartbeat: 'Heartbeat', thump: 'Bass thump',
+  tick: 'Mechanical tick', percussion: 'Soft percussion', brass: 'Brass strike', heartbeat: 'Heartbeat', thump: 'Bass thump', deep808: 'Deep 808',
 };
 /** Accent intensity: the accent sound's level, in tenths (C16-H). 100% is the level accents always had. */
 export const ACCENT_MIN = 0.1;
