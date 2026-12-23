@@ -28,7 +28,7 @@ function endReasonMessage(reason: string): string | null {
     case 'call': return 'Paused for a call. Press Resume when ready.';
     case 'music-focus-lost': return 'Paused because another app took the audio from your music. Press Resume when ready.';
     case 'call-active': return "The instrument can't start during a call.";
-    case 'timer-done': return 'Time is up. The timer stopped the instrument.';
+    case 'timer-done': return 'Time is up. The instrument stopped.';
     default: return null;
   }
 }
@@ -57,7 +57,7 @@ const place = (b: Box, k: number) => ({ position: 'absolute' as const, left: b.x
 function Readout({ box, k, size, label, glow, children }: { box: Box; k: number; size: number; label?: string; glow?: boolean; children: string }) {
   return (
     <View pointerEvents="none" style={[place(box, k), s.center]} accessible={!!label} accessibilityLabel={label} importantForAccessibility={label ? 'yes' : 'no-hide-descendants'}>
-      <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[s.ink, { fontSize: size * k }, glow && s.glow]}>{children}</Text>
+      <Text allowFontScaling={false} style={[s.ink, { fontSize: size * k, lineHeight: size * 1.2 * k }, glow && s.glow]}>{children}</Text>
     </View>
   );
 }
@@ -452,7 +452,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
           {key('settings', 'Settings', open('settings'))}
           {live ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Stop" onPress={stop} style={[place(READOUT.stop, k), s.stopHit]}>
-              {({ pressed }) => <View style={[s.stop, pressed && s.keyPressed, { height: 38 * k, paddingHorizontal: 14 * k }]}><Text allowFontScaling={false} numberOfLines={1} style={[s.ink, { fontSize: 30 * k }]}>■ stop</Text></View>}
+              {({ pressed }) => <View style={[s.stop, pressed && s.keyPressed, { height: 40 * k, paddingHorizontal: 16 * k, gap: 8 * k }]}><View style={{ width: 13 * k, height: 13 * k, backgroundColor: INK }} /><Text allowFontScaling={false} style={[s.ink, { fontSize: 31 * k, lineHeight: 38 * k }]}>stop</Text></View>}
             </Pressable>
           ) : limitMin ? <Readout box={{ ...READOUT.stop, h: 36 }} k={k} size={28} label={`Timer set to ${limitMin} minutes`}>{`of ${limitMin} min`}</Readout> : null}
           {message && !panel ? (
@@ -479,8 +479,8 @@ const s = StyleSheet.create({
   key: { borderRadius: 999 },
   keyPressed: { backgroundColor: 'rgba(255,190,150,0.24)' },
   stopHit: { alignItems: 'center' },
-  stop: { borderRadius: 999, borderWidth: 1, borderColor: '#B98242', backgroundColor: '#2A0212', justifyContent: 'center' },
-  message: { position: 'absolute', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#B98242', backgroundColor: 'rgba(30,2,12,0.96)', padding: space.xs },
+  stop: { borderRadius: 999, borderWidth: 1, borderColor: '#B98242', backgroundColor: '#2A0212', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  message: { position: 'absolute', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#B98242', backgroundColor: 'rgba(30,2,12,0.96)', paddingHorizontal: space.xs, paddingVertical: space.xxs },
   messageText: { color: INK, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   missing: { flex: 1, backgroundColor: WILTGLASS_BACKDROP, padding: space.lg, gap: space.md, justifyContent: 'center' },
   missingText: { color: INK, fontSize: 16, lineHeight: 24 },

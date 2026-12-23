@@ -14,7 +14,7 @@ const box = (x0: number, y0: number, x1: number, y1: number): Box => ({ x: x0, y
 
 /** Live readouts on the glass. */
 export const READOUT = {
-  tempo: box(300, 466, 565, 592),
+  tempo: box(284, 464, 566, 592),
   beat: box(232, 700, 342, 756),
   beatDots: box(228, 762, 346, 776),
   rhythm: box(364, 750, 528, 790),

@@ -380,12 +380,21 @@ def wg_home():
     wait_for(desc="Library")
 
 
-def bright(path, x, y, r=3):
-    """Mean brightness of a small square of a screenshot."""
-    from PIL import Image
-    im = Image.open(path).convert("L").crop((x - r, y - r, x + r + 1, y + r + 1))
-    px = list(im.getdata())
-    return sum(px) / len(px)
+def raw_screen():
+    """An uncompressed RGBA screenshot (needs no image library): width, height, bytes."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=60).stdout
+    w, h = int.from_bytes(raw[0:4], "little"), int.from_bytes(raw[4:8], "little")
+    head = len(raw) - w * h * 4  # 12 or 16 bytes, by Android version
+    if head not in (12, 16):
+        raise AssertionError(f"Unexpected screencap format: {w}x{h}, {len(raw)} bytes")
+    return w, h, raw[head:]
+
+
+def bright(screen, x, y, r=2):
+    """Mean brightness (0-255) of a small square of a screenshot."""
+    w, _, px = screen
+    v = [sum(px[4 * (j * w + i):4 * (j * w + i) + 3]) / 3 for j in range(y - r, y + r + 1) for i in range(x - r, x + r + 1)]
+    return sum(v) / len(v)
 
 
 def opal_points():
@@ -406,31 +415,21 @@ def wiltglass():
     pts = opal_points()
     start = wait_for(desc="Start")
     sx, sy = center(start)
-    idle = os.path.join(SHOTS, "opal-idle.png")
-    os.makedirs(SHOTS, exist_ok=True)
 
-    def grab(path):
-        with open(path, "wb") as f:
-            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
-        try:
-            return [bright(path, x, y) for x, y in pts]
-        except ImportError:
-            return None
-    dark = grab(idle)
+    def grab():
+        screen = raw_screen()
+        return [bright(screen, x, y) for x, y in pts]
+    dark = grab()
     adb("logcat", "-c", check=False)
     tap(start)
     t0 = time.time()
     # While it plays the UI is never idle, so uiautomator can't dump it: act by position, look at pixels.
     levels = []
-    for i in range(12):
-        lit = grab(os.path.join(SHOTS, "opal-live.png"))
-        if lit is not None:
-            levels.append(sum(1 for a, b in zip(lit, dark) if a > b + 40))
+    for _ in range(16):
+        levels.append(sum(1 for a, b in zip(grab(), dark) if a > b + 40))
         time.sleep(0.13)
     print("  opals lit in successive screenshots:", levels)
-    if dark is None:
-        print("::warning::Pillow is missing on the runner, so the opals were not checked")
-    elif max(levels) < 4 or len(set(levels)) < 3:
+    if max(levels) < 4 or len(set(levels)) < 3:
         raise AssertionError(f"The opals do not follow the beat: {levels}")
     time.sleep(max(0, 6 - (time.time() - t0)))
     shot("05-wiltglass-playing")
@@ -557,7 +556,7 @@ def wiltglass():
     wait_for(desc="Start", timeout=20)
     if "timer done" not in adb("logcat", "-d", "-s", "EverwiltWiltglass:V", check=False):
         raise AssertionError("The timer did not stop the instrument")
-    wait_for(desc="Time is up. The timer stopped the instrument.")
+    wait_for(desc="Time is up. The instrument stopped.")
     wg_open("Timer")
     tap(wg(desc="Timer off"))
     wg_close("Measured time")
