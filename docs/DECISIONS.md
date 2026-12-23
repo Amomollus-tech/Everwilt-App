@@ -352,3 +352,11 @@ The owner asked for a procedure that does not build and test everything for each
 - For both, accent and subdivision differ in level only, not pitch, to keep the recordings as they are.
 - Measured: over 99% of the heartbeat's energy is below 150 Hz, and 70% of the 808's is below 40 Hz. Phone speakers reproduce little of that, so both may be faint without headphones or a speaker. No EQ was added.
 - A backup or preset using Deep 808 cannot be restored by earlier test builds.
+
+## D-GAME-1: practice game from a private game file (owner, 2026-12-23)
+- The owner asked for the Everwilt game systems in the app, "just enough to mess around with". The Dashboard now runs a practice game above the existing widgets.
+- **Content stays private.** This repository is public and the canon is not. The app holds only a generic engine; character, rituals, items and lore come from a game file the owner loads on the phone, stored in the encrypted database. Never commit a game file, its text or its names here. Tests use invented content.
+- **Engine:** state is worked out by replaying events, so undo removes the last event. Levels, reward rounding, Aspect shares, periods, attunement, rest days and the affordability rule follow the owner's written rules. Undecided content is shown as locked and pays nothing.
+- **Practice only:** rituals whose numbers are decided but whose completion rule is not, and items with placeholder prices, can be used in practice. Days are closed by hand. Ritual numbers can be changed in the app. This does not activate the owner's real campaign.
+- **Schema v9** adds `game_pack` and `game_events`. They are **not in backups** (the owner accepted losing practice data), and a restore leaves them alone.
+- No sexual activity scoring was added; the charter rule stands until the owner changes it.

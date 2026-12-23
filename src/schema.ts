@@ -183,6 +183,22 @@ export const migrations: readonly Migration[] = [
       );
     `),
   },
+  {
+    // The private game file and the practice game's events (owner, 2026-12-23). Not in backups yet.
+    version: 9,
+    up: tx => tx.exec(`
+      CREATE TABLE IF NOT EXISTS game_pack (
+        id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+        json TEXT NOT NULL,
+        loaded_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS game_events (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        at TEXT NOT NULL,
+        event TEXT NOT NULL
+      );
+    `),
+  },
 ];
 
 export class UnsupportedSchemaError extends Error {
