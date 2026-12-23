@@ -6,7 +6,6 @@ Source: [merged PR #6](https://github.com/Amomollus-tech/Everwilt-App/pull/6). T
 
 | Intended filename | Original attachment |
 |---|---|
-| dashboard.png | [Dashboard](https://github.com/user-attachments/assets/18941f9b-003c-45ca-9b9c-9621e1e2dda0) |
 | calendar-01.png | [Calendar](https://github.com/user-attachments/assets/5c4dba00-db69-4a61-87f5-8a745ca1aed8) ([second attachment](https://github.com/user-attachments/assets/dad079bf-184e-484d-acb1-50e4131afd04)) |
 | library.png | [Library](https://github.com/user-attachments/assets/2aaa93b5-3f94-40a1-b87d-e664f0d56a29) |
 | settings.png | [Settings](https://github.com/user-attachments/assets/7a7c9080-f73d-42fc-b502-72183de7067b) |
