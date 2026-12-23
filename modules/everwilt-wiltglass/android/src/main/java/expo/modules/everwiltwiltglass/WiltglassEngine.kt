@@ -98,6 +98,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   private var activeMsBefore = 0L
   /** Session timer: playing time after which the instrument stops itself; 0 is off. Kept until changed. */
   private var limitMs = 0L
+  /** Output delay last seen, in ms; -1 until the audio system reports one. Display only. */
+  @Volatile private var outputDelayMs = -1L
   private var lastEndReason = "none"
 
   // ---- control -------------------------------------------------------------
@@ -258,7 +260,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
       s.stampOk = try { s.track?.getTimestamp(s.stamp) == true && s.stamp.framePosition > 0 } catch (_: IllegalStateException) { false }
       s.stampAt = now
     }
-    if (s.stampOk) heardFrame(s.stamp.framePosition, s.stamp.nanoTime, now, sampleRate, head) else head
+    if (s.stampOk) heardFrame(s.stamp.framePosition, s.stamp.nanoTime, now, sampleRate, head).also { outputDelayMs = (head - it) * 1000 / sampleRate } else head
   }
 
   private fun loop(s: Session) {
@@ -508,6 +510,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         "beatsPerBar" to sch?.beatsPerBar,
         "heardBeatsPerBar" to heardBars,
         "limitMs" to limitMs,
+        "outputDelayMs" to outputDelayMs,
         "tone" to tone,
         "accentTone" to accentTone,
         "accentLevel" to accentLevel,

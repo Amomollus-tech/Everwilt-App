@@ -339,3 +339,9 @@ The owner asked for a procedure that does not build and test everything for each
 3. **Emulator suite** (30 to 40 minutes): only when the owner says so. Put `[phone-tests]` in the pushed commit's message.
 - `[build]` in a commit message compiles the app on a working branch; use it for native (Kotlin or Gradle) changes, which the quick checks do not compile.
 - Release notes state whether the emulator suite ran. A skipped suite is never reported as passed.
+
+## D-WG-LIGHT: opals on the beat (owner feedback on r170, 2026-12-23)
+- The owner found the lights slightly slow or off. Two causes in the code: (1) they were redrawn from JavaScript after each poll, so they appeared some tens of milliseconds late; (2) rounding lit the end opal a twelfth of a beat before the beat, a different error at every tempo.
+- Now the end opal changes exactly at the beat and swells briefly, at the top and at the bottom. The opals run as a native animation started from the engine's heard position, re-aimed when it strays by more than 10 ms, and run 35 ms ahead for the display (an estimate of two frames, not a measurement).
+- Settings opens a Light timing adjustment in a short leaf that leaves the opals in view: ±200 ms in tens, kept on the device only (not in presets or backups), and shows the sound delay the phone reports.
+- Unit tests check the light windows against the beat from 30 to 250 BPM. Sync by eye and ear on a phone is not verified.

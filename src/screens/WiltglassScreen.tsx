@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Image, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { getDatabase } from '../storage';
 import { engine, engineAvailable } from '../wiltglass/engine';
 import { ACCENT_MAX, ACCENT_MIN, clampBpm, DEFAULT_SETTINGS, formatElapsed, incompatibility, MAX_BEATS, RHYTHM_LABELS, RHYTHMS, rhythmSpec, TONE_LABELS, TONES, type InstrumentSettings, type Tone } from '../wiltglass/model';
 import { displayedSeconds, initialStopwatch, initialTap, stopwatchReset, stopwatchStart, stopwatchStop, stopwatchTick, tap as tapTempo, type StopwatchState } from '../wiltglass/timing';
-import { beatInBar, clockTenths, neighbour, opalLevel, RHYTHM_SHORT, timeSignature, TIMER_MAX_MINUTES, TIMER_MINUTES } from '../wiltglass/instrument';
+import { beatInBar, clockTenths, DISPLAY_DELAY_MS, litRange, neighbour, RESYNC_MS, RHYTHM_SHORT, strikeRange, timeSignature, TIMER_MAX_MINUTES, TIMER_MINUTES } from '../wiltglass/instrument';
 import { BUTTONS, fitFrame, FRAME, OPAL_CELL, OPALS, READOUT, type Box, type ButtonId } from '../wiltglass/layout';
+import { cleanLightOffset, LIGHT_MAX_MS, LIGHT_STEP_MS, loadLightOffset, saveLightOffset } from '../wiltglass/lightTiming';
 import { listPresets } from '../wiltglass/presets';
 import { loadInstrumentSettings, saveInstrumentSettings } from '../wiltglass/store';
 import { space } from '../theme';
@@ -66,31 +67,59 @@ function Readout({ box, k, size, label, glow, children }: { box: Box; k: number;
   );
 }
 
+const LIT_RANGES = OPALS.map((_, i) => litRange(OPALS.length - 1 - i));
+const STRIKE_TOP = strikeRange(true), STRIKE_BOTTOM = strikeRange(false);
+/** One stretch of the opal animation; it is renewed before it runs out. */
+const RUN_MS = 20_000;
+
 /**
  * The seven opals, the beats of the bar and the running clock. Only this re-renders while playing.
- * Everything comes from the engine's playback position, never a second timer, and moves in steps, so
- * it stays on with reduced motion: it is the timing display, not decoration.
+ *
+ * The engine's playback position is the only clock. The opals run as a native animation that is started
+ * at that position and re-aimed whenever it strays, so busy JavaScript can't make them late; they run
+ * ahead by the time a frame takes to appear, plus the owner's own adjustment. It is the timing display,
+ * not decoration, so it stays on with reduced motion.
  */
-function LiveGlass({ k, active, activeMs, settings }: { k: number; active: boolean; activeMs: number; settings: InstrumentSettings }) {
-  const [live, setLive] = useState({ level: 0, at: -1, bars: settings.beatsPerBar, tenths: 0 });
+function LiveGlass({ k, active, activeMs, settings, offsetMs }: { k: number; active: boolean; activeMs: number; settings: InstrumentSettings; offsetMs: number }) {
+  const [live, setLive] = useState({ on: false, at: -1, bars: settings.beatsPerBar, tenths: 0 });
+  const journey = useRef(new Animated.Value(0)).current;
+  const [lights] = useState(() => {
+    const x = Animated.modulo(journey, 2);
+    return { opacity: LIT_RANGES.map(r => x.interpolate(r)), top: x.interpolate(STRIKE_TOP), bottom: x.interpolate(STRIKE_BOTTOM) };
+  });
   useEffect(() => {
     const eng = engine;
     if (!eng || !active) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let run: { from: number; at: number; rate: number } | null = null;
     const tick = () => {
       try {
         const st = eng.getState();
+        const now = mono();
+        const rate = (st.bpm ?? 120) / 60_000; // beats per millisecond
+        const on = st.beat >= 0;
+        // Where the lights should be for a frame asked for now.
+        const aim = st.beat + st.phase + rate * (DISPLAY_DELAY_MS + offsetMs);
+        if (on) {
+          const off = run ? Math.abs(aim - (run.from + (now - run.at) * run.rate)) / rate : Infinity;
+          if (!run || run.rate !== rate || off > RESYNC_MS || now - run.at > RUN_MS * 0.8) {
+            run = { from: aim, at: now, rate };
+            const from = ((aim % 2) + 2) % 2;
+            journey.setValue(from);
+            Animated.timing(journey, { toValue: from + RUN_MS * rate, duration: RUN_MS, easing: Easing.linear, useNativeDriver: true, isInteraction: false }).start();
+          }
+        }
         // The bar being heard, not the one already scheduled, so dots and accent agree after a change.
         const bars = st.heardBeatsPerBar ?? st.beatsPerBar ?? 0;
-        const next = { level: opalLevel(st.beat, st.phase), at: beatInBar(st.beat, bars), bars, tenths: Math.floor(st.activeMs / 100) };
-        setLive(p => (p.level === next.level && p.at === next.at && p.bars === next.bars && p.tenths === next.tenths ? p : next));
+        const next = { on, at: on ? beatInBar(Math.max(0, Math.floor(aim)), bars) : -1, bars, tenths: Math.floor(st.activeMs / 100) };
+        setLive(p => (p.on === next.on && p.at === next.at && p.bars === next.bars && p.tenths === next.tenths ? p : next));
       } catch { /* keep the last frame */ }
       timer = setTimeout(tick, 25);
     };
     tick();
-    return () => { if (timer) clearTimeout(timer); };
-  }, [active]);
-  const level = active ? live.level : 0;
+    return () => { if (timer) clearTimeout(timer); journey.stopAnimation(); };
+  }, [active, offsetMs, journey]);
+  const on = active && live.on;
   const at = active ? live.at : -1;
   const bars = active ? live.bars : settings.beatsPerBar;
   const ms = active ? live.tenths * 100 : activeMs;
@@ -98,10 +127,12 @@ function LiveGlass({ k, active, activeMs, settings }: { k: number; active: boole
   return (
     <>
       <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel={at >= 0 ? `Beat ${at + 1} of ${bars}` : 'Beat indicator'}>
-        {OPALS.map(([x, y], i) => (
-          <Image key={i} source={LIT[i]} fadeDuration={0} accessible={false} importantForAccessibility="no"
-            style={{ position: 'absolute', left: (x - OPAL_CELL / 2) * k, top: (y - OPAL_CELL / 2) * k, width: OPAL_CELL * k, height: OPAL_CELL * k, opacity: OPALS.length - i <= level ? 1 : 0 }} />
-        ))}
+        <View style={[StyleSheet.absoluteFill, { opacity: on ? 1 : 0 }]}>
+          {OPALS.map(([x, y], i) => (
+            <Animated.Image key={i} source={LIT[i]} fadeDuration={0} accessible={false} importantForAccessibility="no"
+              style={{ position: 'absolute', left: (x - OPAL_CELL / 2) * k, top: (y - OPAL_CELL / 2) * k, width: OPAL_CELL * k, height: OPAL_CELL * k, opacity: lights.opacity[i], transform: [{ scale: i === 0 ? lights.top : i === OPALS.length - 1 ? lights.bottom : 1 }] }} />
+          ))}
+        </View>
         <View style={[place(READOUT.beatDots, k), s.dots, { gap: 4 * k }]}>
           {Array.from({ length: bars }, (_, i) => (
             <View key={i} style={[{ width: dot, height: dot, borderRadius: dot }, s.dot, i === at && s.dotOn, i === at && { transform: [{ scale: i === 0 ? 1.7 : 1.35 }] }]} />
@@ -113,7 +144,7 @@ function LiveGlass({ k, active, activeMs, settings }: { k: number; active: boole
   );
 }
 
-type PanelId = 'pulse' | 'beat' | 'rhythm' | 'timer' | 'sound' | 'volume' | 'presets' | 'settings';
+type PanelId = 'pulse' | 'beat' | 'rhythm' | 'timer' | 'sound' | 'volume' | 'presets' | 'settings' | 'lights';
 
 /** What each control does, after the approved research folio. */
 const ABOUT: Record<PanelId, { title: string; about: string }> = {
@@ -124,12 +155,14 @@ const ABOUT: Record<PanelId, { title: string; about: string }> = {
   sound: { title: 'Sound', about: 'Chooses the voice of the pulse and of its accent.' },
   volume: { title: 'Volume', about: 'Sets how loud the instrument is.' },
   presets: { title: 'Presets', about: 'Keep the settings you use often. ◀◀ and ▶▶ on the instrument step through them.' },
-  settings: { title: 'Settings', about: 'Stop, reset and technical details.' },
+  settings: { title: 'Settings', about: 'Stop, reset, light timing and technical details.' },
+  lights: { title: 'Light timing', about: 'The top and bottom opals should swell as each beat sounds. If they trail it, press Earlier.' },
 };
 
 export function WiltglassScreen({ onClose, covered = false }: { onClose: () => void; covered?: boolean }) {
   const [settings, setSettings] = useState<InstrumentSettings>(DEFAULT_SETTINGS);
-  const [state, setState] = useState({ running: false, paused: false, activeMs: 0, primaryCount: 0, subdivisionCount: 0, underruns: 0, endReason: 'none', limitMs: 0 });
+  const [state, setState] = useState({ running: false, paused: false, activeMs: 0, primaryCount: 0, subdivisionCount: 0, underruns: 0, endReason: 'none', limitMs: 0, delayMs: -1 });
+  const [lightMs, setLightMs] = useState(0);
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
   const [hidden, setHidden] = useState('');
@@ -154,6 +187,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
 
   useEffect(() => {
     void (async () => {
+      try { setLightMs(await loadLightOffset(await getDatabase())); } catch { /* no adjustment */ }
       try {
         const saved = await loadInstrumentSettings(await getDatabase());
         if (!touched.current) { latest.current = saved; setSettings(saved); }
@@ -172,7 +206,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
   const poll = useCallback((): void => {
     if (!engine) return;
     const st = engine.getState();
-    const next = { running: st.running, paused: st.paused, activeMs: st.activeMs, primaryCount: st.primaryCount, subdivisionCount: st.subdivisionCount, underruns: st.underruns, endReason: st.endReason, limitMs: st.limitMs ?? 0 };
+    const next = { running: st.running, paused: st.paused, activeMs: st.activeMs, primaryCount: st.primaryCount, subdivisionCount: st.subdivisionCount, underruns: st.underruns, endReason: st.endReason, limitMs: st.limitMs ?? 0, delayMs: st.outputDelayMs ?? -1 };
     setState(p => (p.running === next.running && p.paused === next.paused && p.endReason === next.endReason && p.limitMs === next.limitMs && Math.floor(p.activeMs / 1000) === Math.floor(next.activeMs / 1000) ? p : next));
   }, []);
 
@@ -240,6 +274,12 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
   };
   useEffect(() => release, []);
   useEffect(() => { if (covered) release(); }, [covered]);
+
+  const nudgeLights = (d: number) => {
+    const next = cleanLightOffset(lightMs + d);
+    setLightMs(next);
+    void (async () => { try { await saveLightOffset(await getDatabase(), next); } catch { setProblem('The light timing could not be saved.'); } })();
+  };
 
   const clear = () => { setProblem(''); setNote(''); setHidden(''); };
 
@@ -423,10 +463,23 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
       </View>
       <Text style={ui.muted}>Reset returns pulse, beat, rhythm, sounds, volume and timer to their defaults. Your presets are kept.</Text>
       {note ? <Text accessibilityLiveRegion="polite" style={ui.text}>{note}</Text> : null}
+      <Action label="Light timing" onPress={() => { setProblem(''); setPanel('lights'); }} />
       <SectionHeading>This session</SectionHeading>
       <Text style={ui.muted}>{`Beats this session: ${state.primaryCount}. Sounds played: ${state.primaryCount + state.subdivisionCount}. Audio underruns: ${state.underruns}.`}</Text>
       <Text style={ui.muted}>Each beat is one trip of the opals: up on one beat, down on the next.</Text>
-      <Text style={ui.muted}>Preview: timing is sample-scheduled; output latency is not yet measured.</Text>
+      <Text style={ui.muted}>{state.delayMs >= 0 ? `Sound delay reported by this phone: ${state.delayMs} ms. The lights allow for it.` : 'This phone has not reported its sound delay yet. Play for a moment first.'}</Text>
+    </>
+  );
+
+  else if (panel === 'lights') leaf = (
+    <>
+      <Text accessibilityLiveRegion="polite" style={ui.text}>{lightMs === 0 ? 'No adjustment' : `${Math.abs(lightMs)} ms ${lightMs > 0 ? 'earlier' : 'later'}`}</Text>
+      <View style={ui.actions}>
+        <Action label="Earlier" a11yLabel="Lights earlier" disabled={lightMs >= LIGHT_MAX_MS} onPress={() => nudgeLights(LIGHT_STEP_MS)} />
+        <Action label="Later" a11yLabel="Lights later" disabled={lightMs <= -LIGHT_MAX_MS} onPress={() => nudgeLights(-LIGHT_STEP_MS)} />
+        <Action label="Clear" a11yLabel="Clear light adjustment" disabled={lightMs === 0} onPress={() => nudgeLights(-lightMs)} />
+        {!state.running ? <Action label="Start" onPress={() => void start()} /> : state.paused ? <Action label="Resume" onPress={resume} /> : null}
+      </View>
     </>
   );
 
@@ -438,7 +491,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
           <Readout box={READOUT.tempo} k={k} size={172} glow label={`Tempo ${settings.bpm} beats per minute`}>{String(settings.bpm).padStart(3, '0')}</Readout>
           <Readout box={READOUT.beat} k={k} size={58} label={settings.beatsPerBar === 0 ? 'No accent' : `Beat ${timeSignature(settings.beatsPerBar)}`}>{timeSignature(settings.beatsPerBar)}</Readout>
           <Readout box={READOUT.rhythm} k={k} size={32} label={`Rhythm ${RHYTHM_LABELS[settings.rhythm]}`}>{RHYTHM_SHORT[settings.rhythm]}</Readout>
-          <LiveGlass k={k} active={playing} activeMs={state.activeMs} settings={settings} />
+          <LiveGlass k={k} active={playing} activeMs={state.activeMs} settings={settings} offsetMs={lightMs} />
           {key('home', 'Back to dashboard', onClose)}
           {key('minus', 'Tempo down 1', () => bump(-1), { onLongPress: () => holdBump(-1), onPressOut: release })}
           {key('pulse', 'Pulse', open('pulse'))}
@@ -466,7 +519,7 @@ export function WiltglassScreen({ onClose, covered = false }: { onClose: () => v
           ) : null}
         </View>
       ) : null}
-      {panel ? <WiltglassPanel title={ABOUT[panel].title} about={ABOUT[panel].about} onClose={() => { setProblem(''); setPanel(null); }}>{leaf}{problemLine}</WiltglassPanel> : null}
+      {panel ? <WiltglassPanel title={ABOUT[panel].title} about={ABOUT[panel].about} seeThrough={panel === 'lights'} onClose={() => { setProblem(''); setPanel(null); }}>{leaf}{problemLine}</WiltglassPanel> : null}
     </View>
   );
 }

@@ -10,6 +10,8 @@ export type EngineState = {
   scheduledPrimary: number; scheduledSubdivision: number; activeMs: number; session: number;
   /** Beats per bar of the beat being heard; `beatsPerBar` is already the next scheduled one. */
   heardBeatsPerBar?: number;
+  /** How far the speaker trails the playback head, as the phone reports it; -1 if it hasn't. */
+  outputDelayMs?: number;
   /** Session timer (playing time); 0 is off. */
   limitMs?: number;
   sampleRate: number; underruns: number; endReason: string;

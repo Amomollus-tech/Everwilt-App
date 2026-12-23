@@ -2,18 +2,45 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beatInBar, clockTenths, neighbour, opalLevel, timeSignature } from '../src/wiltglass/instrument.ts';
+import { beatInBar, clockTenths, litRange, neighbour, OPAL_COUNT, opalsLit, strikeRange, timeSignature } from '../src/wiltglass/instrument.ts';
+import { cleanLightOffset } from '../src/wiltglass/lightTiming.ts';
 import { BUTTONS, fitFrame, FRAME, OPALS, READOUT, type Box } from '../src/wiltglass/layout.ts';
 
-const sweep = (beat: number) => Array.from({ length: 101 }, (_, i) => opalLevel(beat, i / 100));
+/** Animated-style linear interpolation, as the phone does it. */
+const at = (r: { inputRange: number[]; outputRange: number[] }, x: number) => {
+  let i = 1;
+  while (i < r.inputRange.length - 1 && r.inputRange[i]! < x) i++;
+  const [a, b, p, q] = [r.inputRange[i - 1]!, r.inputRange[i]!, r.outputRange[i - 1]!, r.outputRange[i]!];
+  return p + (q - p) * (x - a) / (b - a);
+};
 
-test('each beat is one full trip of the opals, at an end when the beat sounds', () => {
-  assert.equal(opalLevel(-1, 0.5), 0);
-  const up = sweep(0), down = sweep(1);
-  assert.deepEqual([up[0], up[100], down[0], down[100]], [1, 7, 7, 1]);
-  assert.deepEqual([sweep(56), sweep(57)], [up, down]);
-  for (const l of [up, down]) assert.deepEqual([...new Set(l)].sort(), [1, 2, 3, 4, 5, 6, 7]);
-  for (let i = 1; i <= 100; i++) assert.ok(up[i]! >= up[i - 1]! && down[i]! <= down[i - 1]!, `step ${i}`);
+test('each beat is one trip, and the end is reached exactly as the beat sounds, never before', () => {
+  for (const beat of [0, 2, 56]) {
+    assert.deepEqual([0, 0.999, 1, 1.16, 1.17, 1.999].map(x => opalsLit(beat + x)), [1, 6, 7, 7, 6, 2]);
+  }
+  for (let i = 1; i < 1000; i++) assert.ok(opalsLit(i / 1000) >= opalsLit((i - 1) / 1000), `climb ${i}`);
+  for (let i = 1001; i < 2000; i++) assert.ok(opalsLit(i / 1000) <= opalsLit((i - 1) / 1000), `fall ${i}`);
+});
+
+test('the drawn lights match the journey at every tempo, to within a millisecond', () => {
+  const ranges = Array.from({ length: OPAL_COUNT }, (_, h) => litRange(h));
+  for (const r of ranges) for (let i = 1; i < r.inputRange.length; i++) assert.ok(r.inputRange[i]! > r.inputRange[i - 1]!);
+  for (const bpm of [30, 60, 120, 190, 250]) {
+    for (let ms = 1; ms < 120_000 / bpm; ms += 7) {
+      const x = ms * bpm / 60_000;
+      if (Math.abs(x * 6 - Math.round(x * 6)) < 0.01) continue; // on an edge
+      assert.equal(ranges.reduce((n, r) => n + Math.round(at(r, x)), 0), opalsLit(x), `${bpm} BPM, ${ms} ms`);
+    }
+  }
+});
+
+test('the end opal swells on the beat and settles before the next step', () => {
+  assert.ok(at(strikeRange(true), 1) > 1.2 && at(strikeRange(true), 0.99) === 1 && at(strikeRange(true), 1.2) === 1);
+  assert.ok(at(strikeRange(false), 0) > 1.2 && at(strikeRange(false), 0.2) === 1 && at(strikeRange(false), 1.9) === 1);
+});
+
+test('light timing is kept in tens within 200 ms', () => {
+  assert.deepEqual([null, '', 'x', '30', '-14', 999, NaN].map(cleanLightOffset), [0, 0, 0, 30, -10, 200, 0]);
 });
 
 test('beat of the bar, never a running count', () => {

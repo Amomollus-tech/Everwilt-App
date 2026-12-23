@@ -3,16 +3,47 @@ import type { RhythmId } from './timing.ts';
 
 export const OPAL_COUNT = 7;
 /**
- * How many opals are lit, counted from the bottom: 0 when nothing plays, else 1–7. Each beat is one
- * trip: up during one beat, down during the next, at an end exactly when a beat sounds (owner,
- * 2026-12-23). `beat` and `phase` are the engine's playback position, so the light follows what is
- * heard. Steps, not a tween, so it is the same with reduced motion on.
+ * The opals' journey, in beats modulo 2: 0–1 climbs, 1–2 falls, so each beat is one trip (owner,
+ * 2026-12-23). `height` counts from the bottom, 0 to 6. The end opal changes exactly when a beat
+ * sounds: the top one lights at 1, and at 0 (= 2) only the bottom one is left. A window says when an
+ * opal is lit; it steps, never fades, so it is the same with reduced motion on.
  */
-export function opalLevel(beat: number, phase: number): number {
-  if (beat < 0) return 0;
-  const p = Math.min(Math.max(phase, 0), 1);
-  return 1 + Math.round((beat % 2 === 0 ? p : 1 - p) * (OPAL_COUNT - 1));
+export function litWindow(height: number): readonly [on: number, off: number] {
+  return [height / (OPAL_COUNT - 1), Math.min(2, 1 + (OPAL_COUNT - height) / (OPAL_COUNT - 1))];
 }
+
+/** How many opals are lit at a point of the journey (for tests; the screen animates the windows). */
+export function opalsLit(position: number): number {
+  const x = ((position % 2) + 2) % 2;
+  let n = 0;
+  for (let h = 0; h < OPAL_COUNT; h++) { const [on, off] = litWindow(h); if (x >= on && x < off) n++; }
+  return n;
+}
+
+/** Step edges are this wide (in beats): under a millisecond at any tempo. */
+const EDGE = 0.0004;
+
+/** An opal's window as an Animated interpolation over 0–2. */
+export function litRange(height: number): { inputRange: number[]; outputRange: number[] } {
+  const [on, off] = litWindow(height);
+  const inputRange = [0], outputRange = [on === 0 ? 1 : 0];
+  if (on > 0) { inputRange.push(on - EDGE, on); outputRange.push(0, 1); }
+  if (off < 2) { inputRange.push(off - EDGE, off, 2); outputRange.push(1, 0, 0); } else { inputRange.push(2); outputRange.push(1); }
+  return { inputRange, outputRange };
+}
+
+/** The end opals swell for a moment as each beat strikes: the top one at 1, the bottom one at 0. */
+export function strikeRange(top: boolean): { inputRange: number[]; outputRange: number[] } {
+  const swell = 1.3, over = 1 / (OPAL_COUNT - 1);
+  return top
+    ? { inputRange: [0, 1 - EDGE, 1, 1 + over, 2], outputRange: [1, 1, swell, 1, 1] }
+    : { inputRange: [0, over, 2], outputRange: [swell, 1, 1] };
+}
+
+/** Time from asking for a frame to seeing it: about two 60 Hz frames. The lights are run this much ahead. */
+export const DISPLAY_DELAY_MS = 35;
+/** Re-aim the running animation when it strays from the sound by more than this. */
+export const RESYNC_MS = 10;
 
 /** Which beat of the bar is sounding (0 is the accent), or -1. */
 export const beatInBar = (beat: number, beatsPerBar: number) => (beat < 0 || beatsPerBar <= 0 ? -1 : beat % beatsPerBar);
