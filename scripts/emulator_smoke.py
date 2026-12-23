@@ -105,6 +105,38 @@ def scroll_either(max_swipes=12, **kw):
         return scroll_to(max_swipes=max_swipes, up=True, **kw)
 
 
+def row_tops(ns):
+    """Top edge of every labelled node whose label is unique on screen: {(text, desc): top}.
+    A label that changes (a playing time, a progress readout) just drops out of the
+    comparison, so animated content can't make a still page look like it is moving (G40 #1)."""
+    tops, dup = {}, set()
+    for n in ns:
+        key = (n.get("text") or "", n.get("content-desc") or "")
+        if key == ("", ""):
+            continue
+        m = re.findall(r"\d+", n.get("bounds") or "")
+        if len(m) != 4:
+            continue
+        if key in tops:
+            dup.add(key)
+        tops[key] = int(m[1])
+    for key in dup:
+        del tops[key]
+    return tops
+
+
+def list_moved(prev, cur, live=2):
+    """True if the page scrolled between two row_tops() snapshots: a label shared by both
+    changed its top edge, or more than `live` labels are new (rows scrolled in; the fixed
+    header and tab bar stay shared and unmoved, so a whole screen going by shows up here).
+    Up to `live` new labels are taken as changing readouts on a still page. A node that only
+    changes width (a progress bar) keeps its top, so it doesn't count either."""
+    common = prev.keys() & cur.keys()
+    if any(prev[k] != cur[k] for k in common):
+        return True
+    return len(cur.keys() - prev.keys()) > live
+
+
 def fling_to(up=False, burst=4, max_bursts=15, **kw):
     """Travel a long list fast (G39): bursts of quick flings with a single dump per burst
     instead of a dump per swipe (a dump of ~100 rows is what made seed_paging take 16 minutes).
@@ -118,8 +150,8 @@ def fling_to(up=False, burst=4, max_bursts=15, **kw):
         ns = nodes()
         if find(ns, **kw) is not None:
             break
-        seen = [(n.get("text"), n.get("content-desc"), n.get("bounds")) for n in ns]
-        if seen == prev:
+        seen = row_tops(ns)
+        if prev is not None and not list_moved(prev, seen):
             ended = True  # nothing moved: the end (or top) of the page, so a burst overshot
             break
         prev = seen
