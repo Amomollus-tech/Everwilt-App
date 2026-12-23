@@ -35,6 +35,8 @@ class BeatScheduler(val sampleRate: Int, bpm: Double, beatsPerBar: Int, pattern:
      * gap differ; the engine also ends each sound at the next onset. Marks: 0.
      */
     val gap: Double = 0.0,
+    /** Beats per bar in force for this event's cycle, so a display can match the accent being heard. */
+    val beatsPerBar: Int = 0,
   )
 
   init { validate(bpm, beatsPerBar, pattern, cycleBeats) }
@@ -106,14 +108,14 @@ class BeatScheduler(val sampleRate: Int, bpm: Double, beatsPerBar: Int, pattern:
     val out = ArrayList<Event>(cycleBeats + pattern.size)
     for (k in 0 until cycleBeats) {
       val beat = cycleBeatBase + k
-      out.add(Event((cycleStart + k * len).roundToLong(), beat, Kind.MARK, primary = true, accent = isGroupStart(beat), beatLength = len))
+      out.add(Event((cycleStart + k * len).roundToLong(), beat, Kind.MARK, primary = true, accent = isGroupStart(beat), beatLength = len, beatsPerBar = beatsPerBar))
     }
     for ((i, o) in pattern.withIndex()) {
       val whole = floor(o)
       val onBeat = o == whole
       val beat = cycleBeatBase + whole.toLong()
       val nextOffset = if (i + 1 < pattern.size) pattern[i + 1] else cycleBeats + pattern[0]
-      out.add(Event((cycleStart + o * len).roundToLong(), beat, Kind.ONSET, primary = onBeat, accent = onBeat && isGroupStart(beat), beatLength = len, gap = (nextOffset - o) * len))
+      out.add(Event((cycleStart + o * len).roundToLong(), beat, Kind.ONSET, primary = onBeat, accent = onBeat && isGroupStart(beat), beatLength = len, gap = (nextOffset - o) * len, beatsPerBar = beatsPerBar))
     }
     // Frame order; at equal frames the silent mark comes before the onset.
     out.sortWith(compareBy<Event>({ it.frame }, { it.kind.ordinal }))
@@ -138,10 +140,11 @@ class BeatScheduler(val sampleRate: Int, bpm: Double, beatsPerBar: Int, pattern:
   companion object {
     const val MIN_BPM = 30.0
     const val MAX_BPM = 250.0
+    const val MAX_BEATS = 9
 
     fun validate(bpm: Double, beatsPerBar: Int, pattern: DoubleArray, cycleBeats: Int = 1) {
       require(bpm.isFinite() && bpm in MIN_BPM..MAX_BPM) { "bpm out of range" }
-      require(beatsPerBar in 0..8) { "beatsPerBar out of range" }
+      require(beatsPerBar in 0..MAX_BEATS) { "beatsPerBar out of range" }
       require(cycleBeats == 1 || cycleBeats == 2) { "cycle length" }
       require(beatsPerBar % cycleBeats == 0) { "beats incompatible with a ${cycleBeats}-beat rhythm" }
       require(pattern.isNotEmpty() && pattern.size <= 12) { "pattern size" }

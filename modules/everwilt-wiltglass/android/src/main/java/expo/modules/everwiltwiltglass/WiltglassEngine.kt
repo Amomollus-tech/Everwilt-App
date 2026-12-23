@@ -85,11 +85,14 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
   private val beatFrame = LongArray(ring)
   private val beatNumber = LongArray(ring)
   private val beatLen = DoubleArray(ring)
+  private val beatBars = IntArray(ring)
   private var beatsRecorded = 0L
 
   private var audiblePrimary = 0L
   private var audibleSubdivision = 0L
   private var activeMsBefore = 0L
+  /** Session timer: playing time after which the instrument stops itself; 0 is off. Kept until changed. */
+  private var limitMs = 0L
   private var lastEndReason = "none"
 
   // ---- control -------------------------------------------------------------
@@ -262,7 +265,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
             val e = next!!
             if (e.kind == BeatScheduler.Kind.MARK) {
               val i = (beatsRecorded % ring).toInt()
-              beatFrame[i] = e.frame; beatNumber[i] = e.beat; beatLen[i] = e.beatLength
+              beatFrame[i] = e.frame; beatNumber[i] = e.beat; beatLen[i] = e.beatLength; beatBars[i] = e.beatsPerBar
               beatsRecorded++
             } else {
               val role = if (e.accent) Voices.Role.ACCENT else if (e.primary) Voices.Role.BEAT else Voices.Role.SUB
@@ -310,6 +313,9 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
           current === s
         }
         if (!stillCurrent) break@outer
+        // Checked here, not in JS, so the timer also works with the screen off.
+        val timeUp = synchronized(lock) { limitMs > 0 && activeMsBefore + SystemClock.elapsedRealtime() - s.startedAt >= limitMs }
+        if (timeUp) { Log.i(TAG, "session ${s.gen} timer done"); fail(s, "timer-done"); break@outer }
         // Some outputs (e.g. emulator null sinks) accept data faster than real
         // time; never run more than maxAhead frames ahead of actual playback.
         var head = headOf(s, t)
@@ -445,6 +451,12 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     t.release()
   }
 
+  /** Session timer in milliseconds of playing time (pauses don't count); 0 turns it off. */
+  fun setLimit(ms: Long) = synchronized(lock) {
+    require(ms in 0..MAX_LIMIT_MS) { "timer out of range" }
+    limitMs = ms
+  }
+
   fun setVolume(v: Float) {
     val t = synchronized(lock) { volume = v.coerceIn(0f, 1f); current?.track }
     try { t?.setVolume(volume) } catch (_: IllegalStateException) {}
@@ -459,12 +471,14 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
       val live = current === s && s != null
       var beat = -1L
       var phase = 0.0
+      var heardBars = sch?.beatsPerBar ?: 0
       if (live) {
         val n = minOf(beatsRecorded, ring.toLong()).toInt()
         for (k in 0 until n) {
           val i = ((beatsRecorded - 1 - k) % ring).toInt()
           if (beatFrame[i] <= head) {
             beat = beatNumber[i]
+            heardBars = beatBars[i]
             phase = ((head - beatFrame[i]) / beatLen[i]).coerceIn(0.0, 0.999)
             break
           }
@@ -476,6 +490,8 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
         "paused" to paused,
         "bpm" to sch?.bpm,
         "beatsPerBar" to sch?.beatsPerBar,
+        "heardBeatsPerBar" to heardBars,
+        "limitMs" to limitMs,
         "tone" to tone,
         "accentTone" to accentTone,
         "accentLevel" to accentLevel,
@@ -564,6 +580,7 @@ class WiltglassEngine(private val audioManager: AudioManager?, private val sampl
     /** Fade (samples, 2 ms at 48 kHz) when a sound is cut short by the next onset. */
     const val CHOKE = 96
     const val ACCENT_MIN = 0.1
+    const val MAX_LIMIT_MS = 180 * 60_000L
     const val TAG = "EverwiltWiltglass"
   }
 }

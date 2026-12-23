@@ -17,8 +17,8 @@ test('the C6 catalogue drives the engine: eight patterns, offsets inside their c
 });
 
 test('quarter triplet pairs only with even beats, with a readable reason', () => {
-  for (let b = 0; b <= 8; b++) assert.equal(incompatibility('R7', b) === null, b % 2 === 0, `beats ${b}`);
-  for (let b = 0; b <= 8; b++) assert.equal(incompatibility('R3', b), null);
+  for (let b = 0; b <= 9; b++) assert.equal(incompatibility('R7', b) === null, b % 2 === 0, `beats ${b}`);
+  for (let b = 0; b <= 9; b++) assert.equal(incompatibility('R3', b), null);
   assert.match(incompatibility('R7', 3)!, /0, 2, 4, 6 or 8/);
   assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, rhythm: 'R7', beatsPerBar: 3 }), /incompatible/);
 });
@@ -54,7 +54,7 @@ test('trace sweeps out and back, landing on the ends at each beat', () => {
 
 test('settings validation rejects anything outside the instrument range', () => {
   assert.deepEqual(validateSettings(DEFAULT_SETTINGS), DEFAULT_SETTINGS);
-  for (const bad of [{ ...DEFAULT_SETTINGS, bpm: 251 }, { ...DEFAULT_SETTINGS, bpm: 120.5 }, { ...DEFAULT_SETTINGS, beatsPerBar: 9 }, { ...DEFAULT_SETTINGS, tone: 'gong' }, { ...DEFAULT_SETTINGS, rhythm: 'waltz' }, { ...DEFAULT_SETTINGS, volume: 2 }, null]) {
+  for (const bad of [{ ...DEFAULT_SETTINGS, bpm: 251 }, { ...DEFAULT_SETTINGS, bpm: 120.5 }, { ...DEFAULT_SETTINGS, beatsPerBar: 10 }, { ...DEFAULT_SETTINGS, tone: 'gong' }, { ...DEFAULT_SETTINGS, rhythm: 'waltz' }, { ...DEFAULT_SETTINGS, volume: 2 }, null]) {
     assert.throws(() => validateSettings(bad));
   }
 });

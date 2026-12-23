@@ -41,10 +41,10 @@ test('rhythm catalogue has exactly eight patterns with the C6 offsets', () => {
 });
 
 test('R7 is incompatible with odd beat counts; others accept 0–8', () => {
-  for (const b of [1, 3, 5, 7]) assert.equal(isCompatible('R7', b), false);
+  for (const b of [1, 3, 5, 7, 9]) assert.equal(isCompatible('R7', b), false);
   for (const b of [0, 2, 4, 6, 8]) assert.equal(isCompatible('R7', b), true);
   for (const id of ['R0', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6'] as const) {
-    for (let b = 0; b <= 8; b++) assert.equal(isCompatible(id, b), true);
+    for (let b = 0; b <= 9; b++) assert.equal(isCompatible(id, b), true);
   }
   assert.throws(() => rhythmById('R9' as RhythmId));
 });

@@ -7,6 +7,8 @@ import { isCompatible, RHYTHMS as CATALOGUE, rhythmById, TEMPO_MAX, TEMPO_MIN, t
 
 export const MIN_BPM = TEMPO_MIN;
 export const MAX_BPM = TEMPO_MAX;
+/** Beats per bar: 0 (no accent) to 9 (the approved design's 9/8). */
+export const MAX_BEATS = 9;
 /** C16-H sound set (owner-approved): ten synthesized voices. Stable ids are what's stored. */
 export const TONES = ['click', 'woodblock', 'beep', 'bell', 'chime', 'tick', 'percussion', 'brass', 'heartbeat', 'thump'] as const;
 export type Tone = (typeof TONES)[number];
@@ -79,7 +81,7 @@ export function validateSettings(s: unknown): InstrumentSettings {
   const o = s as Record<string, unknown>;
   const bpm = o.bpm, bpb = o.beatsPerBar, vol = o.volume;
   if (typeof bpm !== 'number' || !Number.isInteger(bpm) || bpm < MIN_BPM || bpm > MAX_BPM) throw new Error('Invalid tempo');
-  if (typeof bpb !== 'number' || !Number.isInteger(bpb) || bpb < 0 || bpb > 8) throw new Error('Invalid beat');
+  if (typeof bpb !== 'number' || !Number.isInteger(bpb) || bpb < 0 || bpb > MAX_BEATS) throw new Error('Invalid beat');
   if (typeof vol !== 'number' || !(vol >= 0 && vol <= 1)) throw new Error('Invalid volume');
   if (!CATALOGUE.some(r => r.id === o.rhythm)) throw new Error('Invalid rhythm');
   const rhythm = o.rhythm as RhythmId;
@@ -142,34 +144,4 @@ export function formatElapsed(ms: number): string {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const p = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
-}
-
-export type BeatView = {
-  /** Pearls to draw: one per beat in the bar (one when there are no bars). */
-  pearls: number;
-  /** Lit pearl, or -1 when nothing is playing (or a lone pearl between flashes). */
-  lit: number;
-  /** True when the pearl at index 0 is the bar's accent (beats per bar > 0). */
-  accented: boolean;
-  /** Sounding onsets inside the current beat, and which one was heard last (-1 if none yet). */
-  subs: number;
-  sub: number;
-};
-
-/**
- * C16 fix: the timing indicator follows the engine's audible beat (head position), not a sweep.
- * Pearl = beat in the bar (beat 0 of a bar is the accent, as the engine counts it); dots = the
- * rhythm's onsets inside this beat, the last one heard lit. Pure, so it's unit-tested.
- */
-export function beatView(beat: number, phase: number, beatsPerBar: number, offsets: readonly number[], cycleBeats: number): BeatView {
-  const bars = beatsPerBar > 0;
-  const pearls = bars ? beatsPerBar : 1;
-  if (beat < 0) return { pearls, lit: -1, accented: bars, subs: 0, sub: -1 };
-  const p = Math.min(Math.max(phase, 0), 0.999999);
-  const lit = bars ? beat % beatsPerBar : p < 0.5 ? 0 : -1;
-  const at = beat % Math.max(1, cycleBeats);
-  const local = offsets.filter(o => Math.floor(o + 1e-9) === at).map(o => o - at).sort((a, b) => a - b);
-  let sub = -1;
-  local.forEach((o, i) => { if (o <= p + 1e-9) sub = i; });
-  return { pearls, lit, accented: bars, subs: local.length, sub };
 }

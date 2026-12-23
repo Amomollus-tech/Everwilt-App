@@ -154,7 +154,7 @@ class BeatSchedulerTest {
 
   // DM04
   @Test fun quarterTripletRejectsOddBeats() {
-    for (b in 0..8) {
+    for (b in 0..9) {
       val ok = try { BeatScheduler.validate(120.0, b, doubleArrayOf(0.0, 2 * third, 4 * third), 2); true } catch (_: IllegalArgumentException) { false }
       assertEquals("beats=$b", b % 2 == 0, ok)
     }
@@ -164,8 +164,25 @@ class BeatSchedulerTest {
   @Test(expected = IllegalArgumentException::class) fun rejectsTooFast() { BeatScheduler(sr, 250.1, 4, doubleArrayOf(0.0)) }
   @Test(expected = IllegalArgumentException::class) fun rejectsOffsetBeyondCycle() { BeatScheduler(sr, 120.0, 4, doubleArrayOf(0.0, 1.0)) }
   @Test(expected = IllegalArgumentException::class) fun rejectsUnorderedPattern() { BeatScheduler(sr, 120.0, 4, doubleArrayOf(0.0, 0.5, 0.5)) }
-  @Test(expected = IllegalArgumentException::class) fun rejectsBeatsPerBarOver8() { BeatScheduler(sr, 120.0, 9, doubleArrayOf(0.0)) }
+  @Test(expected = IllegalArgumentException::class) fun rejectsBeatsPerBarOver9() { BeatScheduler(sr, 120.0, 10, doubleArrayOf(0.0)) }
   @Test(expected = IllegalArgumentException::class) fun rejectsCycleOf3() { BeatScheduler(sr, 120.0, 6, doubleArrayOf(0.0), 3) }
+
+  @Test fun nineBeatsAccentEveryNinth() {
+    val s = BeatScheduler(sr, 120.0, 9, doubleArrayOf(0.0))
+    assertEquals(listOf(0L, 9L, 18L), marks(s, 19).filter { it.accent }.map { it.beat })
+  }
+
+  // The display must follow the bar being heard, not one already scheduled.
+  @Test fun eventsCarryTheBeatsPerBarOfTheirOwnCycle() {
+    val s = BeatScheduler(sr, 120.0, 4, doubleArrayOf(0.0))
+    val m0 = s.next()
+    s.setBeatsPerBar(3)
+    s.next() // beat 0's onset
+    val m1 = s.next()
+    assertEquals(3, s.beatsPerBar)
+    assertEquals(4, m0.beatsPerBar)
+    assertEquals(3, m1.beatsPerBar)
+  }
 
   // C16-H: every onset knows the time to the next onset of its rhythm (heartbeat fitting).
   @Test fun onsetGapsMatchTheFollowingOnset() {

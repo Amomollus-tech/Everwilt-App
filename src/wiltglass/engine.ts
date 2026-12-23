@@ -8,6 +8,10 @@ export type EngineState = {
   /** Onsets the playback head has passed (heard), not merely scheduled. */
   primaryCount: number; subdivisionCount: number;
   scheduledPrimary: number; scheduledSubdivision: number; activeMs: number; session: number;
+  /** Beats per bar of the beat being heard; `beatsPerBar` is already the next scheduled one. */
+  heardBeatsPerBar?: number;
+  /** Session timer (playing time); 0 is off. */
+  limitMs?: number;
   sampleRate: number; underruns: number; endReason: string;
   /** Practice mode: mixing over music with no audio focus. */
   mix?: boolean;
@@ -24,6 +28,8 @@ type Native = {
   setAccent(t: string, level: number): void;
   /** Plays one sound once while stopped; false (nothing played) while running or paused. Throws 'audio-unavailable'. */
   preview(t: string, accent: boolean, level: number, volume: number): boolean;
+  /** Stops the instrument by itself after this much playing time; 0 turns it off. Works with the screen off. */
+  setLimit(ms: number): void;
   /** Switches practice mode; a running session restarts on a fresh beat. */
   setMix(v: boolean): void;
   /** Practice mode: pause the click because the music lost the audio (only 'music-focus-lost'). */

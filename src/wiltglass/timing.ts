@@ -45,13 +45,13 @@ export type RhythmPattern = {
 };
 
 export const RHYTHMS: readonly RhythmPattern[] = [
-  { id: 'R0', label: 'quarter', grid: 1, offsets: [0], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { id: 'R1', label: 'eighths', grid: 2, offsets: [0, 0.5], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { id: 'R2', label: 'offbeat', grid: 2, offsets: [0.5], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { id: 'R3', label: 'eighthTriplet', grid: 3, offsets: [0, 1 / 3, 2 / 3], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { id: 'R4', label: 'tripletOmitMiddle', grid: 3, offsets: [0, 2 / 3], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { id: 'R5', label: 'sixteenths', grid: 4, offsets: [0, 0.25, 0.5, 0.75], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { id: 'R6', label: 'sixteenthOmitMiddle', grid: 4, offsets: [0, 0.75], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { id: 'R0', label: 'quarter', grid: 1, offsets: [0], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'R1', label: 'eighths', grid: 2, offsets: [0, 0.5], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'R2', label: 'offbeat', grid: 2, offsets: [0.5], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'R3', label: 'eighthTriplet', grid: 3, offsets: [0, 1 / 3, 2 / 3], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'R4', label: 'tripletOmitMiddle', grid: 3, offsets: [0, 2 / 3], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'R5', label: 'sixteenths', grid: 4, offsets: [0, 0.25, 0.5, 0.75], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'R6', label: 'sixteenthOmitMiddle', grid: 4, offsets: [0, 0.75], cycleBeats: 1, allowedBeats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
   { id: 'R7', label: 'quarterTriplet', grid: 3, offsets: [0, 2 / 3, 4 / 3], cycleBeats: 2, allowedBeats: [0, 2, 4, 6, 8] },
 ] as const;
 

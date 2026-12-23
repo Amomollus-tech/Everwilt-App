@@ -44,6 +44,7 @@ class EverwiltWiltglassModule : Module() {
     Function("setAccent") { t: String, level: Double -> engine().setAccent(t, level) }
     Function("preview") { t: String, accent: Boolean, level: Double, volume: Double -> engine().preview(t, accent, level, volume.toFloat()) }
     Function("setVolume") { v: Double -> engine().setVolume(v.toFloat()) }
+    Function("setLimit") { ms: Double -> engine().setLimit(ms.toLong()) }
     Function("setMix") { v: Boolean -> engine().setMix(v) }
     Function("pauseFor") { reason: String -> engine?.pauseFor(reason) ?: Unit }
     Function("getState") { engine().state() }
