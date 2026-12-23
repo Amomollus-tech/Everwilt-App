@@ -520,16 +520,24 @@ def open_seed():
 
 
 def seed_media():
-    """Blighted Seed (C11 slices 1-4, G15/G16/G18) through the real Library screen."""
-    import struct, tempfile, wave
-    step("seed: synthetic 30 s tone in Music; add the folder from Library -> Blighted Seed")
-    tmp = os.path.join(tempfile.mkdtemp(), "tone.wav")
-    with wave.open(tmp, "wb") as w:  # 30 s square-ish tone at 8 kHz, synthetic
+    """Blighted Seed (C11 slices 1-4, G15/G16/G18, G33 Show more) through the real Library screen."""
+    import struct, tempfile, wave, shutil
+    step("seed: synthetic tone + 104 tiny WAVs in Music; add the folder from Library -> Blighted Seed")
+    d = tempfile.mkdtemp()
+    # Main 30 s tone
+    tone = os.path.join(d, "tone.wav")
+    with wave.open(tone, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
         w.writeframes(b"".join(struct.pack("<h", 3000 if (i // 9) % 2 else -3000) for i in range(240000)))
+    # 104 tiny WAVs named to sort after tone.wav (z001.wav .. z104.wav)
+    tiny_frames = b"".join(struct.pack("<h", 1000 if i % 2 else -1000) for i in range(80))  # ~10 ms
+    for i in range(1, 105):
+        p = os.path.join(d, f"z{i:03d}.wav")
+        with wave.open(p, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(tiny_frames)
     adb("shell", "mkdir", "-p", "/sdcard/Music/EverwiltTest")
-    adb("push", tmp, "/sdcard/Music/EverwiltTest/tone.wav")
-    adb("push", tmp, "/sdcard/Music/EverwiltTest/tone2.wav")  # a second synthetic file to discover
+    adb("push", d, "/sdcard/Music/EverwiltTest")  # push all 105
     open_seed()
     wait_for(text="No media yet", timeout=20)
     tap(next_node_with_desc_prefix("Add folder to Blighted Seed", swipes=4))
@@ -537,14 +545,34 @@ def seed_media():
     tap(use)
     _, allow = wait_any([{"itext": "Allow"}], timeout=30)
     tap(allow)
-    print("  ", wait_for(prefix="2 added", timeout=30).get("text"))
+    print("  ", wait_for(prefix="105 added", timeout=45).get("text"))
 
-    step("collection (C16-A): choose the starting collection; the other file stays locked")
-    tap(next_node_with_desc_prefix("Include tone.wav", swipes=6))
+    step("collection (C16-A + G33): Select all to start with 105; paging and Show more")
+    tap(wait_for(text="Select all", timeout=20))
     tap(next_node_with_desc_prefix("Start my collection", swipes=6))
     tap(wait_for(desc="Confirm start collection"))
-    scroll_to(text="Your collection starts with 1 entry.", up=True, max_swipes=8)
+    scroll_to(text="Your collection starts with 105 entries.", up=True, max_swipes=8)
     next_node_with_desc_prefix("Play tone.wav", swipes=8)
+    # G33: paging fixture
+    t0 = time.time()
+    scroll_to(text="Showing 100 of 105.", up=True, max_swipes=10)
+    tap(next_node_with_desc_prefix("Show more", swipes=6))
+    scroll_to(text="Showing 105 of 105.", up=True, max_swipes=10)
+    print(f"  Show more dump time: {time.time()-t0:.1f}s")
+    # Search resets the page
+    type_into("Search your collection", "tone")
+    scroll_to(text="Showing 1 of 1.", up=True, max_swipes=6)  # only tone.wav matches "tone"? wait z don't
+    # Actually z* don't contain "tone", so 1 match
+    tap(next_node_with_desc_prefix("Clear search", swipes=6))
+    scroll_to(text="Showing 100 of 105.", up=True, max_swipes=8)
+    print("  search reset the page")
+
+    # Now push tone2 later so it starts locked
+    tone2 = os.path.join(d, "tone2.wav")
+    shutil.copy(tone, tone2)
+    adb("push", tone2, "/sdcard/Music/EverwiltTest/tone2.wav")
+    tap(next_node_with_desc_prefix("Rescan ", swipes=6))
+    print("  ", scroll_to(prefix="1 added", up=True, max_swipes=8).get("text"))
     if any((n.get("content-desc") or "").startswith("Play tone2.wav") for n in nodes()):
         raise AssertionError("A locked entry is playable")
 
@@ -566,15 +594,15 @@ def seed_media():
     step("search (D-SEED-BROWSE-1): a match narrows the folder, no match says so, Clear resets")
     type_into("Search your collection", "TONE2")  # case-insensitive
     scroll_to(text="1 match in your collection.", up=True, max_swipes=8)
-    scroll_to(text="1 of 2 in your collection match", max_swipes=8)
+    scroll_to(text="1 of 106 in your collection match", max_swipes=8)
     next_node_with_desc_prefix("Play tone2.wav", swipes=8)
     if any((n.get("content-desc") or "").startswith("Play tone.wav") for n in nodes()):
         raise AssertionError("Search showed an entry that does not match")
     type_into("Search your collection", "zzqq")
     scroll_to(text="No matches in your collection.", up=True, max_swipes=8)
-    scroll_to(text="0 of 2 in your collection match", max_swipes=8)
+    scroll_to(text="0 of 106 in your collection match", max_swipes=8)
     tap(next_node_with_desc_prefix("Clear search", swipes=8))
-    scroll_to(text="2 in your collection", max_swipes=8)
+    scroll_to(text="106 in your collection", max_swipes=8)
     next_node_with_desc_prefix("Play tone.wav", swipes=8)
 
     step("seed: folder access and the entry survive force-stop and relaunch")
@@ -692,7 +720,7 @@ def seed_media():
     # The collection cards (C16) push the summary above the fold: wait for the folder to be
     # connected again, then scroll up to the result line.
     wait_for(desc="Disconnect Music", timeout=30)
-    print("  ", scroll_to(prefix="0 added, 2 reconnected", up=True, max_swipes=10).get("text"))
+    print("  ", scroll_to(prefix="0 added, 106 reconnected", up=True, max_swipes=10).get("text"))
 
     step("seed: remove the folder from the library (files untouched)")
     tap(next_node_with_desc_prefix("Remove folder ", swipes=6))
