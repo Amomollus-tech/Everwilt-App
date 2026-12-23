@@ -55,3 +55,12 @@ export function matchSummary(total: number): string {
   const n = Number.isInteger(total) && total > 0 ? total : 0;
   return n === 0 ? 'No matches in your collection.' : `${n} match${n === 1 ? '' : 'es'} in your collection.`;
 }
+
+/**
+ * The count line to show while a debounced count settles (C22 #4): the settled line only when it
+ * is the current one, so a previous search's count ("No matches" while rows match, or the
+ * opposite) is never on screen; otherwise nothing until typing pauses.
+ */
+export function settledSummary(settled: string, current: string): string {
+  return settled === current ? current : '';
+}

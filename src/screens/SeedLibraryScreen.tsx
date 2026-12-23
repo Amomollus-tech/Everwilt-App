@@ -5,7 +5,7 @@ import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type RepeatMode, type SeedPlayerState } from '../seed/seed';
 import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, renamePlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
 import { PlaylistsCard } from './SeedPlaylists';
-import { ANNOUNCE_DELAY_MS, filterByQuery, matchSummary, MAX_QUERY_CHARS, nextLimit, queryTerms, shownCount } from '../seed/browse';
+import { ANNOUNCE_DELAY_MS, filterByQuery, matchSummary, MAX_QUERY_CHARS, nextLimit, queryTerms, settledSummary, shownCount } from '../seed/browse';
 import { useDebounced } from '../ui/useDebounced';
 import { clearSeedSession, seedSession } from '../seed/session';
 import { archiveEntry, chooseFromOffer, collectionState, completeSetup, drawOffer, listArchived, listCollection, restoreEntry, setupCandidates, type CollectionEntry, type CollectionState } from '../seed/collection';
@@ -234,8 +234,15 @@ export function SeedLibraryScreen() {
 
   const searching = queryTerms(query).length > 0;
   const matchTotal = searching ? filterByQuery(collection, query).length : collection.length;
-  // G32: the count is shown and announced once typing pauses, so TalkBack doesn't repeat it per keystroke.
-  const summary = useDebounced(searching ? matchSummary(matchTotal) : '', ANNOUNCE_DELAY_MS);
+  // G32: the count line settles once typing pauses, so TalkBack doesn't repeat it per keystroke.
+  // C22 #4: while it settles the line is hidden rather than showing the previous search's count.
+  const current = searching ? matchSummary(matchTotal) : '';
+  const settled = useDebounced(current, ANNOUNCE_DELAY_MS);
+  const summary = settledSummary(settled, current);
+  // C22 #4: if the last collection entry goes (archive, removal), drop the hidden query so it
+  // doesn't silently filter the list when entries come back.
+  const emptyCollection = collection.length === 0;
+  useEffect(() => { if (emptyCollection) { setQuery(''); setLimits({}); } }, [emptyCollection]);
 
   if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
   if (sources === null) return <Text accessibilityLiveRegion="polite" style={ui.muted}>{problem || 'Loading your media library…'}</Text>;
@@ -337,6 +344,21 @@ export function SeedLibraryScreen() {
           </View>
         </Card>
       ) : null}
+      {sources.length > 0 && cstate?.setupDone && collection.length > 0 ? (
+        // C22 #1: search sits right below Now playing, above Discovery and Playlists, so it is
+        // reachable without scrolling past them. It filters only the folder lists below.
+        <Card>
+          <SectionHeading plain>Your collection</SectionHeading>
+          <Text style={ui.muted}>Searches the titles in your collection.</Text>
+          <TextInput
+            value={query} onChangeText={q => { setQuery(q); setLimits({}); }} maxLength={MAX_QUERY_CHARS} placeholder="Search your collection"
+            placeholderTextColor={colors.placeholder} accessibilityLabel="Search your collection" style={searchStyle}
+            autoCorrect={false} autoCapitalize="none" returnKeyType="search"
+          />
+          {searching && summary ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{summary}</Text> : null}
+          {query !== '' ? <Action label="Clear search" disabled={busy} onPress={() => { setQuery(''); setLimits({}); }} /> : null}
+        </Card>
+      ) : null}
       {sources.length > 0 && cstate && !cstate.setupDone ? (
         <Card ornate>
           <SectionHeading>Choose your starting collection</SectionHeading>
@@ -393,21 +415,6 @@ export function SeedLibraryScreen() {
           <EmptyEmblem />
           <SectionHeading>No media yet</SectionHeading>
           <Text style={ui.muted}>Add a folder of music or videos. Everwilt only reads it; your files are never changed, moved or copied.</Text>
-        </Card>
-      ) : null}
-      {sources.length > 0 && collection.length > 0 ? (
-        <Card>
-          <TextInput
-            value={query} onChangeText={q => { setQuery(q); setLimits({}); }} maxLength={MAX_QUERY_CHARS} placeholder="Search your collection"
-            placeholderTextColor={colors.placeholder} accessibilityLabel="Search your collection" style={searchStyle}
-            autoCorrect={false} autoCapitalize="none" returnKeyType="search"
-          />
-          {searching ? (
-            <>
-              {summary ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{summary}</Text> : null}
-              <Action label="Clear search" disabled={busy} onPress={() => { setQuery(''); setLimits({}); }} />
-            </>
-          ) : null}
         </Card>
       ) : null}
       {sources.length === 0 ? null : sources.map(s => {
