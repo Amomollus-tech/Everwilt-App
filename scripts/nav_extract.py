@@ -21,11 +21,18 @@ foxing stains become transparent), highlights lighter than the paper kept fully 
 C page laid out at its real scale (stretched across a 412 dp page, repeated down it) instead of
 the tile squeezed into a square.
 
-G38: optional per-master crop boxes (from docs/nav-extract/placeholder-crops.json or CLI).
-Crop is applied to the master before extraction; 40 px edge fade is applied to the crop.
-Placeholders until C23 provides real boxes. Run from the repo root: python3 scripts/nav_extract.py
+G38 (Grok): optional per-master crop boxes [x, y, w, h] in master pixels. The crop is applied
+to the master before extraction, and the 40 px edge fade to the crop. Lead review fixes: crops
+are opt-in (--crops FILE; a plain run stays uncropped, so the committed review renders don't
+change), every box is validated (whole numbers, square, inside the 1536 px master, known
+master names) and a bad file is an error rather than a warning, and cropped renders are written
+as <stem>-crop-<size>.png so they never overwrite the uncropped ones.
+docs/nav-extract/placeholder-crops.json holds placeholder boxes only, until C23 supplies real ones.
+
+Run from the repo root: python3 scripts/nav_extract.py [--crops docs/nav-extract/placeholder-crops.json]
 """
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -37,7 +44,6 @@ from PIL import Image, ImageFilter
 MASTERS_DIR = Path("assets/everwilt/navigation/masters")
 PAPER_PATH = Path("assets/everwilt/interior/paper@3x.png")
 OUT_DIR = Path("docs/nav-extract")
-CROPS_PATH = Path("docs/nav-extract/placeholder-crops.json")
 
 MASTERS = [
     "home-bound-heart.webp",
@@ -54,15 +60,28 @@ SCALES = {
 }
 
 
-def load_crops() -> dict:
-    """Load optional crop boxes [x, y, w, h] keyed by master filename. Placeholders if present."""
-    if not CROPS_PATH.exists():
-        return {}
-    try:
-        return json.loads(CROPS_PATH.read_text())
-    except Exception as e:
-        print(f"Warning: could not load crops: {e}")
-        return {}
+def load_crops(path: Path) -> dict:
+    """
+    Load crop boxes [x, y, w, h] keyed by master filename. Raises ValueError on anything wrong,
+    so a mistyped box can never quietly produce a different review image.
+    """
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected an object keyed by master filename")
+    crops = {}
+    for name, box in data.items():
+        if name not in MASTERS:
+            raise ValueError(f"{path}: unknown master {name!r}")
+        if not (isinstance(box, list) and len(box) == 4
+                and all(isinstance(v, int) and not isinstance(v, bool) for v in box)):
+            raise ValueError(f"{path}: {name}: box must be four whole numbers [x, y, w, h]")
+        x, y, w, h = box
+        if w != h:
+            raise ValueError(f"{path}: {name}: box must be square (w {w} != h {h}); renders are square")
+        if x < 0 or y < 0 or w < 1:
+            raise ValueError(f"{path}: {name}: box must start inside the master and be non-empty")
+        crops[name] = (x, y, w, h)
+    return crops
 
 
 def estimate_paper_color(arr: np.ndarray) -> np.ndarray:
@@ -114,15 +133,12 @@ def local_paper(arr: np.ndarray, global_paper: np.ndarray, work: int = 192, radi
     return np.asarray(big).astype(np.float32)
 
 
-def extract_layers(master_path: Path, crop_box: list | None = None):
+def extract_layers(master_path: Path, crop_box: tuple[int, int, int, int] | None = None):
     im = Image.open(master_path).convert("RGB")
-    if crop_box and len(crop_box) == 4:
+    if crop_box is not None:
         x, y, cw, ch = crop_box
-        # Clamp to image bounds
-        x = max(0, min(x, im.width - 1))
-        y = max(0, min(y, im.height - 1))
-        cw = max(1, min(cw, im.width - x))
-        ch = max(1, min(ch, im.height - y))
+        if x + cw > im.width or y + ch > im.height:
+            raise ValueError(f"{master_path.name}: box {crop_box} runs outside the {im.width}x{im.height} master")
         im = im.crop((x, y, x + cw, y + ch))
         print(f"  cropped to {cw}x{ch} at ({x},{y})")
     arr = np.array(im).astype(np.float32)
@@ -191,11 +207,15 @@ def composite_on_paper(colour: Image.Image, alpha: Image.Image, paper: Image.Ima
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
+    ap.add_argument("--crops", type=Path, help="JSON of square crop boxes [x, y, w, h] per master")
+    args = ap.parse_args()
+    crops = load_crops(args.crops) if args.crops else {}
+    if args.crops:
+        print(f"Loaded {len(crops)} crop boxes from {args.crops}")
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     paper = Image.open(PAPER_PATH).convert("RGB")
-    crops = load_crops()
-    if crops:
-        print(f"Loaded {len(crops)} placeholder crop boxes from {CROPS_PATH}")
 
     for name in MASTERS:
         src = MASTERS_DIR / name
@@ -205,11 +225,15 @@ def main():
         stem = src.stem
         print(f"Processing {name} ...")
         crop = crops.get(name)
+        if args.crops and crop is None:
+            print(f"  no crop box for {name}; skipped")
+            continue
         colour, alpha = extract_layers(src, crop)
+        tag = "-crop" if crop is not None else ""
 
         for label, px in SCALES.items():
             rendered = composite_on_paper(colour, alpha, paper, px)
-            out_path = OUT_DIR / f"{stem}-{label}.png"
+            out_path = OUT_DIR / f"{stem}{tag}-{label}.png"
             rendered.save(out_path, "PNG", optimize=True)
             print(f"  wrote {out_path} ({px}px)")
 
