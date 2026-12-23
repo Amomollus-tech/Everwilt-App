@@ -6,18 +6,12 @@ import { RecordsBudgetError } from '../budget';
 import { getDatabase } from '../storage';
 import { colors, font, minTouch, radius, space } from '../theme';
 import { Action, Card, styles as ui, SectionHeading } from '../ui/components';
-import { RHYTHM_LABELS, TONE_LABELS, type InstrumentSettings } from '../wiltglass/model';
+import type { InstrumentSettings } from '../wiltglass/model';
+import { presetSummary } from '../wiltglass/summary';
 import {
   createPreset, deletePreset, listPresets, MAX_NAME_CHARS, PresetLimitError, PresetMissingError, PresetStaleError, PresetValidationError,
   renamePreset, updatePresetSettings, WiltglassDataError, type Preset,
 } from '../wiltglass/presets';
-
-/** Copy from ChatGPT C10 §1–3. */
-const beatLabel = (n: number) => (n === 0 ? 'No accent' : `${n} beat${n === 1 ? '' : 's'} per bar`);
-const soundLabel = (s: InstrumentSettings) => (s.beatsPerBar === 0 || (s.accentTone === s.tone && s.accentLevel === 1)
-  ? TONE_LABELS[s.tone]
-  : `${TONE_LABELS[s.tone]}, accent ${TONE_LABELS[s.accentTone]} ${Math.round(s.accentLevel * 100)}%`);
-export const summary = (s: InstrumentSettings) => `${s.bpm} BPM · ${beatLabel(s.beatsPerBar)} · ${RHYTHM_LABELS[s.rhythm]} · ${soundLabel(s)}`;
 
 type Form =
   | { kind: 'save' }
@@ -146,7 +140,7 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
           ) : presets.map(p => (
             <View key={p.id} style={rowStyle}>
               <Text style={ui.text}>{p.name}</Text>
-              <Text style={ui.muted}>{summary(p.settings)}</Text>
+              <Text style={ui.muted}>{presetSummary(p.settings)}</Text>
               <View style={ui.actions}>
                 <Action label="Use" a11yLabel={`Use preset ${p.name}`} disabled={busy} onPress={() => use(p)} />
                 <Action label="Rename" a11yLabel={`Rename preset ${p.name}`} disabled={busy} onPress={() => open({ kind: 'rename', p })} />
