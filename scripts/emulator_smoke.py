@@ -463,7 +463,12 @@ def app_lock():
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
     time.sleep(2)
     launch()
-    wait_for(text="Everwilt is locked", timeout=60)
+    try:
+        wait_for(text="Everwilt is locked", timeout=60)
+    except AssertionError:
+        check_no_crash()  # name a crash (CI run 51138839852 attempt 1) instead of reporting a timeout
+        raise
+    check_no_crash()
     if find(nodes(), desc="Turn off app lock") is not None:
         raise AssertionError("Settings is reachable behind the relock screen")
     type_into("App passphrase", LOCK_PASS)
@@ -558,6 +563,20 @@ def seed_media():
     tap(next_node_with_desc_prefix("Restore tone2.wav", swipes=10))
     scroll_to(text="“tone2.wav” is back in your collection.", up=True, max_swipes=10)
 
+    step("search (D-SEED-BROWSE-1): a match narrows the folder, no match says so, Clear resets")
+    type_into("Search your collection", "TONE2")  # case-insensitive
+    scroll_to(text="1 match in your collection.", up=True, max_swipes=8)
+    scroll_to(text="1 of 2 in your collection match", max_swipes=8)
+    next_node_with_desc_prefix("Play tone2.wav", swipes=8)
+    if any((n.get("content-desc") or "").startswith("Play tone.wav") for n in nodes()):
+        raise AssertionError("Search showed an entry that does not match")
+    type_into("Search your collection", "zzqq")
+    scroll_to(text="No matches in your collection.", up=True, max_swipes=8)
+    scroll_to(text="0 of 2 in your collection match", max_swipes=8)
+    tap(next_node_with_desc_prefix("Clear search", swipes=8))
+    scroll_to(text="2 in your collection", max_swipes=8)
+    next_node_with_desc_prefix("Play tone.wav", swipes=8)
+
     step("seed: folder access and the entry survive force-stop and relaunch")
     adb("shell", "am", "force-stop", PKG)
     launch()
@@ -633,8 +652,15 @@ def seed_media():
     scroll_to(text="Track 2 of 2", up=True, max_swipes=8)
     tap(next_node_with_desc_prefix("Stop playback", swipes=6))
     scroll_to(text="Not playing.", up=True, max_swipes=6)
-    tap(next_node_with_desc_prefix("Delete playlist Warmup", swipes=8))
-    tap(wait_for(desc="Confirm delete playlist Warmup"))
+    step("playlists (D-SEED-BROWSE-1): rename keeps the tracks and their order")
+    tap(next_node_with_desc_prefix("Edit playlist Warmup", swipes=8))
+    type_into("Name of playlist Warmup", "Cooldown")
+    tap(next_node_with_desc_prefix("Rename playlist Warmup", swipes=8))
+    scroll_to(text="Playlist renamed.", up=True, max_swipes=8)
+    next_node_with_desc_prefix("Remove track 1, tone.wav, from Cooldown", swipes=8)
+    next_node_with_desc_prefix("Remove track 2, tone.wav, from Cooldown", swipes=8)
+    tap(next_node_with_desc_prefix("Delete playlist Cooldown", swipes=8))
+    tap(wait_for(desc="Confirm delete playlist Cooldown"))
     scroll_to(text="Playlist deleted.", up=True, max_swipes=8)
 
     step("seed (G16 #6): leaving the app stops playback")
