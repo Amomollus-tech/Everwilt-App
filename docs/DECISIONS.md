@@ -288,3 +288,9 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - **Paging:** each folder shows 100 entries, then "Show more" adds 100 (it replaces "Showing the first 100. Search and paging are coming."). Changing the search resets every folder to one page.
 - **Rename:** an open playlist (Edit) has a name field and Rename, using the existing `renamePlaylist` (validated name, revision bump, budget check). Renaming doesn't change the order, so playback isn't stopped.
 - No schema or backup change. Not verified on a device; the screens are covered only by typecheck in CI.
+
+## D-G32: Grok G32 and G31 follow-ups (2026-12-23)
+- Search: the match count line now settles 600 ms after typing pauses (`useDebounced`, `matchSummary`), so TalkBack doesn't repeat it per keystroke (G32). Grok's Unicode fold tests are integrated as is; `toLocaleLowerCase('en-US')` stays (search doesn't change with the phone's language).
+- The relock "flake" in CI run 51138839852 (attempt 1) was an app crash, not timing: a Fabric `RetryableMountingLayerException` ("Unable to find viewState for tag 192") as the app came back and locked. Mitigation: the main view and the lock cover are `collapsable={false}`, so locking changes only props on stable native views. Not reproduced or verified; the smoke test now reports a crash on relock by name.
+- Smoke steps added for search (match, no match, Clear) and playlist rename. Show more is not covered: it needs over 100 entries in the collection.
+- G31 (engine choke, preview lifecycle, v7 → v8 backups, sound renders): no findings. Grok's renders put almost no heartbeat or bass thump energy above 300 Hz; how audible they are on the owner's phone speaker is still untested.
