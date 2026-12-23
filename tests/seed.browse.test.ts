@@ -40,3 +40,16 @@ test('paging shows one page, then one more page per press', () => {
   assert.equal(shownCount(250, 150.5), PAGE_SIZE);
   assert.equal(nextLimit(Number.NaN), PAGE_SIZE * 2);
 });
+
+test('unicode edge cases fold consistently under en-US', () => {
+  // Turkish dotless i is preserved; en-US lowercases I/İ to i (not ı)
+  assert.equal(foldForSearch('Iıİi'), 'iıii');
+  // Ligatures decompose
+  assert.equal(foldForSearch('ﬁle'), 'file');
+  // Combining marks stripped
+  assert.equal(foldForSearch('e\u0301'), 'e');
+  // Emoji and surrogates pass through
+  assert.equal(foldForSearch('test 😀'), 'test 😀');
+  // German ß lowercases as-is under en-US
+  assert.equal(foldForSearch('Straße'), 'straße');
+});
