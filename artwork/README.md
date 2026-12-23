@@ -20,13 +20,19 @@ Hidden Network — Library
 
 Hidden Blossom — Settings
 
+## Approved Wiltglass — Striga (witchweed)
+
+[<img src="wiltglass/striga-interface.png" alt="Wiltglass Striga interface" width="230">](wiltglass/striga-interface.png) [<img src="wiltglass/striga-research-folio.webp" alt="Wiltglass Striga research folio" width="230">](wiltglass/striga-research-folio.webp)
+
+Full-screen UI and matching implementation reference. Upper opal returns to Home; manuscript is reference material for the developer, not a required in-app page.
+
 ## Collections
 
 | Collection | Images | Purpose |
 |---|---:|---|
 | [Approved Manuscripts](approved-manuscripts/README.md) | 4 | C21 master set |
 | [Navigation Emblems](navigation-emblems/README.md) | 11 | Design references and implementation art |
-| [Wiltglass](wiltglass/README.md) | 20 | Timing assets; new Striga masters pending import |
+| [Wiltglass](wiltglass/README.md) | 22 | Approved Striga masters and timing assets |
 | [Dashboard](dashboard/README.md) | 2 | Design references and implementation art |
 | [Grimoire](grimoire/README.md) | 26 | Design references and implementation art |
 | [Interface Designs](interface-designs/README.md) | 31 | Design references and implementation art |

@@ -1421,6 +1421,26 @@
       "branch": "foundation",
       "sha": "a3c111128dd7a35ebd8b74c1270ce2fd2206e972",
       "status": "Development asset — approval not implied"
+    },
+    {
+      "dest": "artwork/wiltglass/striga-interface.png",
+      "cat": "wiltglass",
+      "rel": "striga-interface.png",
+      "source": "everwilt_wiltglass_botanical_interface.png",
+      "sha": "de717e6b16dc2722f9d8eec6af69532ddd377185",
+      "status": "Owner-approved full-screen UI design reference; contains illustrative, not live controls",
+      "approval_date": "2026-12-23",
+      "provenance": "Approved conversation image"
+    },
+    {
+      "dest": "artwork/wiltglass/striga-research-folio.webp",
+      "cat": "wiltglass",
+      "rel": "striga-research-folio.webp",
+      "source": "the_wiltglass_botanical_rhythm_folio.png",
+      "sha": "2e39db7b55877bb46602b4eb119a545453df51bd",
+      "status": "Owner-approved research and implementation reference for Claude; lossless WebP of the original PNG",
+      "approval_date": "2026-12-23",
+      "provenance": "Approved conversation image"
     }
   ]
 }

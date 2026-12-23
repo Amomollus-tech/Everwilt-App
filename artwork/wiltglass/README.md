@@ -2,7 +2,16 @@
 
 [Back to artwork gallery](../README.md)
 
-The approved Striga interface and research folio are pending binary import; the existing rhythm/indicator assets below are implementation references, not replacements for those masters.
+## Approved Striga design — 2026-12-23
+
+[<img src="striga-interface.png" alt="Approved full-screen interface" width="270">](striga-interface.png) [<img src="striga-research-folio.webp" alt="Approved research folio" width="270">](striga-research-folio.webp)
+
+- **Interface:** the artifact itself is the entire screen. Seven vertically stacked indicators on the left; upper opal returns to the Bound Heart dashboard. Preserve the lower opal as ornament unless assigned later.
+- **Folio:** design and implementation reference for Claude, not a separate required app screen. Fictional botanical studies are not scientific evidence or binding mechanics.
+- **Implementation:** render readouts and controls as real accessible elements, not baked-in interactive artwork. Use canonical Tempo, Beat, Rhythm, Tone, Stopwatch, Tap and Volume terminology where applicable; preserve independent stopwatch start/stop and reset. The visual references are not a substitute for the [canonical inventory specification](https://github.com/Amomollus-tech/Everwilt-/blob/main/canon/character_sheet/SHOP.md#wiltglass-shifting-moment) or existing engine requirements.
+- **Source fidelity:** interface is original PNG. Folio is lossless WebP, verified pixel-identical to original PNG.
+
+## Existing implementation assets
 
 ### c13/rhythm/r0.svg
 
