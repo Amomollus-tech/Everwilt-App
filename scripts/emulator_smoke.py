@@ -96,6 +96,15 @@ def scroll_to(max_swipes=6, up=False, **kw):
     raise AssertionError(f"Could not scroll to {kw}")
 
 
+def scroll_either(max_swipes=12, **kw):
+    """scroll_to downward first, then upward: for controls whose position above or below the
+    current view changes with layout (the search field moved above Discovery, C22 #1)."""
+    try:
+        return scroll_to(max_swipes=max_swipes, **kw)
+    except AssertionError:
+        return scroll_to(max_swipes=max_swipes, up=True, **kw)
+
+
 def absent(**kw):
     n = find(nodes(), **kw)
     if n is not None:
@@ -175,7 +184,7 @@ def hide_keyboard():
 
 def type_into(desc, value):
     hide_keyboard()
-    tap(scroll_to(desc=desc))
+    tap(scroll_either(desc=desc))
     time.sleep(0.5)
     adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
     adb("shell", "input", "keyevent", *(["67"] * 40))  # clear
