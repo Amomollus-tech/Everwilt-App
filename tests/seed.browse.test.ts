@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filterByQuery, foldForSearch, matchesTerms, MAX_QUERY_CHARS, nextLimit, PAGE_SIZE, queryTerms, shownCount } from '../src/seed/browse.ts';
+import { ANNOUNCE_DELAY_MS, filterByQuery, foldForSearch, matchesTerms, matchSummary, MAX_QUERY_CHARS, nextLimit, PAGE_SIZE, queryTerms, shownCount } from '../src/seed/browse.ts';
 
 test('folding ignores case and accents', () => {
   assert.equal(foldForSearch('ÉTÉ Beyoncé'), 'ete beyonce');
@@ -52,4 +52,13 @@ test('unicode edge cases fold consistently under en-US', () => {
   assert.equal(foldForSearch('test 😀'), 'test 😀');
   // German ß lowercases as-is under en-US
   assert.equal(foldForSearch('Straße'), 'straße');
+});
+
+test('match summary copy, with bad totals read as no matches', () => {
+  assert.equal(matchSummary(0), 'No matches in your collection.');
+  assert.equal(matchSummary(1), '1 match in your collection.');
+  assert.equal(matchSummary(12), '12 matches in your collection.');
+  assert.equal(matchSummary(-3), 'No matches in your collection.');
+  assert.equal(matchSummary(Number.NaN), 'No matches in your collection.');
+  assert.ok(ANNOUNCE_DELAY_MS >= 300 && ANNOUNCE_DELAY_MS <= 1500);
 });

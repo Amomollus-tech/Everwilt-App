@@ -5,7 +5,8 @@ import { RecordsBudgetError } from '../budget';
 import { playerStatus, SCAN_DEPTH, SCAN_ITEMS, seed, seedErrorMessage, type RepeatMode, type SeedPlayerState } from '../seed/seed';
 import { addToPlaylist, createPlaylist, deletePlaylist, listPlaylists, moveInPlaylist, playableQueue, playlistTracks, removeFromPlaylist, renamePlaylist, type PlaylistSummary, type PlaylistTrack } from '../seed/playlists';
 import { PlaylistsCard } from './SeedPlaylists';
-import { filterByQuery, MAX_QUERY_CHARS, nextLimit, queryTerms, shownCount } from '../seed/browse';
+import { ANNOUNCE_DELAY_MS, filterByQuery, matchSummary, MAX_QUERY_CHARS, nextLimit, queryTerms, shownCount } from '../seed/browse';
+import { useDebounced } from '../ui/useDebounced';
 import { clearSeedSession, seedSession } from '../seed/session';
 import { archiveEntry, chooseFromOffer, collectionState, completeSetup, drawOffer, listArchived, listCollection, restoreEntry, setupCandidates, type CollectionEntry, type CollectionState } from '../seed/collection';
 import {
@@ -233,6 +234,8 @@ export function SeedLibraryScreen() {
 
   const searching = queryTerms(query).length > 0;
   const matchTotal = searching ? filterByQuery(collection, query).length : collection.length;
+  // G32: the count is shown and announced once typing pauses, so TalkBack doesn't repeat it per keystroke.
+  const summary = useDebounced(searching ? matchSummary(matchTotal) : '', ANNOUNCE_DELAY_MS);
 
   if (!seed) return <Card><Text style={ui.text}>Media access is not available in this build.</Text></Card>;
   if (sources === null) return <Text accessibilityLiveRegion="polite" style={ui.muted}>{problem || 'Loading your media library…'}</Text>;
@@ -401,7 +404,7 @@ export function SeedLibraryScreen() {
           />
           {searching ? (
             <>
-              <Text accessibilityLiveRegion="polite" style={ui.muted}>{matchTotal === 0 ? 'No matches in your collection.' : `${matchTotal} match${matchTotal === 1 ? '' : 'es'} in your collection.`}</Text>
+              {summary ? <Text accessibilityLiveRegion="polite" style={ui.muted}>{summary}</Text> : null}
               <Action label="Clear search" disabled={busy} onPress={() => { setQuery(''); setLimits({}); }} />
             </>
           ) : null}

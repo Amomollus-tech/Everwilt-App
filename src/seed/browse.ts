@@ -43,3 +43,15 @@ export function nextLimit(limit: number | undefined): number {
   const l = limit !== undefined && Number.isInteger(limit) && limit >= PAGE_SIZE ? limit : PAGE_SIZE;
   return l + PAGE_SIZE;
 }
+
+/**
+ * How long typing must pause before the match count is announced (G32: a polite live region
+ * that changes on every keystroke makes TalkBack repeat the count while the owner types).
+ */
+export const ANNOUNCE_DELAY_MS = 600;
+
+/** The spoken and shown match line for a search. */
+export function matchSummary(total: number): string {
+  const n = Number.isInteger(total) && total > 0 ? total : 0;
+  return n === 0 ? 'No matches in your collection.' : `${n} match${n === 1 ? '' : 'es'} in your collection.`;
+}
