@@ -19,7 +19,7 @@ import { BackupScreen } from './src/screens/BackupScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { LibraryTab } from './src/screens/LibraryTab';
 import { RestoreScreen } from './src/screens/RestoreScreen';
-import { WiltglassScreen } from './src/screens/WiltglassScreen';
+import { WILTGLASS_BACKDROP, WiltglassScreen } from './src/screens/WiltglassScreen';
 import { EncryptedDatabaseUnreadableError, EncryptionUnavailableError, MissingDatabaseKeyError } from './src/storageErrors';
 import { RecoveryConflictError, RecoveryInProgressError } from './src/recovery';
 import { clearLockAfterRestore, DEFAULT_TIMEOUT, lockStatus, shouldRelock, type LockTimeout } from './src/lock/lock';
@@ -210,8 +210,7 @@ function Screen() {
   const needsPrefs = tab === 'dashboard' || tab === 'settings';
   const closeSub = () => { if (!subBusy.current) setSub(null); };
   let body: React.ReactNode;
-  if (sub === 'wiltglass') body = <WiltglassScreen onClose={closeSub} />;
-  else if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
+  if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
   else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); restoredInSub.current = true; void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
   else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <LibraryTab />;
@@ -220,17 +219,18 @@ function Screen() {
   else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} lockChanged={(on, t) => { setLockOn(on); setLockTimeoutState(t); }} />;
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={[styles.screen, sub === 'wiltglass' && !cover && { backgroundColor: WILTGLASS_BACKDROP }]}>
       <StatusBar barStyle="light-content" />
       {renderMain ? (
       <View
         // Never view-flattened, so locking changes only display and accessibility props on one stable
         // native view (a Fabric "Unable to find viewState" crash was seen once on relock, CI run 51138839852).
         collapsable={false} style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover || openingNow ? 'no-hide-descendants' : 'auto'} pointerEvents={cover || openingNow ? 'none' : 'auto'}>
+      {sub === 'wiltglass' ? <WiltglassScreen key={dataEpoch} onClose={closeSub} covered={cover} /> : (<>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
-          <Text accessibilityRole="header" style={styles.heading}>{sub === 'wiltglass' ? 'Wiltglass' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{sub ? 'Data & backups' : tabLabel(tab)}</Text>
           <Text style={styles.headerNote}>Demonstration data only</Text>
         </View>
       </View>
@@ -271,6 +271,7 @@ function Screen() {
           </Pressable>
         ))}
       </View>
+      </>)}
       </View>
       ) : null}
       {openingNow ? <OpeningSequence mode={openingMode ?? 'follow'} onDone={() => setOpening(false)} /> : null}

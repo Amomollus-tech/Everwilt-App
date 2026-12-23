@@ -33,7 +33,12 @@
         }
       ],
       "expo-secure-store",
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "fonts": ["./assets/fonts/CrimsonText-Italic.ttf"]
+        }
+      ]
     ],
     "icon": "./assets/icon.png",
     "splash": {

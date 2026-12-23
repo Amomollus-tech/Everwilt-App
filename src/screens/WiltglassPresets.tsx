@@ -26,7 +26,7 @@ function errorText(e: unknown, fallback: string): string {
   return fallback;
 }
 
-export function WiltglassPresets({ settings, playing, onUse }: { settings: InstrumentSettings; playing: boolean; onUse: (s: InstrumentSettings) => void }) {
+export function WiltglassPresets({ settings, playing, onUse }: { settings: InstrumentSettings; playing: boolean; onUse: (s: InstrumentSettings, id: string) => void }) {
   const [presets, setPresets] = useState<Preset[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
@@ -76,9 +76,9 @@ export function WiltglassPresets({ settings, playing, onUse }: { settings: Instr
 
   const use = (p: Preset) => {
     setProblem('');
-    if (playing) { setStatus(''); setProblem('Stop the instrument before using another preset.'); return; }
-    onUse({ ...p.settings });
-    setStatus('Preset loaded. Press Start when you are ready.');
+    // The approved design steps through presets while playing, so loading one no longer needs a stop.
+    onUse({ ...p.settings }, p.id);
+    setStatus(playing ? 'Preset loaded.' : 'Preset loaded. Press Start when you are ready.');
   };
 
   return (

@@ -345,19 +345,95 @@ def calendar_check_restored():
     scroll_to(prefix="Dentist")
 
 
-def wiltglass():
-    step("wiltglass: open from dashboard widget, start, beats advance")
+def wg(max_swipes=8, **kw):
+    """A control on the full-screen Wiltglass or in its open leaf (scrolls only inside the leaf)."""
+    w, h = screen_size()
+    for i in range(2 * max_swipes + 1):
+        n = find(nodes(), **kw)
+        if n is not None and center(n)[1] < h * 0.97:
+            return n
+        a, b = (0.85, 0.55) if i < max_swipes else (0.55, 0.85)
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * a)), str(w // 2), str(int(h * b)), "300")
+        time.sleep(1)
+    raise AssertionError(f"Not found on Wiltglass: {kw}; on screen: {[n.get('content-desc') or n.get('text') for n in nodes() if n.get('content-desc') or n.get('text')]}")
+
+
+def wg_open(leaf):
+    tap(wait_for(desc=leaf))
+    title = "Measured time" if leaf == "Timer" else leaf
+    wait_for(desc=f"Close {title}")
+
+
+def wg_close(title):
+    tap(wait_for(desc=f"Close {title}"))
+    wait_for(desc="Back to dashboard")
+
+
+def wg_enter():
     tap(wait_for(desc="Dashboard"))
     tap(scroll_to(desc="Open Wiltglass"))
-    wait_for(text="Digital Wiltglass")
-    # While the trace animates the UI is never idle, so uiautomator can't dump it.
-    # Start/Pause/Resume share one slot: remember it, act by position, verify when paused.
-    start = scroll_to(desc="Start")
+    wait_for(desc="Back to dashboard")
+
+
+def wg_home():
+    tap(wait_for(desc="Back to dashboard"))
+    wait_for(desc="Library")
+
+
+def bright(path, x, y, r=3):
+    """Mean brightness of a small square of a screenshot."""
+    from PIL import Image
+    im = Image.open(path).convert("L").crop((x - r, y - r, x + r + 1, y + r + 1))
+    px = list(im.getdata())
+    return sum(px) / len(px)
+
+
+def opal_points():
+    """Screen positions of the seven opals, from the Home and Settings buttons (src/wiltglass/layout.ts)."""
+    ns = nodes()
+    hx, hy = center(find(ns, desc="Back to dashboard"))
+    sx, sy = center(find(ns, desc="Settings"))
+    k = (sy - hy) / (1441 - 186)  # their centres on the 841 x 1870 picture
+    opals = [(144, 410), (128, 494), (127, 576), (128, 658), (129, 740), (131, 822), (132, 906)]
+    return [(round(hx + (x - 437) * k), round(hy + (y - 186) * k)) for x, y in opals]
+
+
+def wiltglass():
+    step("wiltglass: the instrument fills the screen (no tabs), start, opals move with the beat")
+    wg_enter()
+    absent(desc="Library")
+    shot("05-wiltglass-idle")
+    pts = opal_points()
+    start = wait_for(desc="Start")
     sx, sy = center(start)
+    idle = os.path.join(SHOTS, "opal-idle.png")
+    os.makedirs(SHOTS, exist_ok=True)
+
+    def grab(path):
+        with open(path, "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+        try:
+            return [bright(path, x, y) for x, y in pts]
+        except ImportError:
+            return None
+    dark = grab(idle)
     adb("logcat", "-c", check=False)
     tap(start)
-    time.sleep(6)
-    shot("05-wiltglass-playing")  # C15: beat indicator on its dark glass over the paper page
+    t0 = time.time()
+    # While it plays the UI is never idle, so uiautomator can't dump it: act by position, look at pixels.
+    levels = []
+    for i in range(12):
+        lit = grab(os.path.join(SHOTS, "opal-live.png"))
+        if lit is not None:
+            levels.append(sum(1 for a, b in zip(lit, dark) if a > b + 40))
+        time.sleep(0.13)
+    print("  opals lit in successive screenshots:", levels)
+    if dark is None:
+        print("::warning::Pillow is missing on the runner, so the opals were not checked")
+    elif max(levels) < 4 or len(set(levels)) < 3:
+        raise AssertionError(f"The opals do not follow the beat: {levels}")
+    time.sleep(max(0, 6 - (time.time() - t0)))
+    shot("05-wiltglass-playing")
     log = adb("logcat", "-d", "-s", "ReactNativeJS:V", "EverwiltWiltglass:V", check=False)
     if "wiltglass start resolved" not in log:
         raise AssertionError("Engine start did not resolve")
@@ -366,81 +442,151 @@ def wiltglass():
     step("wiltglass: pause (by position), verify counts while idle")
     adb("shell", "input", "tap", str(sx), str(sy))
     wait_for(desc="Resume", timeout=20)
-    elapsed = find(nodes(), prefix="Elapsed ")
-    if elapsed is None or "(paused)" not in (elapsed.get("text") or ""):
-        raise AssertionError(f"Expected paused state, saw {elapsed.get('text') if elapsed is not None else None!r}")
-    print("  ", elapsed.get("text"))
-    n = scroll_to(prefix="Beats this session: ", max_swipes=10)
-    text = n.get("text")
-    print("  ", text)
     report_wiltglass_perf()
+    wg_open("Settings")
+    text = wg(prefix="Beats this session: ").get("text")
+    print("  ", text)
     beats = int(re.search(r"Beats this session: (\d+)", text).group(1))
     if beats < 8:
         raise AssertionError(f"Expected at least 8 beats after ~6 s at 120 BPM, got {beats}")
+    wg_close("Settings")
     step("wiltglass: resume, then stop")
-    resume = scroll_to(up=True, desc="Resume", max_swipes=10)
-    rx, ry = center(resume)
-    stop_node = find(nodes(), desc="Stop")
-    tap(resume)
+    stop_xy = center(wait_for(desc="Stop"))
+    tap(wait_for(desc="Resume"))
     time.sleep(2)
-    adb("shell", "input", "tap", *map(str, center(stop_node)))
+    adb("shell", "input", "tap", *map(str, stop_xy))
     wait_for(desc="Start", timeout=20)
+    absent(desc="Stop")
     check_no_crash()
-    step("wiltglass: quarter triplet disables odd beats (C6 DM04)")
-    tap(scroll_to(desc="Quarter triplet (2 beats)"))
-    node = scroll_to(desc="3 beats per bar, unavailable with the quarter triplet", up=True, max_swipes=10)
+
+    step("wiltglass: − and + change the tempo; the back key closes a leaf, not the instrument")
+    tap(wait_for(desc="Tempo up 1"))
+    wait_tempo(121)
+    tap(wait_for(desc="Tempo down 1"))
+    wait_tempo(120)
+    wg_open("Pulse")
+    shot("06-wiltglass-pulse")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for(desc="Back to dashboard")
+
+    step("wiltglass: 9/8; the quarter triplet disables odd beats (C6 DM04)")
+    wg_open("Beat")
+    tap(wg(desc="9 beats per bar"))
+    wg_close("Beat")
+    wait_for(desc="Beat 9/8")
+    wg_open("Beat")
+    tap(wg(desc="4 beats per bar"))
+    wg_close("Beat")
+    wg_open("Rhythm")
+    tap(wg(desc="Quarter triplet (2 beats)"))
+    wg_close("Rhythm")
+    wg_open("Beat")
+    node = wg(desc="3 beats per bar, unavailable with the quarter triplet")
     if node.get("enabled") == "true":
         raise AssertionError("Odd beat count should be disabled with the quarter triplet")
     tap(node)  # disabled: must not change the selection
-    if find(nodes(), desc="4 beats per bar") is None:
-        raise AssertionError("Beat selection changed or 4 beats is not offered")
-    tap(scroll_to(desc="Quarter"))
-    if find(nodes(), desc="3 beats per bar") is None:
-        raise AssertionError("Odd beats not re-enabled after leaving the quarter triplet")
+    wg_close("Beat")
+    wait_for(desc="Beat 4/4")
+    wg_open("Rhythm")
+    tap(wg(desc="Quarter"))
+    wg_close("Rhythm")
+    wg_open("Beat")
+    wg(desc="3 beats per bar")
+    wg_close("Beat")
+
     step("wiltglass: C16-H sounds: heartbeat beat sound, brass accent at 80%, preview, play")
-    tap(scroll_to(desc="Beat sound Heartbeat", max_swipes=10))
+    wg_open("Sound")
+    tap(wg(desc="Beat sound Heartbeat"))
     adb("logcat", "-c", check=False)
-    tap(scroll_to(desc="Preview beat sound", max_swipes=6))
+    tap(wg(desc="Preview beat sound"))
     time.sleep(1.5)
-    tap(scroll_to(desc="Accent sound Brass strike", max_swipes=8))
-    tap(scroll_to(desc="Accent softer", max_swipes=6))
-    tap(scroll_to(desc="Accent softer", max_swipes=2))
-    scroll_to(text="Accent intensity 80%", up=True, max_swipes=4)
-    tap(scroll_to(desc="Preview accent", max_swipes=4))
+    tap(wg(desc="Accent sound Brass strike"))
+    tap(wg(desc="Accent softer"))
+    tap(wg(desc="Accent softer"))
+    wg(text="Accent intensity 80%")
+    tap(wg(desc="Preview accent"))
     time.sleep(1.5)
     log = adb("logcat", "-d", "-s", "EverwiltWiltglass:V", check=False)
     if "preview tone=heartbeat accent=false" not in log or "preview tone=brass accent=true" not in log:
         raise AssertionError("Sound previews did not play:\n" + log[-2000:])
     shot("07-wiltglass-sounds")
-    start = scroll_to(desc="Start", up=True, max_swipes=16)
+    wg_close("Sound")
     adb("logcat", "-c", check=False)
-    tap(start)
+    tap(wait_for(desc="Start"))
     time.sleep(4)
-    adb("shell", "input", "tap", *map(str, center(start)))  # Pause sits where Start was
+    adb("shell", "input", "tap", str(sx), str(sy))
     wait_for(desc="Resume", timeout=20)
     log = adb("logcat", "-d", "-s", "EverwiltWiltglass:V", check=False)
     if "tone=heartbeat accent=brass@0.8" not in log:
         raise AssertionError("Engine did not start with the chosen sounds:\n" + log[-2000:])
-    n = scroll_to(prefix="Beats this session: ", max_swipes=16)
-    beats = int(re.search(r"Beats this session: (\d+)", n.get("text")).group(1))
+    wg_open("Settings")
+    beats = int(re.search(r"Beats this session: (\d+)", wg(prefix="Beats this session: ").get("text")).group(1))
     print("  heartbeat session beats:", beats)
     if beats < 5:
         raise AssertionError(f"Expected at least 5 beats after ~4 s at 120 BPM with the heartbeat, got {beats}")
-    tap(scroll_to(desc="Stop", up=True, max_swipes=16))
+    wg_close("Settings")
+    tap(wait_for(desc="Stop"))
     wait_for(desc="Start", timeout=20)
     check_no_crash()
-    step("wiltglass: save a preset, change tempo, load the preset (C9/C10)")
-    tap(scroll_to(desc="Save as preset", max_swipes=12))
-    type_into("Preset name", "Practice")  # adb input text stops at spaces
-    tap(scroll_to(desc="Save preset"))
-    scroll_to(text="Preset saved.", up=True, max_swipes=10)
-    tap(scroll_to(desc="Tempo up 10", up=True, max_swipes=18))
+
+    step("wiltglass: save a preset, change tempo, step to the preset from the instrument (C9/C10)")
+    wg_open("Presets")
+    tap(wg(desc="Save as preset"))
+    tap(wg(desc="Preset name"))
+    time.sleep(0.7)
+    adb("shell", "input", "text", "Practice")  # adb input text stops at spaces
+    hide_keyboard()
+    tap(wg(desc="Save preset"))
+    wg(text="Preset saved.")
+    wg_close("Presets")
+    wg_open("Pulse")
+    tap(wg(desc="Tempo up 10"))
+    wg_close("Pulse")
     wait_tempo(130)
-    tap(scroll_to(desc="Use preset Practice"))
-    scroll_to(text="Preset loaded. Press Start when you are ready.", up=True, max_swipes=10)
+    tap(wait_for(desc="Next preset"))
     wait_tempo(120)
-    tap(scroll_to(desc="Back to dashboard", max_swipes=20))  # from the top of a long screen
-    wait_for(text="Dashboard")
+
+    step("wiltglass: the one-minute timer stops the instrument by itself")
+    wg_open("Timer")
+    tap(wg(desc="Stop after 1 minutes"))
+    shot("08-wiltglass-timer")
+    wg_close("Measured time")
+    adb("logcat", "-c", check=False)
+    tap(wait_for(desc="Start"))
+    time.sleep(64)
+    wait_for(desc="Start", timeout=20)
+    if "timer done" not in adb("logcat", "-d", "-s", "EverwiltWiltglass:V", check=False):
+        raise AssertionError("The timer did not stop the instrument")
+    wait_for(desc="Time is up. The timer stopped the instrument.")
+    wg_open("Timer")
+    tap(wg(desc="Timer off"))
+    wg_close("Measured time")
+
+    step("wiltglass: how it looks at a real phone's size")
+    try:
+        adb("shell", "wm", "size", "1080x2340")
+        adb("shell", "wm", "density", "440")
+        time.sleep(4)
+        if find(nodes(), desc="Tempo up 1") is None:  # the size change restarted the app
+            launch()
+            wait_for(desc="Dashboard", timeout=60)
+            wg_enter()
+        time.sleep(1)
+        shot("09-wiltglass-phone")
+        tap(wait_for(desc="Start"))
+        time.sleep(2.2)
+        shot("09-wiltglass-phone-playing")
+        adb("shell", "am", "force-stop", PKG)
+    finally:
+        adb("shell", "wm", "size", "reset")
+        adb("shell", "wm", "density", "reset")
+    time.sleep(4)
+    launch()
+    wait_for(desc="Dashboard", timeout=60)
+    wg_enter()
+    wait_tempo(120)  # settings survived
+    wg_home()
+    check_no_crash()
 
 
 def app_lock():
@@ -616,10 +762,12 @@ def seed_media():
 
     step("practice (owner): with Play along with music on, Wiltglass mixes over the music")
     tap(wait_for(desc="Dashboard"))
-    tap(scroll_to(desc="Open Wiltglass"))
-    wait_for(text="Digital Wiltglass")
-    tap(scroll_to(desc="Play along with music on", max_swipes=18))
-    scroll_to(prefix="The click plays over your Blighted Seed music", max_swipes=4)
+    wg_enter()
+    wg_open("Volume")
+    tap(wg(desc="Play along with music on"))
+    wg(prefix="The click plays over your Blighted Seed music")
+    wg_close("Volume")
+    wg_home()
     open_seed()
     adb("logcat", "-c", check=False)
     tap(next_node_with_desc_prefix("Play tone.wav", swipes=6))
@@ -641,10 +789,12 @@ def seed_media():
     adb("shell", "am", "force-stop", PKG)  # ends both players; the playing dashboard can't be dumped
     launch()
     tap(wait_for(desc="Dashboard", timeout=40))
-    tap(scroll_to(desc="Open Wiltglass"))
-    wait_for(text="Digital Wiltglass")
-    tap(scroll_to(desc="Play along with music off", max_swipes=18))
-    scroll_to(prefix="Starting the click stops other audio", max_swipes=4)
+    wg_enter()
+    wg_open("Volume")
+    tap(wg(desc="Play along with music off"))
+    wg(prefix="Starting the click stops other audio")
+    wg_close("Volume")
+    wg_home()
     open_seed()
 
     step("playlists (owner): create, add the entry twice, play as a queue, next track, delete")
