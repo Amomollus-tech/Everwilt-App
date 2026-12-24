@@ -3,7 +3,6 @@
 Copies the real run_smoke.sh into a temp directory next to a stub emulator_smoke.py,
 then invokes it with bash and checks the exit code. Standard library only.
 """
-import os
 import shutil
 import subprocess
 import tempfile
@@ -11,9 +10,8 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# The real script lives one level up from tests/ in the repo; for this isolated
-# runner we place a copy next to the test or load it from the prepared location.
-SCRIPT_SRC = HERE / "run_smoke.sh"  # expect it to be placed alongside for the run
+# The real guard script, copied into each test's temp directory.
+SCRIPT_SRC = HERE.parent / "scripts" / "run_smoke.sh"
 
 
 class TestRunSmoke(unittest.TestCase):
