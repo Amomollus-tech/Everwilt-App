@@ -50,6 +50,14 @@ jobs:
       - run: npm test
       - name: Smoke-script helper tests (Python, no emulator)
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Third-party notices current, licence texts collected
+        run: python3 scripts/generate_notices.py --check --texts third-party-licenses.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses
+          path: third-party-licenses.txt
+          if-no-files-found: error
+          retention-days: 7
       - run: npm run typecheck
       - run: npm run doctor
       - run: npm run bundle:android
@@ -94,6 +102,16 @@ jobs:
       - name: Native unit tests (Wiltglass scheduler and voices, Seed tree walker)
         working-directory: android
         run: ./gradlew :everwilt-wiltglass:testReleaseUnitTest :everwilt-seed:testReleaseUnitTest --no-daemon
+      - name: Android dependency tree (for third-party notices)
+        continue-on-error: true
+        working-directory: android
+        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon > ../native-dependencies.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-dependencies
+          path: native-dependencies.txt
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify local native module is linked
         run: |
           for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule expo.modules.everwiltseed.EverwiltSeedModule; do
