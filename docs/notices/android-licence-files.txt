@@ -1,11 +1,10 @@
 Android library licence files, collected from the Gradle cache by scripts/maven_licence_files.py.
-Libraries without an archive: 5
+Libraries without an archive: 4
   - androidx.annotation:annotation:1.8.1 (cache holds: annotation-1.8.1.module, annotation-1.8.1.pom)
-  - com.squareup.okio:okio:2.9.0 (cache holds: okio-2.9.0.module, okio-2.9.0.pom, okio-jvm-2.9.0.jar)
   - org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20 (cache holds: kotlin-stdlib-common-2.1.20.module, kotlin-stdlib-common-2.1.20.pom)
   - org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.7.3 (cache holds: kotlinx-coroutines-bom-1.7.3.pom)
   - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 (cache holds: kotlinx-coroutines-core-1.7.3.module, kotlinx-coroutines-core-1.7.3.pom)
-Libraries without a licence file in the archive: 113
+Libraries without a licence file in the archive: 114
   - androidx.activity:activity:1.7.0
   - androidx.annotation:annotation-experimental:1.4.0
   - androidx.annotation:annotation-jvm:1.8.1
@@ -100,6 +99,7 @@ Libraries without a licence file in the archive: 113
   - com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
   - com.parse.bolts:bolts-tasks:1.4.0
   - com.squareup.okhttp3:okhttp-urlconnection:4.9.2
+  - com.squareup.okio:okio:2.9.0
   - expo.modules.asset:expo.modules.asset:12.0.14
   - host.exp.exponent:expo.modules.crypto:15.0.9
   - host.exp.exponent:expo.modules.documentpicker:14.0.8
