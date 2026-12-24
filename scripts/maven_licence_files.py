@@ -9,7 +9,10 @@ jar or AAR of every resolved library is in the Gradle cache.
 For each library in the Gradle releaseRuntimeClasspath tree (default: the
 committed docs/notices/android-runtime-classpath.txt) it finds the library's
 jar or AAR in the Gradle cache (files-2.1 layout) or, failing that, in a Maven
-layout under a directory given with --search. It reads every entry whose file
+layout under a directory given with --search. When the cache holds only
+classified archives (react-android-0.81.5-release.aar) it takes the release
+one, else the only one (sources and javadoc never count); a library still
+without an archive is listed with what the cache holds for it instead. It reads every entry whose file
 name starts with LICENSE, LICENCE, NOTICE or COPYING (any case, any folder of
 the archive); inside an AAR it also reads the same entries of classes.jar and
 of any jar under libs/.
@@ -91,17 +94,34 @@ class ArchiveFinder:
         names = [f"{a}-{v}{ext}" for ext in ARCHIVE_EXTS]
         base = self.cache / g / a / v
         if base.is_dir():
+            files = sorted(f for sub in sorted(base.iterdir()) if sub.is_dir() for f in sub.iterdir() if f.is_file())
             for name in names:
-                for sub in sorted(base.iterdir()):
-                    p = sub / name
-                    if p.is_file():
-                        return p
+                for f in files:
+                    if f.name == name:
+                        return f
+            # Some libraries publish only classified archives (react-android-0.81.5-release.aar).
+            # Take the release one, else the only one; never sources or javadoc.
+            classified = [f for f in files if f.name.startswith(f"{a}-{v}-") and f.name.endswith(ARCHIVE_EXTS)
+                          and not f.stem.endswith(("-sources", "-javadoc"))]
+            for f in classified:
+                if f.stem == f"{a}-{v}-release":
+                    return f
+            if len({f.name for f in classified}) == 1:
+                return classified[0]
         for name in names:
             for p in sorted(self.index.get(name, [])):
                 # Maven layout: .../<group path>/<artifact>/<version>/<artifact>-<version>.<ext>
                 if p.parent.name == v and p.parent.parent.name == a:
                     return p
         return None
+
+    def why_missing(self, g: str, a: str, v: str) -> str:
+        """A note for a library without an archive: what the cache holds for it instead."""
+        base = self.cache / g / a / v
+        if not base.is_dir():
+            return " (not in the Gradle cache)"
+        names = sorted({f.name for sub in base.iterdir() if sub.is_dir() for f in sub.iterdir() if f.is_file()})
+        return f" (cache holds: {', '.join(names) or 'nothing'})"
 
 
 def collect(tree: Path, cache: Path, search: list[Path]) -> tuple[str, dict[str, int]]:
@@ -115,7 +135,7 @@ def collect(tree: Path, cache: Path, search: list[Path]) -> tuple[str, dict[str,
         licence = gn.maven_license(g)  # an unrecorded group is an error, as in the notices
         path = finder.find(g, a, v)
         if path is None:
-            no_archive.append(c)
+            no_archive.append(c + finder.why_missing(g, a, v))
             continue
         try:
             with zipfile.ZipFile(path) as zf:

@@ -106,7 +106,7 @@ class Collect(unittest.TestCase):
         self.assertEqual(counts["distinct texts"], 3)
         self.assertEqual(counts["no archive"], 2)
         self.assertEqual(counts["no file"], 1)
-        self.assertIn("  - com.facebook.react:react-android:0.81.5\n", text)
+        self.assertIn("  - com.facebook.react:react-android:0.81.5 (not in the Gradle cache)\n", text)
         self.assertIn("kotlin-stdlib:2.1.20 (not a readable archive: kotlin-stdlib-2.1.20.jar)", text)
         self.assertIn("Libraries without a licence file in the archive: 1\n  - com.squareup.okio:okio:3.9.0", text)
         self.assertIn("annotation-1.8.1.aar!/classes.jar!/META-INF/LICENSE.txt", text)
@@ -140,6 +140,46 @@ class Collect(unittest.TestCase):
         text, counts = self.run_collect()
         self.assertNotIn("flat", text)
         self.assertEqual(counts["no archive"], 6)
+
+    def put_files(self, coord: str, files: dict) -> None:
+        g, a, v = coord.split(":")
+        d = self.cache / g / a / v / "0123abcd"
+        d.mkdir(parents=True)
+        for name, data in files.items():
+            (d / name).write_bytes(data)
+
+    def test_classified_release_archive(self):
+        lic = zip_bytes({"LICENSE": "release text"})
+        self.put_files("com.facebook.react:react-android:0.81.5", {
+            "react-android-0.81.5-debug.aar": zip_bytes({"LICENSE": "debug text"}),
+            "react-android-0.81.5-release.aar": lic,
+            "react-android-0.81.5-sources.jar": zip_bytes({"LICENSE": "sources text"}),
+            "react-android-0.81.5.pom": b"<project/>"})
+        text, _ = self.run_collect()
+        self.assertIn("react-android-0.81.5-release.aar!/LICENSE", text)
+        self.assertNotIn("debug text", text)
+        self.assertNotIn("sources text", text)
+
+    def test_single_classified_archive(self):
+        self.put_files("com.squareup.okio:okio:3.9.0", {
+            "okio-3.9.0-jvm.jar": zip_bytes({"LICENSE": "jvm text"}),
+            "okio-3.9.0-javadoc.jar": zip_bytes({"LICENSE": "doc text"})})
+        text, _ = self.run_collect()
+        self.assertIn("okio-3.9.0-jvm.jar!/LICENSE", text)
+        self.assertNotIn("doc text", text)
+
+    def test_two_classified_archives_without_release_are_ambiguous(self):
+        self.put_files("com.squareup.okio:okio:3.9.0", {
+            "okio-3.9.0-a.jar": zip_bytes({"LICENSE": "a"}), "okio-3.9.0-b.jar": zip_bytes({"LICENSE": "b"})})
+        text, _ = self.run_collect()
+        self.assertIn("  - com.squareup.okio:okio:3.9.0 (cache holds: okio-3.9.0-a.jar, okio-3.9.0-b.jar)", text)
+
+    def test_metadata_only_is_explained(self):
+        self.put_files("androidx.annotation:annotation:1.8.1", {
+            "annotation-1.8.1.module": b"{}", "annotation-1.8.1.pom": b"<project/>"})
+        text, _ = self.run_collect()
+        self.assertIn("  - androidx.annotation:annotation:1.8.1 (cache holds: annotation-1.8.1.module, "
+                      "annotation-1.8.1.pom)", text)
 
     def test_main_writes_file(self):
         self.fill()
