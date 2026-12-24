@@ -9,9 +9,12 @@ import unittest
 
 # Make the script importable without running its top-level argv access.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts")))
+_argv = sys.argv
 sys.argv = ["emulator_smoke.py", "dummy.apk"]  # satisfy APK = sys.argv[1]
-import emulator_smoke  # noqa: E402
-from emulator_smoke import list_moved, row_tops  # noqa: E402
+try:
+    from emulator_smoke import list_moved, row_tops  # noqa: E402
+finally:
+    sys.argv = _argv  # leave the test runner's own arguments untouched
 
 
 def node(text="", desc="", top=0, left=0, right=100, bottom=None):

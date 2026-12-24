@@ -48,6 +48,8 @@ jobs:
       - name: Dependency audit (informational)
         run: npm audit --omit=dev || true
       - run: npm test
+      - name: Smoke-script helper tests (Python, no emulator)
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - run: npm run typecheck
       - run: npm run doctor
       - run: npm run bundle:android

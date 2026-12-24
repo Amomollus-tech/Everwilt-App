@@ -16,3 +16,6 @@ dist/
 *.db-wal
 *.db-shm
 coverage/
+
+# Python bytecode (smoke-script tests)
+__pycache__/
