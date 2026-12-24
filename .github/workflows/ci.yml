@@ -114,6 +114,13 @@ jobs:
           path: native-dependencies.txt
           if-no-files-found: warn
           retention-days: 7
+      - name: Android libraries match docs/notices/android-runtime-classpath.txt
+        run: |
+          if test -s native-dependencies.txt; then
+            python3 scripts/generate_notices.py --android-tree native-dependencies.txt
+          else
+            echo "::warning::No Android dependency tree was written; the notices were not compared."
+          fi
       - name: Verify local native module is linked
         run: |
           for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule expo.modules.everwiltseed.EverwiltSeedModule; do
