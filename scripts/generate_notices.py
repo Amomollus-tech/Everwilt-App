@@ -23,6 +23,10 @@ Sources:
     tree of the Android app (androidx, React Native, Hermes, Kotlin and the rest
     that Expo and React Native pull in), copied from CI. Each library's licence
     comes from MAVEN_GROUP_LICENSES; a group missing there is an error.
+  * docs/notices/android-licence-files.txt: the licence files inside those
+    libraries, copied from CI. Each EMBEDDED_COMPONENTS row (a component bundled
+    inside a library under its own licence, such as OkHttp's Public Suffix List)
+    is checked against it.
 
   python3 scripts/generate_notices.py --android-tree FILE
         (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
@@ -47,6 +51,20 @@ NATIVE_LICENSES = {
     "androidx.media3:": ("AndroidX Media3", "Apache-2.0"),
     "org.bouncycastle:": ("Bouncy Castle", "Bouncy Castle Licence (MIT-style)"),
 }
+
+# Components bundled inside an Android library under a licence of their own, which the
+# by-Maven-group table can't show. Recorded by hand from a licence file CI collected
+# (ANDROID_TEXTS): a row is listed while its library is in the Gradle tree, and it is an
+# error if that file has no entry for the library's resolved version with the recorded
+# path, or the entry's text no longer contains `marker`.
+EMBEDDED_COMPONENTS = [
+    {"library": "com.squareup.okhttp3:okhttp",
+     "entry": "okhttp3/internal/publicsuffix/NOTICE",
+     "marker": "Mozilla Public License, v. 2.0",
+     "component": "The Public Suffix List (OkHttp's `publicsuffixes.gz`)",
+     "license": "MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states)",
+     "used_by": "OkHttp"},
+]
 
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
 NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
@@ -189,6 +207,52 @@ def android_libraries(root: Path) -> list[dict]:
             for c in parse_android_tree(path.read_text(encoding="utf-8"))]
 
 
+ENTRY_HEADER = re.compile(r"^===== (?P<coord>\S+) \([^)]*\): (?P<archive>[^!\s]+)!/(?P<entry>\S+) \[[0-9a-f]+\]$")
+
+
+def licence_file_entries(text: str) -> dict[tuple[str, str], str]:
+    """(coordinate, entry path) -> text of each entry in an ANDROID_TEXTS file."""
+    out: dict[tuple[str, str], str] = {}
+    key, body = None, []
+    for ln in text.splitlines() + ["===== end"]:
+        if ln.startswith("===== "):
+            if key is not None:
+                out[key] = "\n".join(body).strip("\n")
+            m = ENTRY_HEADER.match(ln)
+            if ln != "===== end" and not m:
+                raise NoticeError(f"unrecognised entry header in {ANDROID_TEXTS}: {ln}")
+            key, body = ((m.group("coord"), m.group("entry")) if m else None), []
+        elif key is not None:
+            body.append(ln)
+    return out
+
+
+def embedded_components(root: Path, android: list[dict]) -> list[dict]:
+    versions = {a["coordinate"].rsplit(":", 1)[0]: a["coordinate"] for a in android}
+    out, entries = [], None
+    for comp in EMBEDDED_COMPONENTS:
+        coord = versions.get(comp["library"])
+        if coord is None:
+            continue
+        if entries is None:
+            path = root / ANDROID_TEXTS
+            if not path.is_file():
+                raise NoticeError(f"{ANDROID_TEXTS} is missing; it is the evidence for {comp['component']}")
+            entries = licence_file_entries(path.read_text(encoding="utf-8"))
+        text = entries.get((coord, comp["entry"]))
+        if text is None:
+            raise NoticeError(f"{ANDROID_TEXTS} has no {comp['entry']} for {coord}; "
+                              "recheck EMBEDDED_COMPONENTS against the library's licence files")
+        if text.startswith("(same text as "):
+            raise NoticeError(f"{coord} {comp['entry']} is a pointer to another copy; record the first copy")
+        if comp["marker"] not in text:
+            raise NoticeError(f"{coord} {comp['entry']} no longer says {comp['marker']!r}; "
+                              "recheck its licence in EMBEDDED_COMPONENTS")
+        out.append({"component": comp["component"], "coordinate": coord,
+                    "entry": comp["entry"], "license": comp["license"], "used_by": comp["used_by"]})
+    return out
+
+
 def compare_android_tree(root: Path, built: Path) -> int:
     committed = set(parse_android_tree((root / ANDROID_TREE).read_text(encoding="utf-8")))
     current = set(parse_android_tree(built.read_text(encoding="utf-8")))
@@ -247,6 +311,9 @@ def render(root: Path) -> str:
     ]
     for n in native:
         lines.append(f"| {n['component']} | `{n['coordinate']}` | {n['license']} | {n['module']} |")
+    for e in embedded_components(root, android):
+        lines.append(f"| {e['component']} | inside `{e['coordinate']}` (`{e['entry']}`) | "
+                     f"{e['license']} | {e['used_by']} |")
     if uses_sqlcipher(root):
         lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
                      "(`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |")

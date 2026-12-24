@@ -186,6 +186,58 @@ class Inventory(unittest.TestCase):
         built.write_text("BUILD FAILED\n")
         self.assertEqual(run(root, "--android-tree", str(built))[0], 2)
 
+    OKHTTP_TREE = TREE.replace("+--- project :expo\n",
+                               "+--- com.squareup.okhttp3:okhttp:3.14.9 -> 4.9.2\n+--- project :expo\n")
+    PSL = ("===== com.squareup.okhttp3:okhttp:4.9.2 (Apache-2.0): okhttp-4.9.2.jar!"
+           "/okhttp3/internal/publicsuffix/NOTICE [bf7402a9d890]\n"
+           "Note that publicsuffixes.gz is compiled from The Public Suffix List:\n\n"
+           "It is subject to the terms of the Mozilla Public License, v. 2.0:\n")
+
+    def write_texts(self, root: Path, text: str) -> None:
+        (root / gn.ANDROID_TEXTS).write_text("Android library licence files, collected ...\n"
+                                             "Libraries without an archive: 0\n\n" + text)
+
+    def test_embedded_component_listed_from_its_licence_file(self):
+        root = make_root(self.tmp, BASE, tree=self.OKHTTP_TREE)
+        other = ("===== commons-io:commons-io:2.6 (Apache-2.0): commons-io-2.6.jar!/META-INF/NOTICE.txt "
+                 "[04caed11bcb1]\nApache Commons IO\n\n")
+        self.write_texts(root, other + self.PSL)
+        out = gn.render(root)
+        self.assertIn("| The Public Suffix List (OkHttp's `publicsuffixes.gz`) | inside "
+                      "`com.squareup.okhttp3:okhttp:4.9.2` (`okhttp3/internal/publicsuffix/NOTICE`) | "
+                      "MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states) | OkHttp |", out)
+        # the row sits in the native components table, before SQLCipher
+        self.assertLess(out.index("Public Suffix List"), out.index("SQLCipher Community Edition"))
+        self.assertLess(out.index("Public Suffix List"), out.index("## Android libraries"))
+
+    def test_embedded_component_skipped_without_its_library(self):
+        root = make_root(self.tmp, BASE)  # no okhttp, no licence-files file needed
+        self.assertNotIn("Public Suffix List", gn.render(root))
+
+    def test_embedded_component_evidence_is_checked(self):
+        root = make_root(self.tmp, BASE, tree=self.OKHTTP_TREE)
+        rc, err = run(root)
+        self.assertEqual(rc, 2)
+        self.assertIn("android-licence-files.txt is missing", err)
+        cases = {
+            "other version": (self.PSL.replace("okhttp:4.9.2", "okhttp:4.12.0"), "has no"),
+            "other path": (self.PSL.replace("publicsuffix/NOTICE", "publicsuffix/LICENSE"), "has no"),
+            "licence changed": (self.PSL.replace("Mozilla Public License, v. 2.0", "Apache"), "no longer says"),
+            "pointer": (self.PSL.split("\n")[0] + "\n(same text as a:b:1 X)\n", "pointer"),
+            "bad header": ("===== not a header\n" + self.PSL, "unrecognised entry header"),
+        }
+        for name, (text, msg) in cases.items():
+            with self.subTest(name):
+                self.write_texts(root, text)
+                rc, err = run(root)
+                self.assertEqual(rc, 2)
+                self.assertIn(msg, err)
+
+    def test_committed_licence_files_parse(self):
+        entries = gn.licence_file_entries((REPO / gn.ANDROID_TEXTS).read_text(encoding="utf-8"))
+        self.assertEqual(len(entries), 6)
+        self.assertIn(("com.squareup.okhttp3:okhttp:4.9.2", "okhttp3/internal/publicsuffix/NOTICE"), entries)
+
     def test_texts_needs_node_modules(self):
         root = make_root(self.tmp, BASE)
         rc, err = run(root, "--texts", str(self.tmp / "t.txt"))
