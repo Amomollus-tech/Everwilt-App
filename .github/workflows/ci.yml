@@ -105,7 +105,9 @@ jobs:
       - name: Android dependency tree (for third-party notices)
         continue-on-error: true
         working-directory: android
-        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon > ../native-dependencies.txt
+        run: |
+          set -o pipefail
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon | tee ../native-dependencies.txt
       - uses: actions/upload-artifact@v4
         with:
           name: native-dependencies

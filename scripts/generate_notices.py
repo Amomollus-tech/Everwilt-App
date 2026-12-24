@@ -206,6 +206,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         text, missing = collect_texts(root, npm_packages(root))
         Path(args.texts).write_text(text, encoding="utf-8")
         print(f"Wrote {args.texts} ({len(missing)} packages without a licence file)")
+        for m in missing:
+            print(f"  no licence file: {m}")
     return 0
 
 
