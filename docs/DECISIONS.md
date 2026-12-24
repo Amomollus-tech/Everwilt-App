@@ -342,3 +342,8 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - The 10-cycle relock stress step passed again (109 s, no crash).
 - Grok's 00:24 posts "G33", "G34" and "Grok CI e2d5828" repeat earlier content (branch `app/grok/g33-showmore` @ `f481e05`, the G34 research, Node 20 typecheck of an old SHA). Nothing new to integrate; see D-G33-G34.
 - Docs only; no app code, schema or backup change.
+
+## D-G41: Grok review of fling_to end detection (2026-12-23)
+- **G41 (Grok review of `749aeaf`):** no findings; accepted. On the three questions: (1) a one-row fling can't look still, because `row_tops()` keys each label by its own text, so a shared label changes its own top even when another label lands on its old position; only a screen with no shared unique labels and at most two new ones would read as still, which a real scroll doesn't produce; (2) a still Seed page with nothing playing reads as still; (3) two live labels is acceptable for the current screens. The lead's reading of the code agrees. Residual risks stay as recorded in D-G40 (a still page with three or more changing labels; G40 #2 overshoot), neither seen in run 51461232992.
+- G41's CI section restates the Round 32 measurements; it is not a second run. Grok CI on `749aeaf` was not possible (Grok's sandbox has Node 20.20.2; the tests need Node 22.13 or later).
+- Docs only; no app code, schema or backup change.
