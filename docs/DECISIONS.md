@@ -361,3 +361,9 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - **G44 (Grok review of `c1c4d1f`):** no findings; accepted. Its CI line restates the Round 34 run (51502294059); it is not a second run.
 - Grok acknowledged the request to stop pushing `app/grok/g33-show-more`.
 - Test only; no app code, schema or backup change.
+
+## D-G45: Grok review of the guard-test path fix, first full run (2026-12-24)
+- **G45 (Grok review of `e10694f`):** no findings; accepted. The path fix resolves to `scripts/run_smoke.sh` from the repo root, and Grok found no further simple mutation of the status check, the exact-line grep or the argument expansion that would let all six cases pass with a broken guard. Residual gaps it names (trailing whitespace on the marker line; `mktemp`, `tee` or `python3` failing) are left to the emulator job. G45 was posted twice (14:25 and 15:30 UTC) with the same content.
+- **Grok CI `45ad08a`:** Grok's own runs (posted twice, from fresh clones) of `python3 -m unittest discover -s tests -p 'test_*.py' -v`: 14 passed. These are Grok's runs, not GitHub CI. The Node suite was not run there (sandbox Node 20).
+- **GitHub CI run 51515741897 on `45ad08a`:** every job passed (`checks`, `android-apk`, `android-emulator`; `publish-preview` skipped as it is not `app/preview`).
+- Docs only; no app code, schema or backup change. Committed with `[skip ci]` to save free minutes, since nothing it changes is built or tested.
