@@ -191,10 +191,13 @@ class Collect(unittest.TestCase):
         return v
 
     def test_module_file_names_the_archive(self):
+        # As okio 2.9.0's module file does (CI run 51686005906): the file is cached under its
+        # name, okio-jvm-<v>.jar, while its url is okio-<v>.jar.
+        runtime = {"name": "jvm-runtime", "attributes": {"org.gradle.usage": "java-runtime"},
+                   "files": [{"name": "okio-jvm-3.9.0.jar", "url": "okio-3.9.0.jar"}]}
         self.put_files(self.OKIO, {
             "okio-3.9.0.module": self.module_json([
-                self.variant("java-api", "okio-jvm-3.9.0.jar"),
-                self.variant("java-runtime", "okio-jvm-3.9.0.jar"),
+                self.variant("java-api", "okio-jvm-3.9.0.jar"), runtime,
                 self.variant("kotlin-metadata", "okio-metadata-3.9.0.jar")]),
             "okio-3.9.0.pom": b"<project/>",
             "okio-jvm-3.9.0.jar": zip_bytes({"META-INF/LICENSE": "jvm text"}),
@@ -203,19 +206,17 @@ class Collect(unittest.TestCase):
         self.assertIn("okio-jvm-3.9.0.jar!/META-INF/LICENSE", text)
         self.assertNotIn("metadata text", text)
 
-    def test_module_file_without_runtime_variants_uses_all(self):
-        self.put_files(self.OKIO, {
-            "okio-3.9.0.module": self.module_json([self.variant("other", "okio-jvm-3.9.0.jar")]),
-            "okio-jvm-3.9.0.jar": zip_bytes({"LICENSE": "jvm text"})})
-        self.assertIn("okio-jvm-3.9.0.jar!/LICENSE", self.run_collect()[0])
-
     def test_module_file_cases_left_unresolved(self):
         cases = {
             "two runtime archives": ([self.variant("java-runtime", "okio-a-3.9.0.jar", "okio-b-3.9.0.jar")],
                                      ["okio-a-3.9.0.jar", "okio-b-3.9.0.jar"]),
             "archive not in the folder": ([self.variant("java-runtime", "okio-jvm-3.9.0.jar")], []),
-            "other folder": ([self.variant("java-runtime", "../../okio-jvm/3.9.0/okio-jvm-3.9.0.jar")],
-                             ["okio-jvm-3.9.0.jar"]),
+            "no java-runtime variant": ([self.variant("kotlin-metadata", "okio-jvm-3.9.0.jar")],
+                                        ["okio-jvm-3.9.0.jar"]),
+            "url names it, name doesn't": ([{"name": "x", "attributes": {"org.gradle.usage": "java-runtime"},
+                                             "files": [{"name": "okio-other-3.9.0.jar",
+                                                        "url": "okio-jvm-3.9.0.jar"}]}],
+                                           ["okio-jvm-3.9.0.jar"]),
             "redirect only": ([self.variant("java-runtime", available_at={
                 "url": "../../okio-jvm/3.9.0/okio-jvm-3.9.0.module", "group": "com.squareup.okio",
                 "module": "okio-jvm", "version": "3.9.0"})], ["okio-jvm-3.9.0.jar"]),
@@ -245,7 +246,7 @@ class Collect(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             text, _ = self.run_collect()
         self.assertEqual(err.getvalue(), "no archive for com.squareup.okio:okio:3.9.0: okio-3.9.0.module: "
-                         "java-api [java-api] -> okio-jvm-3.9.0.jar; "
+                         "java-api [java-api] -> okio-jvm-3.9.0.jar (url okio-jvm-3.9.0.jar); "
                          "java-runtime [java-runtime] -> available-at com.squareup.okio:okio-jvm:3.9.0\n")
         self.assertNotIn("java-api", text)  # the log only, not the committed file
         self.assertEqual(mlf.describe_module_file(self.cache / "nope.module"),
