@@ -136,6 +136,20 @@ jobs:
           tree=docs/notices/android-runtime-classpath.txt
           if test -s native-dependencies.txt; then tree=native-dependencies.txt; fi
           python3 scripts/maven_pom_licenses.py --tree "$tree" --search node_modules
+      - name: Licence files inside the Android libraries (informational)
+        continue-on-error: true
+        run: |
+          tree=docs/notices/android-runtime-classpath.txt
+          if test -s native-dependencies.txt; then tree=native-dependencies.txt; fi
+          python3 scripts/maven_licence_files.py --tree "$tree" --search node_modules --out android-licence-files.txt
+          committed=docs/notices/android-licence-files.txt
+          if test -f "$committed" && cmp -s android-licence-files.txt "$committed"; then
+            echo "$committed matches the build's libraries"; exit 0
+          fi
+          # New or stale: print the collected texts (gzip + base64) for the lead to commit.
+          echo "ANDROID_LICENCE_FILES_SHA256 $(sha256sum android-licence-files.txt | cut -d' ' -f1)"
+          echo "ANDROID_LICENCE_FILES_B64_BEGIN"; gzip -9n -c android-licence-files.txt | base64 -w 0; echo; echo "ANDROID_LICENCE_FILES_B64_END"
+          echo "::warning::$committed is missing or stale: commit the texts printed above."
       - name: Verify local native module is linked
         run: |
           for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule expo.modules.everwiltseed.EverwiltSeedModule; do
