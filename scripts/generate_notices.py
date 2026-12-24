@@ -50,6 +50,7 @@ NATIVE_LICENSES = {
 
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
 NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
+ANDROID_TEXTS = Path("docs") / "notices" / "android-licence-files.txt"
 
 # Maven group -> licence, for the libraries in the Gradle runtime classpath. Exact group
 # match; a key ending in "." matches every group under it. Recorded by hand from each
@@ -232,8 +233,12 @@ def render(root: Path) -> str:
         f"The licence texts of the JS packages, copied by CI from each installed package's own "
         f"LICENSE, LICENCE, COPYING or NOTICE files, are in `{NPM_TEXTS.as_posix()}` (CI fails when "
         "they change). Not complete yet: the packages that ship no licence file are listed at the top "
-        "of that file without a text, and the licence texts of the native components and the "
-        "Android libraries are not included yet.",
+        "of that file without a text.",
+        "",
+        f"The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, "
+        f"copied by CI from the Gradle cache, are in `{ANDROID_TEXTS.as_posix()}`. Not complete "
+        "yet: most libraries ship none (they are listed at the top of that file), and the licence "
+        "texts of those libraries and of the native components are not included yet.",
         "",
         "## Native components",
         "",

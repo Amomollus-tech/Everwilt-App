@@ -4,7 +4,9 @@ Everwilt-App uses the open-source software listed here. This file is generated b
 
 Everwilt-App's own code and art are not covered by these licences.
 
-The licence texts of the JS packages, copied by CI from each installed package's own LICENSE, LICENCE, COPYING or NOTICE files, are in `docs/notices/npm-licence-texts.txt` (CI fails when they change). Not complete yet: the packages that ship no licence file are listed at the top of that file without a text, and the licence texts of the native components and the Android libraries are not included yet.
+The licence texts of the JS packages, copied by CI from each installed package's own LICENSE, LICENCE, COPYING or NOTICE files, are in `docs/notices/npm-licence-texts.txt` (CI fails when they change). Not complete yet: the packages that ship no licence file are listed at the top of that file without a text.
+
+The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, copied by CI from the Gradle cache, are in `docs/notices/android-licence-files.txt`. Not complete yet: most libraries ship none (they are listed at the top of that file), and the licence texts of those libraries and of the native components are not included yet.
 
 ## Native components
 
