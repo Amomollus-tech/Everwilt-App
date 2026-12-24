@@ -11,7 +11,9 @@ committed docs/notices/android-runtime-classpath.txt) it finds the library's
 jar or AAR in the Gradle cache (files-2.1 layout) or, failing that, in a Maven
 layout under a directory given with --search. When the cache holds only
 classified archives (react-android-0.81.5-release.aar) it takes the release
-one, else the only one (sources and javadoc never count); a library still
+one, else the only one (sources and javadoc never count), else the one archive
+in the same folder that the runtime variants of the library's Gradle .module
+file name (okio 2.9.0's okio-jvm-2.9.0.jar); a library still
 without an archive is listed with what the cache holds for it instead. It reads every entry whose file
 name starts with LICENSE, LICENCE, NOTICE or COPYING (any case, any folder of
 the archive); inside an AAR it also reads the same entries of classes.jar and
@@ -34,6 +36,7 @@ import argparse
 import hashlib
 import importlib.util
 import io
+import json
 import os
 import re
 import sys
@@ -80,6 +83,32 @@ def entries(zf: zipfile.ZipFile, prefix: str = "") -> list[tuple[str, str]]:
     return sorted(out)
 
 
+def module_file_archives(files: list[Path], a: str, v: str) -> list[Path]:
+    """Archives in `files` that the runtime variants of <a>-<v>.module name (one per name)."""
+    module = next((f for f in files if f.name == f"{a}-{v}.module"), None)
+    if module is None:
+        return []
+    try:
+        variants = json.loads(module.read_text(encoding="utf-8")).get("variants", [])
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        return []
+    if not isinstance(variants, list):
+        return []
+    variants = [x for x in variants if isinstance(x, dict)]
+    runtime = [x for x in variants
+               if isinstance(x.get("attributes"), dict) and x["attributes"].get("org.gradle.usage") == "java-runtime"]
+    by_name = {f.name: f for f in files}
+    out: dict[str, Path] = {}
+    for variant in runtime or variants:
+        for entry in variant.get("files") or []:
+            url = entry.get("url") if isinstance(entry, dict) else None
+            # by_name holds names in this folder only, so a url into another folder never matches.
+            if (isinstance(url, str) and url.endswith(ARCHIVE_EXTS)
+                    and not url[:-4].endswith(("-sources", "-javadoc")) and url in by_name):
+                out[url] = by_name[url]
+    return [out[k] for k in sorted(out)]
+
+
 class ArchiveFinder:
     def __init__(self, cache: Path, search: list[Path]):
         self.cache = cache
@@ -108,6 +137,13 @@ class ArchiveFinder:
                     return f
             if len({f.name for f in classified}) == 1:
                 return classified[0]
+            # A Gradle module file can name an archive of another name in the same folder
+            # (okio 2.9.0's okio-jvm-2.9.0.jar). Take it when its runtime variants name exactly
+            # one; a variant redirected to another module ("available-at") is not followed,
+            # because that module is in the tree in its own right.
+            named = module_file_archives(files, a, v)
+            if len(named) == 1:
+                return named[0]
         for name in names:
             for p in sorted(self.index.get(name, [])):
                 # Maven layout: .../<group path>/<artifact>/<version>/<artifact>-<version>.<ext>

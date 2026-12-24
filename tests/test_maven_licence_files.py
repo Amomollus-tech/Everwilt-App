@@ -3,6 +3,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import tempfile
 import unittest
 import zipfile
@@ -173,6 +174,67 @@ class Collect(unittest.TestCase):
             "okio-3.9.0-a.jar": zip_bytes({"LICENSE": "a"}), "okio-3.9.0-b.jar": zip_bytes({"LICENSE": "b"})})
         text, _ = self.run_collect()
         self.assertIn("  - com.squareup.okio:okio:3.9.0 (cache holds: okio-3.9.0-a.jar, okio-3.9.0-b.jar)", text)
+
+    OKIO = "com.squareup.okio:okio:3.9.0"
+
+    @staticmethod
+    def module_json(variants: list) -> bytes:
+        return json.dumps({"formatVersion": "1.1", "variants": variants}).encode()
+
+    @staticmethod
+    def variant(usage: str, *urls: str, available_at: dict | None = None) -> dict:
+        v = {"name": usage, "attributes": {"org.gradle.usage": usage}}
+        if available_at:
+            v["available-at"] = available_at
+        else:
+            v["files"] = [{"name": u.rsplit("/", 1)[-1], "url": u} for u in urls]
+        return v
+
+    def test_module_file_names_the_archive(self):
+        self.put_files(self.OKIO, {
+            "okio-3.9.0.module": self.module_json([
+                self.variant("java-api", "okio-jvm-3.9.0.jar"),
+                self.variant("java-runtime", "okio-jvm-3.9.0.jar"),
+                self.variant("kotlin-metadata", "okio-metadata-3.9.0.jar")]),
+            "okio-3.9.0.pom": b"<project/>",
+            "okio-jvm-3.9.0.jar": zip_bytes({"META-INF/LICENSE": "jvm text"}),
+            "okio-metadata-3.9.0.jar": zip_bytes({"META-INF/LICENSE": "metadata text"})})
+        text, _ = self.run_collect()
+        self.assertIn("okio-jvm-3.9.0.jar!/META-INF/LICENSE", text)
+        self.assertNotIn("metadata text", text)
+
+    def test_module_file_without_runtime_variants_uses_all(self):
+        self.put_files(self.OKIO, {
+            "okio-3.9.0.module": self.module_json([self.variant("other", "okio-jvm-3.9.0.jar")]),
+            "okio-jvm-3.9.0.jar": zip_bytes({"LICENSE": "jvm text"})})
+        self.assertIn("okio-jvm-3.9.0.jar!/LICENSE", self.run_collect()[0])
+
+    def test_module_file_cases_left_unresolved(self):
+        cases = {
+            "two runtime archives": ([self.variant("java-runtime", "okio-a-3.9.0.jar", "okio-b-3.9.0.jar")],
+                                     ["okio-a-3.9.0.jar", "okio-b-3.9.0.jar"]),
+            "archive not in the folder": ([self.variant("java-runtime", "okio-jvm-3.9.0.jar")], []),
+            "other folder": ([self.variant("java-runtime", "../../okio-jvm/3.9.0/okio-jvm-3.9.0.jar")],
+                             ["okio-jvm-3.9.0.jar"]),
+            "redirect only": ([self.variant("java-runtime", available_at={
+                "url": "../../okio-jvm/3.9.0/okio-jvm-3.9.0.module", "group": "com.squareup.okio",
+                "module": "okio-jvm", "version": "3.9.0"})], ["okio-jvm-3.9.0.jar"]),
+            "sources": ([self.variant("java-runtime", "okio-jvm-3.9.0-sources.jar")],
+                        ["okio-jvm-3.9.0-sources.jar"]),
+            "not json": (None, ["okio-jvm-3.9.0.jar"]),
+            "not an archive": ([self.variant("java-runtime", "okio-3.9.0.klib")], ["okio-3.9.0.klib"]),
+        }
+        for name, (variants, archives) in cases.items():
+            with self.subTest(name):
+                self.tearDown()
+                self.setUp()
+                files = {a: zip_bytes({"LICENSE": a}) for a in archives}
+                files["okio-3.9.0.module"] = b"{not json" if variants is None else self.module_json(variants)
+                self.put_files(self.OKIO, files)
+                text, _ = self.run_collect()
+                self.assertIn("  - com.squareup.okio:okio:3.9.0 (cache holds: ", text)
+                self.assertIn("okio-3.9.0.module", text.split("okio:3.9.0 (cache holds: ")[1].split("\n")[0])
+                self.assertNotIn("okio:3.9.0 (Apache-2.0)", text)
 
     def test_metadata_only_is_explained(self):
         self.put_files("androidx.annotation:annotation:1.8.1", {
