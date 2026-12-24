@@ -236,6 +236,21 @@ class Collect(unittest.TestCase):
                 self.assertIn("okio-3.9.0.module", text.split("okio:3.9.0 (cache holds: ")[1].split("\n")[0])
                 self.assertNotIn("okio:3.9.0 (Apache-2.0)", text)
 
+    def test_unresolved_module_file_is_described_in_the_log(self):
+        self.put_files(self.OKIO, {"okio-3.9.0.module": self.module_json([
+            self.variant("java-api", "okio-jvm-3.9.0.jar"),
+            self.variant("java-runtime", available_at={"group": "com.squareup.okio", "module": "okio-jvm",
+                                                       "version": "3.9.0", "url": "../x.module"})])})
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            text, _ = self.run_collect()
+        self.assertEqual(err.getvalue(), "no archive for com.squareup.okio:okio:3.9.0: okio-3.9.0.module: "
+                         "java-api [java-api] -> okio-jvm-3.9.0.jar; "
+                         "java-runtime [java-runtime] -> available-at com.squareup.okio:okio-jvm:3.9.0\n")
+        self.assertNotIn("java-api", text)  # the log only, not the committed file
+        self.assertEqual(mlf.describe_module_file(self.cache / "nope.module"),
+                         "nope.module: not readable as JSON")
+
     def test_metadata_only_is_explained(self):
         self.put_files("androidx.annotation:annotation:1.8.1", {
             "annotation-1.8.1.module": b"{}", "annotation-1.8.1.pom": b"<project/>"})

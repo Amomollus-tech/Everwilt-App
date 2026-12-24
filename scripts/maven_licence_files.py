@@ -90,7 +90,7 @@ def module_file_archives(files: list[Path], a: str, v: str) -> list[Path]:
         return []
     try:
         variants = json.loads(module.read_text(encoding="utf-8")).get("variants", [])
-    except (ValueError, UnicodeDecodeError, AttributeError):
+    except (OSError, ValueError, UnicodeDecodeError, AttributeError):
         return []
     if not isinstance(variants, list):
         return []
@@ -107,6 +107,26 @@ def module_file_archives(files: list[Path], a: str, v: str) -> list[Path]:
                     and not url[:-4].endswith(("-sources", "-javadoc")) and url in by_name):
                 out[url] = by_name[url]
     return [out[k] for k in sorted(out)]
+
+
+def describe_module_file(path: Path) -> str:
+    """One line on a Gradle .module file's variants, for the CI log: name [usage] -> files or redirect."""
+    try:
+        variants = json.loads(path.read_text(encoding="utf-8")).get("variants", [])
+    except (OSError, ValueError, UnicodeDecodeError, AttributeError):
+        return f"{path.name}: not readable as JSON"
+    out = []
+    for x in variants if isinstance(variants, list) else []:
+        if not isinstance(x, dict):
+            continue
+        attrs = x.get("attributes") if isinstance(x.get("attributes"), dict) else {}
+        at = x.get("available-at") if isinstance(x.get("available-at"), dict) else None
+        if at:
+            target = "available-at " + ":".join(str(at.get(k, "?")) for k in ("group", "module", "version"))
+        else:
+            target = ", ".join(str(f.get("url")) for f in x.get("files") or [] if isinstance(f, dict)) or "no files"
+        out.append(f"{x.get('name', '?')} [{attrs.get('org.gradle.usage', '?')}] -> {target}")
+    return f"{path.name}: " + ("; ".join(out) or "no variants")
 
 
 class ArchiveFinder:
@@ -172,6 +192,8 @@ def collect(tree: Path, cache: Path, search: list[Path]) -> tuple[str, dict[str,
         path = finder.find(g, a, v)
         if path is None:
             no_archive.append(c + finder.why_missing(g, a, v))
+            for module in sorted(finder.cache.glob(f"{g}/{a}/{v}/*/{a}-{v}.module"))[:1]:
+                print(f"no archive for {c}: {describe_module_file(module)}", file=sys.stderr)
             continue
         try:
             with zipfile.ZipFile(path) as zf:
