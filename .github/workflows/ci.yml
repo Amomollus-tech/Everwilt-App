@@ -52,6 +52,10 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Third-party notices current, licence texts collected
         run: python3 scripts/generate_notices.py --check --texts third-party-licenses.txt
+      - name: Licence texts in the log (gzip + base64, for the lead to commit)
+        run: |
+          echo "LICENSE_TEXTS_SHA256 $(sha256sum third-party-licenses.txt | cut -d' ' -f1)"
+          echo "LICENSE_TEXTS_B64_BEGIN"; gzip -9n -c third-party-licenses.txt | base64 -w 0; echo; echo "LICENSE_TEXTS_B64_END"
       - uses: actions/upload-artifact@v4
         with:
           name: third-party-licenses
@@ -121,6 +125,12 @@ jobs:
           else
             echo "::warning::No Android dependency tree was written; the notices were not compared."
           fi
+      - name: Licence each Android library's POM declares (informational)
+        continue-on-error: true
+        run: |
+          tree=docs/notices/android-runtime-classpath.txt
+          if test -s native-dependencies.txt; then tree=native-dependencies.txt; fi
+          python3 scripts/maven_pom_licenses.py --tree "$tree" --search node_modules
       - name: Verify local native module is linked
         run: |
           for m in expo.modules.everwiltargon2.EverwiltArgon2Module expo.modules.everwiltwiltglass.EverwiltWiltglassModule expo.modules.everwiltseed.EverwiltSeedModule; do
