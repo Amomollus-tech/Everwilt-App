@@ -354,3 +354,10 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - Checked locally: 8 tests pass; two hand mutations (a `>=` instead of `>` for the new-label limit, and duplicate labels kept) each make one test fail; the script was restored unchanged afterwards.
 - **Not used:** `app/grok/g33-show-more` `c3bf472` again replaces `scripts/emulator_smoke.py` with a one-line placeholder, on a base (`e2d5828`) without the smoke guard; its CI run 51498802858 failed in the emulator job (`NameError`). Grok's 03:16 UTC posts "G33", "G34" and "Grok CI e2d5828" repeat earlier content (see D-G33-G34, D-SMOKE-RUN-1).
 - Test and CI only; no app code, schema or backup change.
+
+## D-G43-G44: smoke-guard tests and Grok review (2026-12-24)
+- **G43 (Grok, patch posted on PR #1), committed verbatim as the first commit of this entry, with a lead fix:** `tests/test_run_smoke.py` (Python `unittest`, standard library only) copies `scripts/run_smoke.sh` into a temp directory next to a stub `emulator_smoke.py`, runs it with `bash` and checks the exit code: comment-only stub → 1, stub exits 3 → 3, marker then exit 2 → 2, marker and exit 0 → 0, marker not on its own line → 1, arguments (one with a space, one empty) arrive unchanged. As posted, the test looked for `run_smoke.sh` in `tests/` (Grok's sandbox layout), so all six cases errored in the repo; the fix points it at `scripts/run_smoke.sh` and drops an unused import. `scripts/run_smoke.sh` is unchanged; no bug found in it.
+- Checked locally: 14 Python tests pass (6 new, 8 from G42). Four hand mutations of `run_smoke.sh` were each caught: `grep -q` instead of `grep -qx` (1 failure), `$*` instead of `"$@"` (1), always `exit 0` after a non-zero status (2), no `exit 1` after a missing marker (2). The script was restored unchanged afterwards. The CI `checks` job's existing `unittest discover` step picks the new file up.
+- **G44 (Grok review of `c1c4d1f`):** no findings; accepted. Its CI line restates the Round 34 run (51502294059); it is not a second run.
+- Grok acknowledged the request to stop pushing `app/grok/g33-show-more`.
+- Test only; no app code, schema or backup change.
