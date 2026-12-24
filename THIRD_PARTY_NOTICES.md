@@ -4,7 +4,7 @@ Everwilt-App uses the open-source software listed here. This file is generated b
 
 Everwilt-App's own code and art are not covered by these licences.
 
-Not complete yet: the full licence texts and copyright lines of each package are collected by CI as an artifact and are not in this file yet.
+The licence texts of the JS packages, copied by CI from each installed package's own LICENSE, LICENCE, COPYING or NOTICE files, are in `docs/notices/npm-licence-texts.txt` (CI fails when they change). Not complete yet: the packages that ship no licence file are listed at the top of that file without a text, and the licence texts of the native components and the Android libraries are not included yet.
 
 ## Native components
 
@@ -23,7 +23,7 @@ Not complete yet: the full licence texts and copyright lines of each package are
 | Apache-2.0 | 84 |
 | MIT | 28 |
 | MIT (Expo) | 8 |
-| BSD-style (Bolts licence; not yet confirmed) | 1 |
+| BSD (as the bolts-tasks 1.4.0 POM declares; variant not stated) | 1 |
 | Bouncy Castle Licence (MIT-style) | 1 |
 
 ### Apache-2.0
@@ -155,7 +155,7 @@ Not complete yet: the full licence texts and copyright lines of each package are
 - `host.exp.exponent:expo.modules.screencapture:8.0.10`
 - `host.exp.exponent:expo.modules.securestore:15.0.8`
 
-### BSD-style (Bolts licence; not yet confirmed)
+### BSD (as the bolts-tasks 1.4.0 POM declares; variant not stated)
 
 - `com.parse.bolts:bolts-tasks:1.4.0`
 

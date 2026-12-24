@@ -52,10 +52,15 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Third-party notices current, licence texts collected
         run: python3 scripts/generate_notices.py --check --texts third-party-licenses.txt
-      - name: Licence texts in the log (gzip + base64, for the lead to commit)
+      - name: Licence texts match docs/notices/npm-licence-texts.txt
         run: |
+          if cmp -s third-party-licenses.txt docs/notices/npm-licence-texts.txt; then
+            echo "docs/notices/npm-licence-texts.txt matches the installed packages"; exit 0
+          fi
+          # Stale: print the collected texts (gzip + base64) for the lead to commit, then fail.
           echo "LICENSE_TEXTS_SHA256 $(sha256sum third-party-licenses.txt | cut -d' ' -f1)"
           echo "LICENSE_TEXTS_B64_BEGIN"; gzip -9n -c third-party-licenses.txt | base64 -w 0; echo; echo "LICENSE_TEXTS_B64_END"
+          echo "::error::docs/notices/npm-licence-texts.txt is stale: commit the texts printed above."; exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: third-party-licenses

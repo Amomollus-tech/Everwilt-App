@@ -49,10 +49,12 @@ NATIVE_LICENSES = {
 }
 
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
+NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
 
 # Maven group -> licence, for the libraries in the Gradle runtime classpath. Exact group
 # match; a key ending in "." matches every group under it. Recorded by hand from each
-# project's published licence; a group missing here is an error.
+# project's published licence; a group missing here is an error. CI checks every library's
+# own POM against this table (scripts/maven_pom_licenses.py).
 MAVEN_GROUP_LICENSES = {
     "androidx.": "Apache-2.0",
     "com.facebook.fbjni": "Apache-2.0",
@@ -63,7 +65,7 @@ MAVEN_GROUP_LICENSES = {
     "com.facebook.yoga": "MIT",
     "com.google.code.findbugs": "Apache-2.0",
     "com.google.guava": "Apache-2.0",
-    "com.parse.bolts": "BSD-style (Bolts licence; not yet confirmed)",
+    "com.parse.bolts": "BSD (as the bolts-tasks 1.4.0 POM declares; variant not stated)",
     "com.squareup.okhttp3": "Apache-2.0",
     "com.squareup.okio": "Apache-2.0",
     "commons-codec": "Apache-2.0",
@@ -227,8 +229,11 @@ def render(root: Path) -> str:
         "",
         "Everwilt-App's own code and art are not covered by these licences.",
         "",
-        "Not complete yet: the full licence texts and copyright lines of each package are "
-        "collected by CI as an artifact and are not in this file yet.",
+        f"The licence texts of the JS packages, copied by CI from each installed package's own "
+        f"LICENSE, LICENCE, COPYING or NOTICE files, are in `{NPM_TEXTS.as_posix()}` (CI fails when "
+        "they change). Not complete yet: the packages that ship no licence file are listed at the top "
+        "of that file without a text, and the licence texts of the native components and the "
+        "Android libraries are not included yet.",
         "",
         "## Native components",
         "",
