@@ -19,11 +19,16 @@ Sources:
     An artifact missing from NATIVE_LICENSES is an error, so a new native
     dependency can't be added without recording its licence.
   * app.json: SQLCipher, when the expo-sqlite plugin has useSQLCipher.
+  * docs/notices/android-runtime-classpath.txt: the Gradle releaseRuntimeClasspath
+    tree of the Android app (androidx, React Native, Hermes, Kotlin and the rest
+    that Expo and React Native pull in), copied from CI. Each library's licence
+    comes from MAVEN_GROUP_LICENSES; a group missing there is an error.
 
-Transitive Android libraries (androidx, Hermes and others pulled in by Expo and
-React Native) are not listed here; CI writes the Gradle dependency tree as an
-artifact. The app's own code and art are not third-party and are not licensed
-here.
+  python3 scripts/generate_notices.py --android-tree FILE
+        (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
+        different Android libraries than the committed tree.
+
+The app's own code and art are not third-party and are not licensed here.
 """
 
 from __future__ import annotations
@@ -42,6 +47,40 @@ NATIVE_LICENSES = {
     "androidx.media3:": ("AndroidX Media3", "Apache-2.0"),
     "org.bouncycastle:": ("Bouncy Castle", "Bouncy Castle Licence (MIT-style)"),
 }
+
+ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
+
+# Maven group -> licence, for the libraries in the Gradle runtime classpath. Exact group
+# match; a key ending in "." matches every group under it. Recorded by hand from each
+# project's published licence; a group missing here is an error.
+MAVEN_GROUP_LICENSES = {
+    "androidx.": "Apache-2.0",
+    "com.facebook.fbjni": "Apache-2.0",
+    "com.facebook.fresco": "MIT",
+    "com.facebook.infer.annotation": "MIT",
+    "com.facebook.react": "MIT",
+    "com.facebook.soloader": "Apache-2.0",
+    "com.facebook.yoga": "MIT",
+    "com.google.code.findbugs": "Apache-2.0",
+    "com.google.guava": "Apache-2.0",
+    "com.parse.bolts": "BSD-style (Bolts licence; not yet confirmed)",
+    "com.squareup.okhttp3": "Apache-2.0",
+    "com.squareup.okio": "Apache-2.0",
+    "commons-codec": "Apache-2.0",
+    "commons-io": "Apache-2.0",
+    "expo.modules.asset": "MIT (Expo)",
+    "host.exp.exponent": "MIT (Expo)",
+    "javax.inject": "Apache-2.0",
+    "org.bouncycastle": "Bouncy Castle Licence (MIT-style)",
+    "org.jetbrains": "Apache-2.0",
+    "org.jetbrains.kotlin": "Apache-2.0",
+    "org.jetbrains.kotlinx": "Apache-2.0",
+    "org.jspecify": "Apache-2.0",
+}
+
+TREE_START = "releaseRuntimeClasspath - "
+# "--- g:a:v", "--- g:a:v -> v2", "--- g:a -> v2", "--- g:a:+ -> g2:a2:v2", then an optional marker.
+TREE_DEP = re.compile(r"[+\\]--- (?P<coord>[^\s]+)(?: -> (?P<to>[^\s]+))?(?: \((?P<mark>[*cn])\))?\s*$")
 
 GRADLE_DEP = re.compile(r"""^\s*(implementation|api)\s*\(?\s*['"]([^'":\s]+):([^'":\s]+):([^'"\s]+)['"]""")
 LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE)([._-].*)?$", re.IGNORECASE)
@@ -92,6 +131,76 @@ def native_dependencies(root: Path) -> list[dict]:
     return out
 
 
+def parse_android_tree(text: str) -> list[str]:
+    """Resolved group:artifact:version coordinates of a Gradle dependencies tree, sorted.
+
+    Reads the releaseRuntimeClasspath section only. Project dependencies and the
+    constraint (c) and unresolved (n) lines are skipped; repeats (*) count once.
+    """
+    lines = text.splitlines()
+    try:
+        start = next(i for i, ln in enumerate(lines) if ln.startswith(TREE_START))
+    except StopIteration:
+        raise NoticeError("no releaseRuntimeClasspath section in the Android dependency tree")
+    out: set[str] = set()
+    for ln in lines[start + 1:]:
+        if not ln.strip() or ln.lstrip()[:1] not in ("+", "\\", "|"):
+            break
+        if "--- project " in ln:
+            continue
+        m = TREE_DEP.search(ln)
+        if not m:
+            if "--- " in ln:
+                raise NoticeError(f"unrecognised dependency tree line: {ln.strip()}")
+            continue
+        if m.group("mark") in ("c", "n"):
+            continue
+        parts = m.group("coord").split(":")
+        to = m.group("to")
+        if to and ":" in to:
+            parts = to.split(":")
+        elif to:
+            parts = parts[:2] + [to]
+        if len(parts) != 3 or not all(parts):
+            raise NoticeError(f"unrecognised dependency tree line: {ln.strip()}")
+        out.add(":".join(parts))
+    if not out:
+        raise NoticeError("the Android dependency tree lists no libraries")
+    return sorted(out)
+
+
+def maven_license(group: str) -> str:
+    if group in MAVEN_GROUP_LICENSES:
+        return MAVEN_GROUP_LICENSES[group]
+    for key, lic in MAVEN_GROUP_LICENSES.items():
+        if key.endswith(".") and group.startswith(key):
+            return lic
+    raise NoticeError(f"no licence recorded for Maven group {group} in MAVEN_GROUP_LICENSES")
+
+
+def android_libraries(root: Path) -> list[dict]:
+    path = root / ANDROID_TREE
+    if not path.is_file():
+        raise NoticeError(f"{ANDROID_TREE} is missing")
+    return [{"coordinate": c, "license": maven_license(c.split(":")[0])}
+            for c in parse_android_tree(path.read_text(encoding="utf-8"))]
+
+
+def compare_android_tree(root: Path, built: Path) -> int:
+    committed = set(parse_android_tree((root / ANDROID_TREE).read_text(encoding="utf-8")))
+    current = set(parse_android_tree(built.read_text(encoding="utf-8")))
+    if committed == current:
+        print(f"{ANDROID_TREE} matches the build ({len(current)} libraries)")
+        return 0
+    print(f"{ANDROID_TREE} is stale: copy the build's releaseRuntimeClasspath tree into it and "
+          "run python3 scripts/generate_notices.py", file=sys.stderr)
+    for c in sorted(current - committed):
+        print(f"  added: {c}", file=sys.stderr)
+    for c in sorted(committed - current):
+        print(f"  removed: {c}", file=sys.stderr)
+    return 1
+
+
 def uses_sqlcipher(root: Path) -> bool:
     app = json.loads((root / "app.json").read_text(encoding="utf-8"))
     for plugin in app.get("expo", {}).get("plugins", []):
@@ -104,6 +213,7 @@ def uses_sqlcipher(root: Path) -> bool:
 def render(root: Path) -> str:
     pkgs = npm_packages(root)
     native = native_dependencies(root)
+    android = android_libraries(root)
     by_license: dict[str, list[dict]] = {}
     for p in pkgs:
         by_license.setdefault(p["license"], []).append(p)
@@ -117,9 +227,8 @@ def render(root: Path) -> str:
         "",
         "Everwilt-App's own code and art are not covered by these licences.",
         "",
-        "Not complete yet: the full licence texts and copyright lines of each package, and the "
-        "Android libraries that Expo and React Native pull in, are collected by CI as artifacts "
-        "and are not in this file yet.",
+        "Not complete yet: the full licence texts and copyright lines of each package are "
+        "collected by CI as an artifact and are not in this file yet.",
         "",
         "## Native components",
         "",
@@ -131,6 +240,26 @@ def render(root: Path) -> str:
     if uses_sqlcipher(root):
         lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
                      "(`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |")
+    by_android: dict[str, list[str]] = {}
+    for a in android:
+        by_android.setdefault(a["license"], []).append(a["coordinate"])
+    a_order = sorted(by_android, key=lambda k: (-len(by_android[k]), k))
+    lines += [
+        "",
+        "## Android libraries",
+        "",
+        f"{len(android)} libraries in the Android app's Gradle runtime classpath "
+        f"(`{ANDROID_TREE.as_posix()}`), grouped by licence. These include the native parts of "
+        "React Native, Hermes, Expo and AndroidX; the native components above are among them.",
+        "",
+        "| Licence | Libraries |",
+        "|---|---|",
+    ]
+    for lic in a_order:
+        lines.append(f"| {lic} | {len(by_android[lic])} |")
+    for lic in a_order:
+        lines += ["", f"### {lic}", ""]
+        lines += [f"- `{c}`" for c in by_android[lic]]
     lines += [
         "",
         "## JavaScript packages",
@@ -183,7 +312,15 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="fail if THIRD_PARTY_NOTICES.md is stale")
     ap.add_argument("--texts", metavar="OUT", help="also write the licence texts from node_modules")
+    ap.add_argument("--android-tree", metavar="FILE",
+                    help="only compare FILE (Gradle dependencies output) with the committed tree")
     args = ap.parse_args(argv)
+    if args.android_tree:
+        try:
+            return compare_android_tree(root, Path(args.android_tree))
+        except (NoticeError, OSError, ValueError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
     try:
         content = render(root)
     except (NoticeError, OSError, ValueError) as e:

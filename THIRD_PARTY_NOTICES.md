@@ -4,7 +4,7 @@ Everwilt-App uses the open-source software listed here. This file is generated b
 
 Everwilt-App's own code and art are not covered by these licences.
 
-Not complete yet: the full licence texts and copyright lines of each package, and the Android libraries that Expo and React Native pull in, are collected by CI as artifacts and are not in this file yet.
+Not complete yet: the full licence texts and copyright lines of each package are collected by CI as an artifact and are not in this file yet.
 
 ## Native components
 
@@ -13,6 +13,155 @@ Not complete yet: the full licence texts and copyright lines of each package, an
 | Bouncy Castle | `org.bouncycastle:bcprov-jdk15to18:1.79` | Bouncy Castle Licence (MIT-style) | everwilt-argon2 |
 | AndroidX Media3 | `androidx.media3:media3-exoplayer:1.4.1` | Apache-2.0 | everwilt-seed |
 | SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite (`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |
+
+## Android libraries
+
+122 libraries in the Android app's Gradle runtime classpath (`docs/notices/android-runtime-classpath.txt`), grouped by licence. These include the native parts of React Native, Hermes, Expo and AndroidX; the native components above are among them.
+
+| Licence | Libraries |
+|---|---|
+| Apache-2.0 | 84 |
+| MIT | 28 |
+| MIT (Expo) | 8 |
+| BSD-style (Bolts licence; not yet confirmed) | 1 |
+| Bouncy Castle Licence (MIT-style) | 1 |
+
+### Apache-2.0
+
+- `androidx.activity:activity:1.7.0`
+- `androidx.annotation:annotation-experimental:1.4.0`
+- `androidx.annotation:annotation-jvm:1.8.1`
+- `androidx.annotation:annotation:1.8.1`
+- `androidx.appcompat:appcompat-resources:1.7.0`
+- `androidx.appcompat:appcompat:1.7.0`
+- `androidx.arch.core:core-common:2.2.0`
+- `androidx.arch.core:core-runtime:2.2.0`
+- `androidx.asynclayoutinflater:asynclayoutinflater:1.0.0`
+- `androidx.autofill:autofill:1.1.0`
+- `androidx.biometric:biometric:1.1.0`
+- `androidx.collection:collection:1.2.0`
+- `androidx.concurrent:concurrent-futures:1.1.0`
+- `androidx.coordinatorlayout:coordinatorlayout:1.0.0`
+- `androidx.core:core-ktx:1.13.1`
+- `androidx.core:core:1.13.1`
+- `androidx.cursoradapter:cursoradapter:1.0.0`
+- `androidx.customview:customview:1.0.0`
+- `androidx.documentfile:documentfile:1.1.0`
+- `androidx.drawerlayout:drawerlayout:1.0.0`
+- `androidx.emoji2:emoji2-views-helper:1.3.0`
+- `androidx.emoji2:emoji2:1.3.0`
+- `androidx.exifinterface:exifinterface:1.3.6`
+- `androidx.fragment:fragment:1.5.4`
+- `androidx.interpolator:interpolator:1.0.0`
+- `androidx.legacy:legacy-support-core-ui:1.0.0`
+- `androidx.legacy:legacy-support-core-utils:1.0.0`
+- `androidx.legacy:legacy-support-v4:1.0.0`
+- `androidx.lifecycle:lifecycle-common:2.6.2`
+- `androidx.lifecycle:lifecycle-livedata-core:2.6.2`
+- `androidx.lifecycle:lifecycle-livedata:2.6.2`
+- `androidx.lifecycle:lifecycle-process:2.6.2`
+- `androidx.lifecycle:lifecycle-runtime:2.6.2`
+- `androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2`
+- `androidx.lifecycle:lifecycle-viewmodel:2.6.2`
+- `androidx.loader:loader:1.0.0`
+- `androidx.localbroadcastmanager:localbroadcastmanager:1.0.0`
+- `androidx.media3:media3-common:1.4.1`
+- `androidx.media3:media3-container:1.4.1`
+- `androidx.media3:media3-database:1.4.1`
+- `androidx.media3:media3-datasource:1.4.1`
+- `androidx.media3:media3-decoder:1.4.1`
+- `androidx.media3:media3-exoplayer:1.4.1`
+- `androidx.media3:media3-extractor:1.4.1`
+- `androidx.media:media:1.0.0`
+- `androidx.print:print:1.0.0`
+- `androidx.profileinstaller:profileinstaller:1.3.1`
+- `androidx.resourceinspection:resourceinspection-annotation:1.0.1`
+- `androidx.savedstate:savedstate:1.2.1`
+- `androidx.slidingpanelayout:slidingpanelayout:1.0.0`
+- `androidx.startup:startup-runtime:1.1.1`
+- `androidx.swiperefreshlayout:swiperefreshlayout:1.1.0`
+- `androidx.tracing:tracing-ktx:1.2.0`
+- `androidx.tracing:tracing:1.2.0`
+- `androidx.vectordrawable:vectordrawable-animated:1.1.0`
+- `androidx.vectordrawable:vectordrawable:1.1.0`
+- `androidx.versionedparcelable:versionedparcelable:1.1.1`
+- `androidx.viewpager:viewpager:1.0.0`
+- `com.facebook.fbjni:fbjni:0.7.0`
+- `com.facebook.soloader:annotation:0.12.1`
+- `com.facebook.soloader:nativeloader:0.12.1`
+- `com.facebook.soloader:soloader:0.12.1`
+- `com.google.code.findbugs:jsr305:3.0.2`
+- `com.google.guava:failureaccess:1.0.2`
+- `com.google.guava:guava:33.0.0-android`
+- `com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava`
+- `com.squareup.okhttp3:okhttp-urlconnection:4.9.2`
+- `com.squareup.okhttp3:okhttp:4.9.2`
+- `com.squareup.okio:okio:2.9.0`
+- `commons-codec:commons-codec:1.10`
+- `commons-io:commons-io:2.6`
+- `javax.inject:javax.inject:1`
+- `org.jetbrains.kotlin:kotlin-annotations-jvm:1.3.72`
+- `org.jetbrains.kotlin:kotlin-reflect:2.1.20`
+- `org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20`
+- `org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20`
+- `org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20`
+- `org.jetbrains.kotlin:kotlin-stdlib:2.1.20`
+- `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3`
+- `org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.7.3`
+- `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3`
+- `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3`
+- `org.jetbrains:annotations:23.0.0`
+- `org.jspecify:jspecify:1.0.0`
+
+### MIT
+
+- `com.facebook.fresco:animated-base:3.6.0`
+- `com.facebook.fresco:animated-drawable:3.6.0`
+- `com.facebook.fresco:animated-gif:3.6.0`
+- `com.facebook.fresco:drawee:3.6.0`
+- `com.facebook.fresco:fbcore:3.6.0`
+- `com.facebook.fresco:fresco:3.6.0`
+- `com.facebook.fresco:imagepipeline-base:3.6.0`
+- `com.facebook.fresco:imagepipeline-native:3.6.0`
+- `com.facebook.fresco:imagepipeline-okhttp3:3.6.0`
+- `com.facebook.fresco:imagepipeline:3.6.0`
+- `com.facebook.fresco:memory-type-ashmem:3.6.0`
+- `com.facebook.fresco:memory-type-java:3.6.0`
+- `com.facebook.fresco:memory-type-native:3.6.0`
+- `com.facebook.fresco:middleware:3.6.0`
+- `com.facebook.fresco:nativeimagefilters:3.6.0`
+- `com.facebook.fresco:nativeimagetranscoder:3.6.0`
+- `com.facebook.fresco:soloader:3.6.0`
+- `com.facebook.fresco:ui-common:3.6.0`
+- `com.facebook.fresco:ui-core:3.6.0`
+- `com.facebook.fresco:urimod:3.6.0`
+- `com.facebook.fresco:vito-options:3.6.0`
+- `com.facebook.fresco:vito-renderer:3.6.0`
+- `com.facebook.fresco:vito-source:3.6.0`
+- `com.facebook.fresco:webpsupport:3.6.0`
+- `com.facebook.infer.annotation:infer-annotation:0.18.0`
+- `com.facebook.react:hermes-android:0.81.5`
+- `com.facebook.react:react-android:0.81.5`
+- `com.facebook.yoga:proguard-annotations:1.19.0`
+
+### MIT (Expo)
+
+- `expo.modules.asset:expo.modules.asset:12.0.14`
+- `host.exp.exponent:expo.modules.crypto:15.0.9`
+- `host.exp.exponent:expo.modules.documentpicker:14.0.8`
+- `host.exp.exponent:expo.modules.filesystem:19.0.24`
+- `host.exp.exponent:expo.modules.font:14.0.12`
+- `host.exp.exponent:expo.modules.keepawake:15.0.8`
+- `host.exp.exponent:expo.modules.screencapture:8.0.10`
+- `host.exp.exponent:expo.modules.securestore:15.0.8`
+
+### BSD-style (Bolts licence; not yet confirmed)
+
+- `com.parse.bolts:bolts-tasks:1.4.0`
+
+### Bouncy Castle Licence (MIT-style)
+
+- `org.bouncycastle:bcprov-jdk15to18:1.79`
 
 ## JavaScript packages
 

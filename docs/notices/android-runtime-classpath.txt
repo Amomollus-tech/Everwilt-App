@@ -1,0 +1,514 @@
+# Gradle releaseRuntimeClasspath of the Android app, copied from GitHub CI run 51632959725
+# (job android-apk, commit e2f3115). Read by scripts/generate_notices.py; CI fails when the
+# build's tree resolves to different libraries. Refresh: copy the tree printed in the APK job log.
+
+releaseRuntimeClasspath - Runtime classpath of '/release'.
++--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20
+|    +--- org.jetbrains:annotations:13.0 -> 23.0.0
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 2.1.20 (c)
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0 -> 1.8.20 (c)
+|    \--- org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20 (c)
++--- project :expo
+|    +--- project :everwilt-argon2
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20
+|    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20 (*)
+|    |    \--- org.bouncycastle:bcprov-jdk15to18:1.79
+|    +--- project :everwilt-seed
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    \--- androidx.media3:media3-exoplayer:1.4.1
+|    |         +--- androidx.annotation:annotation:1.3.0 -> 1.8.1
+|    |         |    \--- androidx.annotation:annotation-jvm:1.8.1
+|    |         |         \--- org.jetbrains.kotlin:kotlin-stdlib:1.7.10 -> 2.1.20 (*)
+|    |         +--- androidx.collection:collection:1.2.0
+|    |         |    \--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         +--- androidx.core:core:1.8.0 -> 1.13.1
+|    |         |    +--- androidx.annotation:annotation:1.6.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.annotation:annotation-experimental:1.4.0
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.7.10 -> 2.1.20 (*)
+|    |         |    +--- androidx.collection:collection:1.0.0 -> 1.2.0 (*)
+|    |         |    +--- androidx.concurrent:concurrent-futures:1.0.0 -> 1.1.0
+|    |         |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    \--- com.google.guava:listenablefuture:1.0 -> 9999.0-empty-to-avoid-conflict-with-guava
+|    |         |    +--- androidx.interpolator:interpolator:1.0.0
+|    |         |    |    \--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2
+|    |         |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.arch.core:core-common:2.2.0
+|    |         |    |    |    \--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.arch.core:core-runtime:2.2.0
+|    |         |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    |    \--- androidx.arch.core:core-common:2.2.0 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2
+|    |         |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4 -> 1.7.3
+|    |         |    |    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3
+|    |         |    |    |    |    |    \--- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3
+|    |         |    |    |    |    |         +--- org.jetbrains:annotations:23.0.0
+|    |         |    |    |    |    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.7.3
+|    |         |    |    |    |    |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 (c)
+|    |         |    |    |    |    |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3 (c)
+|    |         |    |    |    |    |         |    \--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 (c)
+|    |         |    |    |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.20 -> 2.1.20
+|    |         |    |    |    |    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20 (*)
+|    |         |    |    |    |    |         \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20
+|    |         |    |    |    |    |              +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.20 -> 2.1.20 (*)
+|    |         |    |    |    |    |              \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.20 -> 2.1.20 (*)
+|    |         |    |    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.7.3 (*)
+|    |         |    |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-process:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (c)
+|    |         |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (c)
+|    |         |    |    +--- androidx.profileinstaller:profileinstaller:1.3.0 -> 1.3.1
+|    |         |    |    |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- androidx.concurrent:concurrent-futures:1.1.0 (*)
+|    |         |    |    |    +--- androidx.startup:startup-runtime:1.1.1
+|    |         |    |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    |    |    \--- androidx.tracing:tracing:1.0.0 -> 1.2.0
+|    |         |    |    |    |         +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |    |    |    |         \--- androidx.tracing:tracing-ktx:1.2.0 (c)
+|    |         |    |    |    \--- com.google.guava:listenablefuture:1.0 -> 9999.0-empty-to-avoid-conflict-with-guava
+|    |         |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (c)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-process:2.6.2 (c)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (c)
+|    |         |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (c)
+|    |         |    +--- androidx.versionedparcelable:versionedparcelable:1.1.1
+|    |         |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    \--- androidx.collection:collection:1.0.0 -> 1.2.0 (*)
+|    |         |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.20 (*)
+|    |         |    \--- androidx.core:core-ktx:1.13.1 (c)
+|    |         +--- androidx.exifinterface:exifinterface:1.3.6
+|    |         |    \--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         +--- androidx.media3:media3-common:1.4.1
+|    |         |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         |    +--- com.google.guava:guava:33.0.0-android
+|    |         |    |    +--- com.google.guava:failureaccess:1.0.2
+|    |         |    |    \--- com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
+|    |         |    +--- androidx.annotation:annotation-experimental:1.3.1 -> 1.4.0 (*)
+|    |         |    +--- androidx.media3:media3-container:1.4.1 (c)
+|    |         |    +--- androidx.media3:media3-database:1.4.1 (c)
+|    |         |    +--- androidx.media3:media3-datasource:1.4.1 (c)
+|    |         |    +--- androidx.media3:media3-decoder:1.4.1 (c)
+|    |         |    +--- androidx.media3:media3-exoplayer:1.4.1 (c)
+|    |         |    \--- androidx.media3:media3-extractor:1.4.1 (c)
+|    |         +--- androidx.media3:media3-container:1.4.1
+|    |         |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         |    \--- androidx.media3:media3-common:1.4.1 (*)
+|    |         +--- androidx.media3:media3-datasource:1.4.1
+|    |         |    +--- androidx.media3:media3-common:1.4.1 (*)
+|    |         |    +--- androidx.media3:media3-database:1.4.1
+|    |         |    |    +--- androidx.media3:media3-common:1.4.1 (*)
+|    |         |    |    \--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         |    \--- androidx.exifinterface:exifinterface:1.3.6 (*)
+|    |         +--- androidx.media3:media3-decoder:1.4.1
+|    |         |    +--- androidx.media3:media3-common:1.4.1 (*)
+|    |         |    \--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         +--- androidx.media3:media3-extractor:1.4.1
+|    |         |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.media3:media3-common:1.4.1 (*)
+|    |         |    +--- androidx.media3:media3-container:1.4.1 (*)
+|    |         |    \--- androidx.media3:media3-decoder:1.4.1 (*)
+|    |         \--- androidx.media3:media3-database:1.4.1 (*)
+|    +--- project :everwilt-wiltglass
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    +--- project :expo-constants
+|    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    \--- commons-io:commons-io:2.6
+|    +--- project :expo-modules-core
+|    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 (*)
+|    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 (*)
+|    |    +--- androidx.core:core-ktx:1.13.1
+|    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    +--- androidx.core:core:1.13.1 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.20 (*)
+|    |    |    \--- androidx.core:core:1.13.1 (c)
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    +--- org.jetbrains.kotlin:kotlin-reflect:2.1.20
+|    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20 (*)
+|    |    +--- androidx.annotation:annotation:1.7.1 -> 1.8.1 (*)
+|    |    +--- androidx.tracing:tracing-ktx:1.2.0
+|    |    |    +--- androidx.tracing:tracing:1.2.0 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.21 -> 2.1.20 (*)
+|    |    |    \--- androidx.tracing:tracing:1.2.0 (c)
+|    |    \--- com.facebook.react:react-android -> 0.81.5
+|    |         +--- androidx.appcompat:appcompat:1.7.0
+|    |         |    +--- androidx.activity:activity:1.7.0
+|    |         |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.collection:collection:1.0.0 -> 1.2.0 (*)
+|    |         |    |    +--- androidx.core:core:1.8.0 -> 1.13.1 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.1 -> 2.6.2 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.1 -> 2.6.2
+|    |         |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-process:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (c)
+|    |         |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (c)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.1 -> 2.6.2
+|    |         |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- androidx.core:core-ktx:1.2.0 -> 1.13.1 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2
+|    |         |    |    |    |    +--- androidx.arch.core:core-common:2.1.0 -> 2.2.0 (*)
+|    |         |    |    |    |    +--- androidx.arch.core:core-runtime:2.1.0 -> 2.2.0 (*)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (*)
+|    |         |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-process:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (c)
+|    |         |    |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (*)
+|    |         |    |    |    +--- androidx.savedstate:savedstate:1.2.1
+|    |         |    |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    |    |    +--- androidx.arch.core:core-common:2.1.0 -> 2.2.0 (*)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.1 -> 2.6.2 (*)
+|    |         |    |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4 -> 1.7.3 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-process:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (c)
+|    |         |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (c)
+|    |         |    |    +--- androidx.profileinstaller:profileinstaller:1.3.0 -> 1.3.1 (*)
+|    |         |    |    +--- androidx.savedstate:savedstate:1.2.1 (*)
+|    |         |    |    +--- androidx.tracing:tracing:1.0.0 -> 1.2.0 (*)
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.appcompat:appcompat-resources:1.7.0
+|    |         |    |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.collection:collection:1.0.0 -> 1.2.0 (*)
+|    |         |    |    +--- androidx.core:core:1.6.0 -> 1.13.1 (*)
+|    |         |    |    +--- androidx.vectordrawable:vectordrawable:1.1.0
+|    |         |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- androidx.core:core:1.1.0 -> 1.13.1 (*)
+|    |         |    |    |    \--- androidx.collection:collection:1.1.0 -> 1.2.0 (*)
+|    |         |    |    +--- androidx.vectordrawable:vectordrawable-animated:1.1.0
+|    |         |    |    |    +--- androidx.vectordrawable:vectordrawable:1.1.0 (*)
+|    |         |    |    |    +--- androidx.interpolator:interpolator:1.0.0 (*)
+|    |         |    |    |    \--- androidx.collection:collection:1.1.0 -> 1.2.0 (*)
+|    |         |    |    \--- androidx.appcompat:appcompat:1.7.0 (c)
+|    |         |    +--- androidx.collection:collection:1.0.0 -> 1.2.0 (*)
+|    |         |    +--- androidx.core:core:1.13.0 -> 1.13.1 (*)
+|    |         |    +--- androidx.core:core-ktx:1.13.0 -> 1.13.1 (*)
+|    |         |    +--- androidx.cursoradapter:cursoradapter:1.0.0
+|    |         |    |    \--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.drawerlayout:drawerlayout:1.0.0
+|    |         |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |         |    |    \--- androidx.customview:customview:1.0.0
+|    |         |    |         +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    |         \--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |         |    +--- androidx.emoji2:emoji2:1.3.0
+|    |         |    |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.collection:collection:1.1.0 -> 1.2.0 (*)
+|    |         |    |    +--- androidx.core:core:1.3.0 -> 1.13.1 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-process:2.4.1 -> 2.6.2
+|    |         |    |    |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (*)
+|    |         |    |    |    +--- androidx.startup:startup-runtime:1.1.1 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (c)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (c)
+|    |         |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (c)
+|    |         |    |    +--- androidx.startup:startup-runtime:1.0.0 -> 1.1.1 (*)
+|    |         |    |    \--- androidx.emoji2:emoji2-views-helper:1.3.0 (c)
+|    |         |    +--- androidx.emoji2:emoji2-views-helper:1.2.0 -> 1.3.0
+|    |         |    |    +--- androidx.collection:collection:1.1.0 -> 1.2.0 (*)
+|    |         |    |    +--- androidx.core:core:1.3.0 -> 1.13.1 (*)
+|    |         |    |    +--- androidx.emoji2:emoji2:1.3.0 (*)
+|    |         |    |    \--- androidx.emoji2:emoji2:1.3.0 (c)
+|    |         |    +--- androidx.fragment:fragment:1.5.4
+|    |         |    |    +--- androidx.activity:activity:1.5.1 -> 1.7.0 (*)
+|    |         |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    |    +--- androidx.annotation:annotation-experimental:1.0.0 -> 1.4.0 (*)
+|    |         |    |    +--- androidx.collection:collection:1.1.0 -> 1.2.0 (*)
+|    |         |    |    +--- androidx.core:core-ktx:1.2.0 -> 1.13.1 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.5.1 -> 2.6.2 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.5.1 -> 2.6.2 (*)
+|    |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.5.1 -> 2.6.2 (*)
+|    |         |    |    +--- androidx.loader:loader:1.0.0
+|    |         |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |         |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.0.0 -> 2.6.2
+|    |         |    |    |    |    +--- androidx.arch.core:core-common:2.1.0 -> 2.2.0 (*)
+|    |         |    |    |    |    +--- androidx.arch.core:core-runtime:2.1.0 -> 2.2.0 (*)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (*)
+|    |         |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.20 (*)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-process:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 (c)
+|    |         |    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.2 (c)
+|    |         |    |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (c)
+|    |         |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel:2.0.0 -> 2.6.2 (*)
+|    |         |    |    +--- androidx.savedstate:savedstate:1.2.0 -> 1.2.1 (*)
+|    |         |    |    +--- androidx.viewpager:viewpager:1.0.0
+|    |         |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |         |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |         |    |    |    \--- androidx.customview:customview:1.0.0 (*)
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.6.21 -> 2.1.20 (*)
+|    |         |    +--- androidx.lifecycle:lifecycle-runtime:2.6.1 -> 2.6.2 (*)
+|    |         |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.1 -> 2.6.2 (*)
+|    |         |    +--- androidx.profileinstaller:profileinstaller:1.3.1 (*)
+|    |         |    +--- androidx.resourceinspection:resourceinspection-annotation:1.0.1
+|    |         |    |    \--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.savedstate:savedstate:1.2.1 (*)
+|    |         |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.20 (*)
+|    |         |    \--- androidx.appcompat:appcompat-resources:1.7.0 (c)
+|    |         +--- androidx.appcompat:appcompat-resources:1.7.0 (*)
+|    |         +--- androidx.autofill:autofill:1.1.0
+|    |         |    \--- androidx.core:core:1.1.0 -> 1.13.1 (*)
+|    |         +--- androidx.swiperefreshlayout:swiperefreshlayout:1.1.0
+|    |         |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |    +--- androidx.core:core:1.1.0 -> 1.13.1 (*)
+|    |         |    \--- androidx.interpolator:interpolator:1.0.0 (*)
+|    |         +--- androidx.tracing:tracing:1.1.0 -> 1.2.0 (*)
+|    |         +--- com.facebook.fbjni:fbjni:0.7.0
+|    |         |    \--- com.facebook.soloader:nativeloader:0.10.5 -> 0.12.1
+|    |         +--- com.facebook.fresco:fresco:3.6.0
+|    |         |    +--- com.facebook.fresco:soloader:3.6.0
+|    |         |    |    +--- com.facebook.fresco:fbcore:3.6.0
+|    |         |    |    |    +--- androidx.core:core:1.13.1 (*)
+|    |         |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    |    \--- com.facebook.soloader:soloader:0.11.0 -> 0.12.1
+|    |         |    |         +--- com.facebook.soloader:annotation:0.12.1
+|    |         |    |         \--- com.facebook.soloader:nativeloader:0.12.1
+|    |         |    +--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    |         |    +--- com.facebook.fresco:ui-common:3.6.0
+|    |         |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    +--- com.facebook.fresco:ui-core:3.6.0
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    +--- com.facebook.fresco:middleware:3.6.0
+|    |         |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:ui-common:3.6.0 (*)
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:drawee:3.6.0
+|    |         |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:imagepipeline:3.6.0
+|    |         |    |    |    +--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    |         |    |    |    +--- com.facebook.soloader:annotation:0.11.0 -> 0.12.1
+|    |         |    |    |    +--- com.parse.bolts:bolts-tasks:1.4.0
+|    |         |    |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |    +--- com.facebook.fresco:middleware:3.6.0 (*)
+|    |         |    |    |    +--- com.facebook.fresco:urimod:3.6.0
+|    |         |    |    |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |    |    +--- com.facebook.fresco:ui-core:3.6.0 (*)
+|    |         |    |    |    |    +--- com.facebook.fresco:vito-source:3.6.0
+|    |         |    |    |    |    |    +--- com.facebook.fresco:middleware:3.6.0 (*)
+|    |         |    |    |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    |    |    \--- com.facebook.fresco:imagepipeline-base:3.6.0
+|    |         |    |    |         +--- com.facebook.infer.annotation:infer-annotation:0.18.0
+|    |         |    |    |         |    +--- com.google.code.findbugs:jsr305:3.0.1 -> 3.0.2
+|    |         |    |    |         |    \--- org.jetbrains.kotlin:kotlin-annotations-jvm:1.3.72
+|    |         |    |    |         +--- com.facebook.soloader:annotation:0.11.0 -> 0.12.1
+|    |         |    |    |         +--- com.parse.bolts:bolts-tasks:1.4.0
+|    |         |    |    |         +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |         +--- com.facebook.fresco:middleware:3.6.0 (*)
+|    |         |    |    |         \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    |    +--- com.facebook.fresco:imagepipeline-native:3.6.0
+|    |         |    |    |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |    \--- com.facebook.soloader:soloader:0.11.0 -> 0.12.1 (*)
+|    |         |    |    +--- com.facebook.fresco:memory-type-ashmem:3.6.0
+|    |         |    |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |    \--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:memory-type-native:3.6.0
+|    |         |    |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    |    |    +--- com.facebook.fresco:imagepipeline-native:3.6.0 (*)
+|    |         |    |    |    \--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    |         |    |    +--- com.facebook.fresco:memory-type-java:3.6.0
+|    |         |    |    |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    |    |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    |    |    \--- com.facebook.fresco:imagepipeline-native:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:ui-common:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:middleware:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:ui-core:3.6.0 (*)
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:imagepipeline-native:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:memory-type-ashmem:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:memory-type-native:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:memory-type-java:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:nativeimagefilters:3.6.0
+|    |         |    |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:imagepipeline-native:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:memory-type-ashmem:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:memory-type-native:3.6.0 (*)
+|    |         |    |    +--- com.facebook.fresco:memory-type-java:3.6.0 (*)
+|    |         |    |    +--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    |         |    |    +--- com.parse.bolts:bolts-tasks:1.4.0
+|    |         |    |    \--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:nativeimagetranscoder:3.6.0
+|    |         |    |    +--- com.facebook.fresco:imagepipeline-base:3.6.0 (*)
+|    |         |    |    +--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    |         |    |    +--- com.parse.bolts:bolts-tasks:1.4.0
+|    |         |    |    \--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         +--- com.facebook.fresco:imagepipeline-okhttp3:3.6.0
+|    |         |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:imagepipeline-native:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:memory-type-ashmem:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:memory-type-native:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:memory-type-java:3.6.0 (*)
+|    |         |    +--- com.facebook.fresco:middleware:3.6.0 (*)
+|    |         |    +--- com.squareup.okhttp3:okhttp:3.14.9 -> 4.9.2
+|    |         |    |    +--- com.squareup.okio:okio:2.8.0 -> 2.9.0
+|    |         |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.4.10 -> 2.1.20 (*)
+|    |         |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.4.10 -> 2.1.20 (*)
+|    |         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.4.10 -> 2.1.20 (*)
+|    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|    |         +--- com.facebook.fresco:middleware:3.6.0 (*)
+|    |         +--- com.facebook.fresco:ui-common:3.6.0 (*)
+|    |         +--- com.facebook.infer.annotation:infer-annotation:0.18.0 (*)
+|    |         +--- com.facebook.soloader:soloader:0.12.1 (*)
+|    |         +--- com.facebook.yoga:proguard-annotations:1.19.0
+|    |         +--- com.google.code.findbugs:jsr305:3.0.2
+|    |         +--- com.squareup.okhttp3:okhttp-urlconnection:4.9.2
+|    |         |    +--- com.squareup.okhttp3:okhttp:4.9.2 (*)
+|    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.4.10 -> 1.8.20 (*)
+|    |         +--- com.squareup.okhttp3:okhttp:4.9.2 (*)
+|    |         +--- com.squareup.okio:okio:2.9.0 (*)
+|    |         +--- javax.inject:javax.inject:1
+|    |         \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20 (*)
+|    +--- project :expo-sqlite
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    +--- expo.modules.asset:expo.modules.asset:12.0.14
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    +--- host.exp.exponent:expo.modules.crypto:15.0.9
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    +--- host.exp.exponent:expo.modules.documentpicker:14.0.8
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    \--- commons-io:commons-io:2.6
+|    +--- host.exp.exponent:expo.modules.filesystem:19.0.24
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    +--- commons-codec:commons-codec:1.10
+|    |    +--- commons-io:commons-io:1.4 -> 2.6
+|    |    +--- com.squareup.okhttp3:okhttp:4.9.2 (*)
+|    |    +--- com.squareup.okhttp3:okhttp-urlconnection:4.9.2 (*)
+|    |    +--- com.squareup.okio:okio:2.9.0 (*)
+|    |    +--- androidx.legacy:legacy-support-v4:1.0.0
+|    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    +--- androidx.media:media:1.0.0
+|    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    |    \--- androidx.versionedparcelable:versionedparcelable:1.0.0 -> 1.1.1 (*)
+|    |    |    +--- androidx.legacy:legacy-support-core-utils:1.0.0
+|    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    |    +--- androidx.documentfile:documentfile:1.0.0 -> 1.1.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.8.1 (*)
+|    |    |    |    |    +--- androidx.core:core:1.7.0 -> 1.13.1 (*)
+|    |    |    |    |    \--- org.jspecify:jspecify:1.0.0
+|    |    |    |    +--- androidx.loader:loader:1.0.0 (*)
+|    |    |    |    +--- androidx.localbroadcastmanager:localbroadcastmanager:1.0.0
+|    |    |    |    |    \--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    \--- androidx.print:print:1.0.0
+|    |    |    |         \--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    +--- androidx.legacy:legacy-support-core-ui:1.0.0
+|    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    |    +--- androidx.legacy:legacy-support-core-utils:1.0.0 (*)
+|    |    |    |    +--- androidx.customview:customview:1.0.0 (*)
+|    |    |    |    +--- androidx.viewpager:viewpager:1.0.0 (*)
+|    |    |    |    +--- androidx.coordinatorlayout:coordinatorlayout:1.0.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    |    |    \--- androidx.customview:customview:1.0.0 (*)
+|    |    |    |    +--- androidx.drawerlayout:drawerlayout:1.0.0 (*)
+|    |    |    |    +--- androidx.slidingpanelayout:slidingpanelayout:1.0.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    |    +--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    |    |    \--- androidx.customview:customview:1.0.0 (*)
+|    |    |    |    +--- androidx.interpolator:interpolator:1.0.0 (*)
+|    |    |    |    +--- androidx.swiperefreshlayout:swiperefreshlayout:1.0.0 -> 1.1.0 (*)
+|    |    |    |    +--- androidx.asynclayoutinflater:asynclayoutinflater:1.0.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    |    \--- androidx.core:core:1.0.0 -> 1.13.1 (*)
+|    |    |    |    \--- androidx.cursoradapter:cursoradapter:1.0.0 (*)
+|    |    |    \--- androidx.fragment:fragment:1.0.0 -> 1.5.4 (*)
+|    |    \--- androidx.documentfile:documentfile:1.1.0 (*)
+|    +--- host.exp.exponent:expo.modules.font:14.0.12
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    \--- com.facebook.react:react-android -> 0.81.5 (*)
+|    +--- host.exp.exponent:expo.modules.keepawake:15.0.8
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    +--- host.exp.exponent:expo.modules.screencapture:8.0.10
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    \--- androidx.appcompat:appcompat:1.2.0 -> 1.7.0 (*)
+|    +--- host.exp.exponent:expo.modules.securestore:15.0.8
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    |    \--- androidx.biometric:biometric:1.1.0
+|    |         +--- androidx.activity:activity:1.1.0 -> 1.7.0 (*)
+|    |         +--- androidx.appcompat:appcompat:1.2.0 -> 1.7.0 (*)
+|    |         +--- androidx.lifecycle:lifecycle-livedata-core:2.2.0 -> 2.6.2 (*)
+|    |         +--- androidx.lifecycle:lifecycle-viewmodel:2.2.0 -> 2.6.2 (*)
+|    |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         +--- androidx.core:core:1.3.2 -> 1.13.1 (*)
+|    |         \--- androidx.fragment:fragment:1.2.5 -> 1.5.4 (*)
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20 (*)
+|    \--- com.facebook.react:react-android -> 0.81.5 (*)
++--- project :react-native-safe-area-context
+|    +--- com.facebook.react:react-native:+ -> com.facebook.react:react-android:0.81.5 (*)
+|    \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20 (*)
++--- com.facebook.react:react-android -> 0.81.5 (*)
++--- com.facebook.fresco:animated-gif:3.6.0
+|    +--- com.parse.bolts:bolts-tasks:1.4.0
+|    +--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    \--- com.facebook.fresco:animated-base:3.6.0
+|         +--- com.parse.bolts:bolts-tasks:1.4.0
+|         +--- com.facebook.fresco:vito-options:3.6.0
+|         |    +--- com.facebook.fresco:drawee:3.6.0 (*)
+|         |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|         |    +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|         |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|         +--- com.facebook.fresco:middleware:3.6.0 (*)
+|         +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|         +--- com.facebook.fresco:imagepipeline-base:3.6.0 (*)
+|         +--- com.facebook.fresco:imagepipeline:3.6.0 (*)
+|         +--- com.facebook.fresco:imagepipeline-native:3.6.0 (*)
+|         +--- com.facebook.fresco:memory-type-ashmem:3.6.0 (*)
+|         +--- com.facebook.fresco:memory-type-native:3.6.0 (*)
+|         +--- com.facebook.fresco:memory-type-java:3.6.0 (*)
+|         +--- com.facebook.fresco:animated-drawable:3.6.0
+|         |    +--- com.facebook.fresco:imagepipeline-base:3.6.0 (*)
+|         |    +--- com.facebook.fresco:drawee:3.6.0 (*)
+|         |    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|         |    +--- com.facebook.fresco:vito-renderer:3.6.0
+|         |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|         |    +--- com.facebook.fresco:vito-options:3.6.0 (*)
+|         |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
+|         \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.20 (*)
++--- com.facebook.fresco:webpsupport:3.6.0
+|    +--- com.facebook.soloader:nativeloader:0.11.0 -> 0.12.1
+|    +--- com.parse.bolts:bolts-tasks:1.4.0
+|    +--- com.facebook.fresco:fbcore:3.6.0 (*)
+|    +--- com.facebook.fresco:imagepipeline-base:3.6.0 (*)
+|    \--- com.facebook.fresco:middleware:3.6.0 (*)
+\--- com.facebook.react:hermes-android -> 0.81.5
+     +--- com.facebook.fbjni:fbjni:0.7.0 (*)
+     +--- com.facebook.yoga:proguard-annotations:1.19.0
+     \--- androidx.annotation:annotation:1.6.0 -> 1.8.1 (*)

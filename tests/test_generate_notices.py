@@ -14,7 +14,27 @@ gn = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gn)
 
 
-def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True) -> Path:
+TREE = """> Task :app:dependencies
+
+releaseRuntimeClasspath - Runtime classpath of '/release'.
++--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 2.1.20 (c)
+|    \\--- org.jetbrains:annotations:13.0 -> 23.0.0
++--- project :expo
+|    +--- project :everwilt-seed
+|    |    \\--- androidx.media3:media3-exoplayer:1.4.1
+|    |         \\--- androidx.annotation:annotation:1.3.0 -> 1.8.1
+|    +--- com.facebook.react:react-native:+ -> com.facebook.react:react-android:0.81.5 (*)
+|    \\--- com.facebook.react:react-android -> 0.81.5 (*)
+\\--- com.google.guava:listenablefuture:1.0 -> 9999.0-empty-to-avoid-conflict-with-guava
+
+releaseRuntimeOnly - Runtime only dependencies for 'release' sources. (n)
+\\--- com.example:not-in-the-classpath:1.0 (n)
+"""
+
+
+def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
+              tree: str | None = TREE) -> Path:
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -22,6 +42,9 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
         d = tmp / "modules" / module / "android"
         d.mkdir(parents=True)
         (d / "build.gradle").write_text(text)
+    if tree is not None:
+        (tmp / gn.ANDROID_TREE).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / gn.ANDROID_TREE).write_text(tree)
     return tmp
 
 
@@ -117,6 +140,51 @@ class Inventory(unittest.TestCase):
         self.assertNotIn("not a licence file", text)
         self.assertIn("  - b 2.0.0 (ISC)\n", text)
         self.assertIn("  - plat-x 1.2.0 (MPL-2.0): not installed on this machine", text)
+
+    def test_android_tree_parsing(self):
+        self.assertEqual(gn.parse_android_tree(TREE), [
+            "androidx.annotation:annotation:1.8.1",
+            "androidx.media3:media3-exoplayer:1.4.1",
+            "com.facebook.react:react-android:0.81.5",
+            "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava",
+            "org.jetbrains.kotlin:kotlin-stdlib:2.1.20",
+            "org.jetbrains:annotations:23.0.0",
+        ])  # constraints (c), projects, repeats and other configurations left out
+        with self.assertRaises(gn.NoticeError):
+            gn.parse_android_tree("no tree here\n")
+        with self.assertRaises(gn.NoticeError):
+            gn.parse_android_tree("releaseRuntimeClasspath - x\n+--- odd:coordinate\n")
+
+    def test_android_section_rendered_by_licence(self):
+        out = gn.render(make_root(self.tmp, BASE))
+        self.assertIn("6 libraries in the Android app's Gradle runtime classpath", out)
+        self.assertIn("| Apache-2.0 | 5 |", out)
+        self.assertIn("### MIT\n\n- `com.facebook.react:react-android:0.81.5`\n", out)
+        self.assertNotIn("not-in-the-classpath", out)
+
+    def test_unknown_maven_group_is_an_error(self):
+        tree = TREE.replace("com.google.guava:listenablefuture:1.0", "org.example:lib:1.0")
+        rc, err = run(make_root(self.tmp, BASE, tree=tree))
+        self.assertEqual(rc, 2)
+        self.assertIn("org.example", err)
+
+    def test_missing_android_tree_is_an_error(self):
+        rc, err = run(make_root(self.tmp, BASE, tree=None))
+        self.assertEqual(rc, 2)
+        self.assertIn("android-runtime-classpath.txt", err)
+
+    def test_android_tree_compare(self):
+        root = make_root(self.tmp, BASE)
+        built = self.tmp / "native-dependencies.txt"
+        built.write_text("Downloading...\n" + TREE.replace("(*)", ""))  # same libraries, other text
+        self.assertEqual(run(root, "--android-tree", str(built))[0], 0)
+        built.write_text(TREE.replace("annotation:1.3.0 -> 1.8.1", "annotation:1.3.0 -> 1.9.0"))
+        rc, err = run(root, "--android-tree", str(built))
+        self.assertEqual(rc, 1)
+        self.assertIn("added: androidx.annotation:annotation:1.9.0", err)
+        self.assertIn("removed: androidx.annotation:annotation:1.8.1", err)
+        built.write_text("BUILD FAILED\n")
+        self.assertEqual(run(root, "--android-tree", str(built))[0], 2)
 
     def test_texts_needs_node_modules(self):
         root = make_root(self.tmp, BASE)
