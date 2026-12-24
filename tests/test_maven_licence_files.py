@@ -1,0 +1,165 @@
+"""Tests for scripts/maven_licence_files.py (standard library only, no network)."""
+
+import contextlib
+import importlib.util
+import io
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("maven_licence_files", REPO / "scripts" / "maven_licence_files.py")
+mlf = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mlf)
+
+TREE = """releaseRuntimeClasspath - Runtime classpath of '/release'.
++--- androidx.annotation:annotation:1.8.1
++--- org.bouncycastle:bcprov-jdk15to18:1.79
++--- com.squareup.okio:okio:3.9.0
++--- com.facebook.react:react-android:0.81.5
++--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20
+\\--- host.exp.exponent:expo.modules.core:3.0.0
+"""
+
+APACHE = "Apache License\nVersion 2.0, January 2004\n"
+
+
+def zip_bytes(files: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def put_cache(cache: Path, coord: str, ext: str, files: dict) -> Path:
+    g, a, v = coord.split(":")
+    d = cache / g / a / v / "0123abcd"
+    d.mkdir(parents=True)
+    p = d / f"{a}-{v}{ext}"
+    p.write_bytes(zip_bytes(files))
+    return p
+
+
+def put_repo(repo: Path, coord: str, ext: str, files: dict) -> None:
+    g, a, v = coord.split(":")
+    d = repo.joinpath(*g.split("."), a, v)
+    d.mkdir(parents=True)
+    (d / f"{a}-{v}{ext}").write_bytes(zip_bytes(files))
+
+
+class LicenceEntryNames(unittest.TestCase):
+    def test_matches(self):
+        for n in ["META-INF/LICENSE", "META-INF/LICENSE.txt", "LICENCE.md", "META-INF/NOTICE",
+                  "notice.txt", "COPYING", "META-INF/LICENSES.txt", "META-INF/licenses/LICENSE-bsd"]:
+            self.assertTrue(mlf.is_licence_entry(n), n)
+
+    def test_rejects(self):
+        for n in ["META-INF/licenses/", "a/LicenseManager.class", "Licenses.kt", "META-INF/MANIFEST.MF",
+                  "res/raw/licensee.txt", "README.txt", "notification.xml"]:
+            self.assertFalse(mlf.is_licence_entry(n), n)
+
+
+class Collect(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        tmp = Path(self._tmp.name)
+        self.tree = tmp / "tree.txt"
+        self.tree.write_text(TREE)
+        self.cache = tmp / "cache"
+        self.repo = tmp / "node_modules"
+        self.cache.mkdir()
+        self.repo.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_collect(self):
+        return mlf.collect(self.tree, self.cache, [self.repo])
+
+    def fill(self):
+        # AAR with no file of its own but one in classes.jar.
+        put_cache(self.cache, "androidx.annotation:annotation:1.8.1", ".aar",
+                  {"AndroidManifest.xml": "<m/>", "classes.jar": zip_bytes({"META-INF/LICENSE.txt": APACHE})})
+        # Jar with a CRLF licence and a notice; the licence text equals the one above once normalised.
+        put_cache(self.cache, "org.bouncycastle:bcprov-jdk15to18:1.79", ".jar",
+                  {"META-INF/NOTICE": "Bouncy notice\n", "META-INF/LICENSE": APACHE.replace("\n", "\r\n") + "\r\n\r\n",
+                   "org/bouncycastle/License.class": b"\xca\xfe"})
+        # Jar with no licence file.
+        put_cache(self.cache, "com.squareup.okio:okio:3.9.0", ".jar", {"okio/Okio.class": b"\xca\xfe"})
+        # Only in a Maven layout under --search.
+        put_repo(self.repo, "host.exp.exponent:expo.modules.core:3.0.0", ".aar",
+                 {"classes.jar": zip_bytes({"x.class": b""}), "libs/extra.jar": zip_bytes({"LICENSE": "MIT Expo\n"})})
+        # A file that is not an archive.
+        g = self.cache / "org.jetbrains.kotlin" / "kotlin-stdlib" / "2.1.20" / "ffff"
+        g.mkdir(parents=True)
+        (g / "kotlin-stdlib-2.1.20.jar").write_text("not a zip")
+        # react-android is absent.
+
+    def test_report(self):
+        self.fill()
+        text, counts = self.run_collect()
+        self.assertEqual(counts["libraries"], 6)
+        self.assertEqual(counts["with files"], 3)
+        self.assertEqual(counts["texts"], 4)
+        self.assertEqual(counts["distinct texts"], 3)
+        self.assertEqual(counts["no archive"], 2)
+        self.assertEqual(counts["no file"], 1)
+        self.assertIn("  - com.facebook.react:react-android:0.81.5\n", text)
+        self.assertIn("kotlin-stdlib:2.1.20 (not a readable archive: kotlin-stdlib-2.1.20.jar)", text)
+        self.assertIn("Libraries without a licence file in the archive: 1\n  - com.squareup.okio:okio:3.9.0", text)
+        self.assertIn("annotation-1.8.1.aar!/classes.jar!/META-INF/LICENSE.txt", text)
+        self.assertIn("expo.modules.core-3.0.0.aar!/libs/extra.jar!/LICENSE", text)
+        self.assertNotIn("License.class", text)
+        self.assertNotIn("\r", text)
+        # The CRLF copy is the same text as the first one, so it points back instead of repeating.
+        self.assertEqual(text.count("Version 2.0, January 2004"), 1)
+        self.assertIn("(same text as androidx.annotation:annotation:1.8.1 classes.jar!/META-INF/LICENSE.txt)", text)
+        # Coordinate order, then entry name order.
+        order = [text.index(s) for s in ("annotation-1.8.1.aar!/", "expo.modules.core-3.0.0.aar!/",
+                                          "bcprov-jdk15to18-1.79.jar!/META-INF/LICENSE ",
+                                          "bcprov-jdk15to18-1.79.jar!/META-INF/NOTICE")]
+        self.assertEqual(order, sorted(order))
+
+    def test_deterministic(self):
+        self.fill()
+        self.assertEqual(self.run_collect()[0], self.run_collect()[0])
+
+    def test_cache_wins_over_search(self):
+        put_cache(self.cache, "com.squareup.okio:okio:3.9.0", ".jar", {"LICENSE": "from cache"})
+        put_repo(self.repo, "com.squareup.okio:okio:3.9.0", ".jar", {"LICENSE": "from repo"})
+        text, _ = self.run_collect()
+        self.assertIn("from cache", text)
+        self.assertNotIn("from repo", text)
+
+    def test_search_needs_maven_layout(self):
+        d = self.repo / "flat"
+        d.mkdir()
+        (d / "okio-3.9.0.jar").write_bytes(zip_bytes({"LICENSE": "flat"}))
+        text, counts = self.run_collect()
+        self.assertNotIn("flat", text)
+        self.assertEqual(counts["no archive"], 6)
+
+    def test_main_writes_file(self):
+        self.fill()
+        out = Path(self._tmp.name) / "out.txt"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = mlf.main(["--out", str(out), "--tree", str(self.tree), "--cache", str(self.cache),
+                           "--search", str(self.repo)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.read_text(), self.run_collect()[0])
+        self.assertIn("with files 3", buf.getvalue())
+
+    def test_unknown_group_is_error(self):
+        self.tree.write_text(TREE + "\\--- com.example.unknown:lib:1.0\n")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = mlf.main(["--out", str(Path(self._tmp.name) / "o"), "--tree", str(self.tree),
+                           "--cache", str(self.cache)])
+        self.assertEqual(rc, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

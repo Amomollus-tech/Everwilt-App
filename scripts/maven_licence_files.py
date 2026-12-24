@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Collect the LICENSE and NOTICE files shipped inside each Android library.
+
+Standard library only, no network. Runs in CI after the Gradle build, when the
+jar or AAR of every resolved library is in the Gradle cache.
+
+  python3 scripts/maven_licence_files.py --out FILE [--tree FILE] [--cache DIR] [--search DIR ...]
+
+For each library in the Gradle releaseRuntimeClasspath tree (default: the
+committed docs/notices/android-runtime-classpath.txt) it finds the library's
+jar or AAR in the Gradle cache (files-2.1 layout) or, failing that, in a Maven
+layout under a directory given with --search. It reads every entry whose file
+name starts with LICENSE, LICENCE, NOTICE or COPYING (any case, any folder of
+the archive); inside an AAR it also reads the same entries of classes.jar and
+of any jar under libs/.
+
+Texts are decoded as UTF-8 (undecodable bytes replaced), line endings are
+normalised to LF and surrounding blank lines are stripped, so the output does
+not depend on how a file was packed. Each text's heading ends with
+the first 12 hex digits of its SHA-256; a text identical to one already written
+is not repeated, and its heading is followed by a pointer to the first copy.
+Libraries are written in coordinate order (as parse_android_tree sorts them),
+entries in name order, so the same inputs always give the same file.
+
+The output starts with the libraries that have no archive or no licence file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import io
+import os
+import re
+import sys
+import zipfile
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("generate_notices", ROOT / "scripts" / "generate_notices.py")
+gn = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gn)
+
+DEFAULT_CACHE = Path.home() / ".gradle" / "caches" / "modules-2" / "files-2.1"
+LICENCE_ENTRY = re.compile(r"^(licen[cs]es?|notices?|copying)([._-].*)?$", re.IGNORECASE)
+INNER_JAR = re.compile(r"^(classes\.jar|libs/[^/]+\.jar)$")
+ARCHIVE_EXTS = (".aar", ".jar")
+
+
+def is_licence_entry(name: str) -> bool:
+    if name.endswith("/"):
+        return False
+    base = PurePosixPath(name).name
+    if base.lower().endswith((".class", ".kt", ".java")):
+        return False
+    return bool(LICENCE_ENTRY.match(base))
+
+
+def normalise(data: bytes) -> str:
+    text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+    return text.strip("\n").rstrip()
+
+
+def entries(zf: zipfile.ZipFile, prefix: str = "") -> list[tuple[str, str]]:
+    """(entry path, normalised text) of the licence files of one archive, by name."""
+    out = []
+    for name in sorted(zf.namelist()):
+        if is_licence_entry(name):
+            out.append((prefix + name, normalise(zf.read(name))))
+        elif not prefix and INNER_JAR.match(name):
+            try:
+                with zipfile.ZipFile(io.BytesIO(zf.read(name))) as inner:
+                    out += entries(inner, prefix=name + "!/")
+            except zipfile.BadZipFile:
+                pass
+    return sorted(out)
+
+
+class ArchiveFinder:
+    def __init__(self, cache: Path, search: list[Path]):
+        self.cache = cache
+        self.index: dict[str, list[Path]] = {}
+        for d in search:
+            for dirpath, _dirs, files in os.walk(d):
+                for f in files:
+                    if f.endswith(ARCHIVE_EXTS):
+                        self.index.setdefault(f, []).append(Path(dirpath) / f)
+
+    def find(self, g: str, a: str, v: str) -> Path | None:
+        names = [f"{a}-{v}{ext}" for ext in ARCHIVE_EXTS]
+        base = self.cache / g / a / v
+        if base.is_dir():
+            for name in names:
+                for sub in sorted(base.iterdir()):
+                    p = sub / name
+                    if p.is_file():
+                        return p
+        for name in names:
+            for p in sorted(self.index.get(name, [])):
+                # Maven layout: .../<group path>/<artifact>/<version>/<artifact>-<version>.<ext>
+                if p.parent.name == v and p.parent.parent.name == a:
+                    return p
+        return None
+
+
+def collect(tree: Path, cache: Path, search: list[Path]) -> tuple[str, dict[str, int]]:
+    finder = ArchiveFinder(cache, search)
+    no_archive, no_file, parts = [], [], []
+    first_seen: dict[str, str] = {}
+    counts = {"libraries": 0, "with files": 0, "texts": 0, "distinct texts": 0}
+    for c in gn.parse_android_tree(tree.read_text(encoding="utf-8")):
+        counts["libraries"] += 1
+        g, a, v = c.split(":")
+        licence = gn.maven_license(g)  # an unrecorded group is an error, as in the notices
+        path = finder.find(g, a, v)
+        if path is None:
+            no_archive.append(c)
+            continue
+        try:
+            with zipfile.ZipFile(path) as zf:
+                found = entries(zf)
+        except zipfile.BadZipFile:
+            no_archive.append(f"{c} (not a readable archive: {path.name})")
+            continue
+        if not found:
+            no_file.append(c)
+            continue
+        counts["with files"] += 1
+        for entry, text in found:
+            counts["texts"] += 1
+            digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+            head = f"===== {c} ({licence}): {path.name}!/{entry} [{digest}]"
+            if digest in first_seen:
+                parts += [head, f"(same text as {first_seen[digest]})", ""]
+            else:
+                first_seen[digest] = f"{c} {entry}"
+                counts["distinct texts"] += 1
+                parts += [head, text, ""]
+    header = ["Android library licence files, collected from the Gradle cache by scripts/maven_licence_files.py.",
+              f"Libraries without an archive: {len(no_archive)}"]
+    header += [f"  - {x}" for x in no_archive]
+    header.append(f"Libraries without a licence file in the archive: {len(no_file)}")
+    header += [f"  - {x}" for x in no_file]
+    counts["no archive"] = len(no_archive)
+    counts["no file"] = len(no_file)
+    return "\n".join(header + ["", ""] + parts), counts
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--tree", type=Path, default=ROOT / gn.ANDROID_TREE)
+    ap.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    ap.add_argument("--search", type=Path, action="append", default=[])
+    args = ap.parse_args(argv)
+    try:
+        text, counts = collect(args.tree, args.cache, args.search)
+    except (gn.NoticeError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    args.out.write_text(text, encoding="utf-8")
+    print(f"Wrote {args.out}: " + ", ".join(f"{k} {counts[k]}" for k in counts))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
