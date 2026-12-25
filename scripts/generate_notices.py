@@ -47,6 +47,7 @@ Sources:
   * docs/notices/js-bundle-packages.txt: the npm packages whose code is in the release JS
     bundle, from its source map (scripts/bundle_packages.py), copied from CI. Each must be
     one of the inventoried packages at the same version; it is marked in the JS table.
+    CI fails the APK job when the build's list differs (scripts/check_js_bundle.sh).
 
   python3 scripts/generate_notices.py --android-tree FILE
         (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
