@@ -292,6 +292,19 @@ jobs:
             | while read -r f; do echo "$f"; grep -nE 'add_library|target_link_libraries|_VERSION|version' "$f" | head -8; done
           find node_modules/react-native/ReactAndroid -path '*third-party*' -name CMakeLists.txt 2>/dev/null | grep -q . \
             || echo "(none installed)"
+          # Whether libpng or libjpeg-turbo is linked into libstatic-webp.so: every module, link and
+          # include line of the libwebp build it imports (the grep above stops at 25 lines).
+          echo "--- fresco@v3.6.0 libwebp-1.3.2/Android.mk: modules, links and includes (all lines)"
+          curl -fsSL --max-time 30 \
+            "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/static-webp/src/main/jni/third-party/libwebp-1.3.2/Android.mk" \
+            | grep -nE 'LOCAL_MODULE|_LIBRARIES|include |import-module|BUILD_|png|jpeg|ENABLE_SHARED|^ *if' \
+            || echo "(not fetched)"
+          # Whether glog is built with gflags in React Native: every mention in its installed native build.
+          echo "--- node_modules/react-native/ReactAndroid: gflags in the native build files"
+          grep -rnIi --include='*.txt' --include='*.cmake' --include='*.h' --include='*.gradle' --include='*.kts' \
+            gflags node_modules/react-native/ReactAndroid 2>/dev/null | head -40 || true
+          grep -rnIiq gflags node_modules/react-native/ReactAndroid --include='*.txt' --include='*.cmake' \
+            --include='*.h' --include='*.gradle' --include='*.kts' 2>/dev/null || echo "(no mention)"
           for pair in android-so-markers.txt:ANDROID_SO_MARKERS static-licence-texts.txt:STATIC_LICENCE_TEXTS; do
             f=${pair%%:*}; tag=${pair##*:}; committed=docs/notices/$f
             if ! test -f "$f"; then echo "(no $f)"; continue; fi
