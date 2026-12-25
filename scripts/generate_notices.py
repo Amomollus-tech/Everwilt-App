@@ -202,6 +202,24 @@ STATIC_COMPONENTS = [
      "license": "BSL-1.0", "used_by": "folly (through `folly_runtime`; leaves no marker)"},
 ]
 
+# Header code of the C++ components linked into RN_STATIC_SO, in other native libraries whose own
+# builds link no copy (D-G63-G64): their inline functions and templates compiled in, or calls into
+# libjsi.so and libreactnative.so. Recorded by hand from CI runs 51842115721 and 51843265941:
+# libhermestooling.so links `reactnative jsi hermes-engine::libhermes`; safe-area-context's
+# REACTNATIVE_MERGED_SO branch links `fbjni jsi reactnative`, as its NEEDED agrees (no
+# libfolly_runtime, no libglog); libappmodules.so and libexpo-modules-core.so link no folly_runtime.
+# "google::" counts for glog: gflags is not built into React Native's glog (D-G59-G60 b).
+# Each library listed here must carry a marker for each of its components on every ABI it ships
+# for; a shipped library outside RN_STATIC_SO with such a marker must be listed here.
+HEADER_MARKERS = {"folly": ("folly",), "double-conversion": ("double-conversion",),
+                  "fast_float": ("fast_float",), "glog": ("glog", "google:: (glog or gflags)")}
+HEADER_CODE = {
+    "libappmodules.so": ["folly"],
+    "libexpo-modules-core.so": ["double-conversion", "folly"],
+    "libhermestooling.so": ["folly", "glog"],
+    "libreact_codegen_safeareacontext.so": ["folly", "glog"],
+}
+
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
 ANDROID_SO = Path("docs") / "notices" / "android-native-libs.txt"
 ANDROID_ORIGINS = Path("docs") / "notices" / "android-so-origins.txt"
@@ -593,6 +611,36 @@ def static_components(root: Path) -> list[dict]:
     return out
 
 
+def header_code(root: Path, statics: list[dict]) -> dict[str, list[dict]]:
+    """.so name -> the static rows whose header code it has (HEADER_CODE, checked against the markers)."""
+    rows = {c["component"]: c for c in statics if c["so"] == RN_STATIC_SO}
+    if not rows:
+        return {}
+    abis = native_abis(root)
+    markers = parse_markers((root / ANDROID_MARKERS).read_text(encoding="utf-8"))
+    out: dict[str, list[dict]] = {}
+    for so in sorted(abis):
+        if so in RN_STATIC_SO:
+            continue
+        listed = HEADER_CODE.get(so, [])
+        for comp in listed:
+            if comp not in rows:
+                raise NoticeError(f"HEADER_CODE: {so} lists {comp}, which is not linked into "
+                                  f"{', '.join(RN_STATIC_SO)}; recheck HEADER_CODE")
+        for comp, labels in HEADER_MARKERS.items():
+            seen = [abi for abi in sorted(abis[so]) if set(labels) & markers.get(f"{abi}/{so}", set())]
+            if comp in listed and seen != sorted(abis[so]):
+                missing = next(abi for abi in sorted(abis[so]) if abi not in seen)
+                raise NoticeError(f"{ANDROID_MARKERS}: {missing}/{so} has no marker of {comp}; "
+                                  "recheck HEADER_CODE")
+            if comp not in listed and seen and comp in rows:
+                raise NoticeError(f"{ANDROID_MARKERS}: {seen[0]}/{so} has a marker of {comp}, which "
+                                  "HEADER_CODE doesn't list for it; check its build and add it")
+        if listed:
+            out[so] = [c for c in statics if c["component"] in listed and c["so"] == RN_STATIC_SO]
+    return out
+
+
 def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> list[dict]:
     """Every .so of the APK with what accounts for it in the notices; an unaccounted one is an error."""
     native_libs(root)  # checks the file exists and every line parses
@@ -611,6 +659,7 @@ def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> li
         versions.setdefault(p["name"], []).append(p)
     comps = {c["so"]: c for c in so_components(root, origins)}
     statics = static_components(root)
+    headers = header_code(root, statics)
 
     def package(name: str, so: str) -> str:
         found = versions.get(name)
@@ -645,6 +694,8 @@ def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> li
         linked = [f"{c['component']} {c['version']}" for c in statics if so in c["so"]]
         if linked:
             listed += "; statically linked: " + ", ".join(linked)
+        if so in headers:
+            listed += "; header code: " + ", ".join(f"{c['component']} {c['version']}" for c in headers[so])
         out.append({"so": so, "abis": sorted(abis[so]), "listed": listed})
     return out
 
@@ -717,8 +768,13 @@ def render(root: Path) -> str:
     accounted = account_native_libs(root, android, pkgs)
     for s in so_components(root):
         lines.append(f"| {s['component']} | `{s['so']}` in the APK | {s['license']} | {s['used_by']} |")
-    for c in static_components(root):
+    statics = static_components(root)
+    headers = header_code(root, statics)
+    for c in statics:
         where = ", ".join(f"`{so}`" for so in c["so"])
+        inside = [so for so in sorted(headers) if c in headers[so]]
+        if inside:
+            where += "; header code in " + ", ".join(f"`{so}`" for so in inside)
         lines.append(f"| {c['component']} {c['version']} | linked into {where} | {c['license']} | {c['used_by']} |")
     if uses_sqlcipher(root):
         lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
@@ -729,9 +785,10 @@ def render(root: Path) -> str:
         "",
         f"Every native library of the release APK (`{ANDROID_SO.as_posix()}`), with where it is "
         f"listed in this file (from `{ANDROID_ORIGINS.as_posix()}`), and the third-party code it links in "
-        "statically where the build shows it. Not complete yet: header code (inline functions and "
-        "templates) of the C++ libraries linked into `libjsi.so` and `libreactnative.so`, which other native "
-        "libraries also compile in, is not listed for those other libraries.",
+        "statically where the build shows it. \"Header code\" marks a component of `libjsi.so` and "
+        "`libreactnative.so` that another library's own build doesn't link, but whose names that library "
+        f"carries (`{ANDROID_MARKERS.as_posix()}`): its inline functions and templates compiled in, or "
+        "calls into those two libraries.",
         "",
         "| Library | ABIs | Listed under |",
         "|---|---|---|",

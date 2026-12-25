@@ -22,34 +22,34 @@ The licence files of the code linked statically into the native libraries, fetch
 | libjpeg-turbo 2.1.5.1 | linked into `libnative-imagetranscoder.so` | IJG, BSD-3-Clause and Zlib (libjpeg-turbo's LICENSE.md) | Fresco's JPEG transcoder (static `fb_jpegturbo`) |
 | libwebp 1.3.2 | linked into `libstatic-webp.so` | BSD-3-Clause, with Google's patent grant (libwebp's COPYING and PATENTS) | Fresco's WebP support (`webpsupport`) |
 | giflib 5.2.1 | linked into `libgifimage.so` | MIT (giflib's COPYING) | Fresco's animated GIF support (static `gif`) |
-| folly 2024.11.18.00 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 | React Native (`folly_runtime`) |
-| double-conversion 1.1.6 | linked into `libjsi.so`, `libreactnative.so` | BSD-3-Clause | React Native, folly |
+| folly 2024.11.18.00 | linked into `libjsi.so`, `libreactnative.so`; header code in `libappmodules.so`, `libexpo-modules-core.so`, `libhermestooling.so`, `libreact_codegen_safeareacontext.so` | Apache-2.0 | React Native (`folly_runtime`) |
+| double-conversion 1.1.6 | linked into `libjsi.so`, `libreactnative.so`; header code in `libexpo-modules-core.so` | BSD-3-Clause | React Native, folly |
 | fast_float 8.0.0 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 OR BSL-1.0 OR MIT (fast_float's three licence files) | folly |
-| glog 0.3.5 | linked into `libjsi.so`, `libreactnative.so` | BSD-3-Clause (glog's COPYING, which also has a BSD-style notice for `gettimeofday`) | React Native, folly |
+| glog 0.3.5 | linked into `libjsi.so`, `libreactnative.so`; header code in `libhermestooling.so`, `libreact_codegen_safeareacontext.so` | BSD-3-Clause (glog's COPYING, which also has a BSD-style notice for `gettimeofday`) | React Native, folly |
 | fmt 11.0.2 | linked into `libjsi.so`, `libreactnative.so` | MIT, with fmt's optional exception for compiled code | folly (through `folly_runtime`; leaves no marker) |
 | boost (headers) 1_83_0 | linked into `libjsi.so`, `libreactnative.so` | BSL-1.0 | folly (through `folly_runtime`; leaves no marker) |
 | SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite (`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |
 
 ## Native libraries in the APK
 
-Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. Not complete yet: header code (inline functions and templates) of the C++ libraries linked into `libjsi.so` and `libreactnative.so`, which other native libraries also compile in, is not listed for those other libraries.
+Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. "Header code" marks a component of `libjsi.so` and `libreactnative.so` that another library's own build doesn't link, but whose names that library carries (`docs/notices/android-so-markers.txt`): its inline functions and templates compiled in, or calls into those two libraries.
 
 | Library | ABIs | Listed under |
 |---|---|---|
-| `libappmodules.so` | arm64-v8a, x86_64 | JavaScript packages: react-native 0.81.5 (MIT), built in `android/app` |
+| `libappmodules.so` | arm64-v8a, x86_64 | JavaScript packages: react-native 0.81.5 (MIT), built in `android/app`; header code: folly 2024.11.18.00 |
 | `libc++_shared.so` | arm64-v8a, x86_64 | Native components: LLVM libc++ (`libc++_shared.so`, Android NDK r27) |
 | `libcrypto.so` | arm64-v8a, x86_64 | Native components: OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) |
-| `libexpo-modules-core.so` | arm64-v8a, x86_64 | JavaScript packages: expo-modules-core 3.0.30 (MIT), built in `node_modules/expo-modules-core/android` |
+| `libexpo-modules-core.so` | arm64-v8a, x86_64 | JavaScript packages: expo-modules-core 3.0.30 (MIT), built in `node_modules/expo-modules-core/android`; header code: folly 2024.11.18.00, double-conversion 1.1.6 |
 | `libexpo-sqlite.so` | arm64-v8a, x86_64 | JavaScript packages: expo-sqlite 16.0.10 (MIT), built in `node_modules/expo-sqlite/android` |
 | `libfbjni.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fbjni:fbjni:0.7.0`, `com.facebook.react:react-android:0.81.5` |
 | `libgifimage.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:animated-gif:3.6.0`; statically linked: giflib 5.2.1 |
 | `libhermes.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:hermes-android:0.81.5` |
-| `libhermestooling.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
+| `libhermestooling.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5`; header code: folly 2024.11.18.00, glog 0.3.5 |
 | `libimagepipeline.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:imagepipeline-native:3.6.0` |
 | `libjsi.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5`; statically linked: folly 2024.11.18.00, double-conversion 1.1.6, fast_float 8.0.0, glog 0.3.5, fmt 11.0.2, boost (headers) 1_83_0 |
 | `libnative-filters.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagefilters:3.6.0` |
 | `libnative-imagetranscoder.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagetranscoder:3.6.0`; statically linked: libjpeg-turbo 2.1.5.1 |
-| `libreact_codegen_safeareacontext.so` | arm64-v8a, x86_64 | JavaScript packages: react-native-safe-area-context 5.6.2 (MIT), built in `android/app` |
+| `libreact_codegen_safeareacontext.so` | arm64-v8a, x86_64 | JavaScript packages: react-native-safe-area-context 5.6.2 (MIT), built in `android/app`; header code: folly 2024.11.18.00, glog 0.3.5 |
 | `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5`; statically linked: folly 2024.11.18.00, double-conversion 1.1.6, fast_float 8.0.0, glog 0.3.5, fmt 11.0.2, boost (headers) 1_83_0 |
 | `libstatic-webp.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:webpsupport:3.6.0`; statically linked: libwebp 1.3.2 |
 

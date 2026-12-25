@@ -6,6 +6,7 @@ import io
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -466,6 +467,27 @@ def static_markers(drop: tuple = ()) -> str:
     return "# header\n" + "".join(f"{k}: {'; '.join(sorted(v)) or '(none)'}\n" for k, v in sorted(libs.items()))
 
 
+HEADER_SO = "".join(f"{abi}/{so}: libc.so\n" for so in sorted(gn.HEADER_CODE) for abi in ("arm64-v8a", "x86_64"))
+# The markers CI found in the header-code libraries (docs/notices/android-so-markers.txt).
+HEADER_FOUND = {"libappmodules.so": "folly", "libexpo-modules-core.so": "double-conversion; folly",
+                "libhermestooling.so": "folly; google:: (glog or gflags)",
+                "libreact_codegen_safeareacontext.so": "folly; google:: (glog or gflags)"}
+
+
+def header_markers(change: dict | None = None) -> str:
+    """static_markers() plus the header-code libraries on both ABIs; `change` maps
+    "<abi>/<so>" to its markers line instead."""
+    lines = [f"{abi}/{so}: {found}" for so, found in sorted(HEADER_FOUND.items()) for abi in ("arm64-v8a", "x86_64")]
+    out = []
+    for ln in lines:
+        lib = ln.split(":", 1)[0]
+        if change and lib in change:
+            ln = f"{lib}: {change.pop(lib)}"
+        out.append(ln)
+    out += [f"{lib}: {found}" for lib, found in (change or {}).items()]
+    return static_markers() + "".join(f"{ln}\n" for ln in out)
+
+
 def static_texts(change: dict | None = None) -> str:
     out = ["# header"]
     for c in gn.STATIC_COMPONENTS:
@@ -574,6 +596,56 @@ class StaticComponents(unittest.TestCase):
         toml.write_text("[versions]\n" + "".join(f'{k}="{v}"\n' for k, v in versions.items()))
         cmake.write_text("target_link_libraries(folly_runtime glog double-conversion boost fast_float)\n")
         self.assertIn("no longer has", self.error(root))
+
+    def test_header_code_listed_per_library_and_component(self):
+        out = gn.render(self.root(header_markers(), static_texts(), so_list=STATIC_SO + HEADER_SO))
+        self.assertIn("| folly 2024.11.18.00 | linked into `libjsi.so`, `libreactnative.so`; header code in "
+                      "`libappmodules.so`, `libexpo-modules-core.so`, `libhermestooling.so`, "
+                      "`libreact_codegen_safeareacontext.so` | Apache-2.0 |", out)
+        self.assertIn("| glog 0.3.5 | linked into `libjsi.so`, `libreactnative.so`; header code in "
+                      "`libhermestooling.so`, `libreact_codegen_safeareacontext.so` |", out)
+        self.assertIn("| fast_float 8.0.0 | linked into `libjsi.so`, `libreactnative.so` |", out)
+        line = next(ln for ln in out.splitlines() if ln.startswith("| `libexpo-modules-core.so`"))
+        self.assertTrue(line.endswith("; header code: folly 2024.11.18.00, double-conversion 1.1.6 |"), line)
+        line = next(ln for ln in out.splitlines() if ln.startswith("| `libreactnative.so`"))
+        self.assertNotIn("header code", line)
+        # glog's own word counts as well as google::
+        out = gn.render(self.root(header_markers({"x86_64/libhermestooling.so": "folly; glog"}), static_texts(),
+                                  so_list=STATIC_SO + HEADER_SO))
+        self.assertIn("`libhermestooling.so`, `libreact_codegen_safeareacontext.so` |", out)
+
+    def test_header_code_marker_checked_on_every_abi(self):
+        for lib in ("arm64-v8a/libhermestooling.so", "x86_64/libhermestooling.so"):
+            err = self.error(self.root(header_markers({lib: "folly"}), static_texts(),
+                                       so_list=STATIC_SO + HEADER_SO))
+            self.assertIn(f"{lib} has no marker of glog", err)
+        err = self.error(self.root(header_markers({"x86_64/libappmodules.so": "(none)"}), static_texts(),
+                                   so_list=STATIC_SO + HEADER_SO))
+        self.assertIn("x86_64/libappmodules.so has no marker of folly", err)
+
+    def test_header_code_marker_not_listed_is_an_error(self):
+        err = self.error(self.root(header_markers({"arm64-v8a/libappmodules.so": "fast_float; folly"}),
+                                   static_texts(), so_list=STATIC_SO + HEADER_SO))
+        self.assertIn("arm64-v8a/libappmodules.so has a marker of fast_float", err)
+        other = STATIC_SO + HEADER_SO + "x86_64/libother.so: libc.so\n"
+        err = self.error(self.root(header_markers({"x86_64/libother.so": "google:: (glog or gflags)"}),
+                                   static_texts(), so_list=other))
+        self.assertIn("x86_64/libother.so has a marker of glog", err)
+        # a library with none of those markers needs no entry
+        self.assertEqual(run(self.root(header_markers({"x86_64/libother.so": "giflib API"}), static_texts(),
+                                       so_list=other))[0], 0)
+
+    def test_header_code_needs_a_static_row(self):
+        with mock.patch.dict(gn.HEADER_CODE, {"libappmodules.so": ["folly", "giflib"]}):
+            err = self.error(self.root(header_markers(), static_texts(), so_list=STATIC_SO + HEADER_SO))
+        self.assertIn("lists giflib, which is not linked into", err)
+        # without libjsi.so and libreactnative.so nothing is listed as header code
+        partial = (STATIC_SO + HEADER_SO).replace("x86_64/libjsi.so: libc.so\n", "")
+        out = gn.render(self.root(header_markers(), static_texts(), so_list=partial))
+        self.assertNotIn("header code", out.split("## Android libraries")[0].split("| Library |")[1])
+
+    def test_committed_evidence_supports_the_header_code(self):
+        self.assertEqual(set(gn.header_code(REPO, gn.static_components(REPO))), set(gn.HEADER_CODE))
 
     def test_committed_evidence_supports_the_rows(self):
         self.assertEqual(len(gn.static_components(REPO)), len(gn.STATIC_COMPONENTS))
