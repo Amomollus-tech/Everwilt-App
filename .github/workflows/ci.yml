@@ -215,6 +215,15 @@ jobs:
           python3 scripts/so_origins.py --libs "$libs" --tree "$tree" --search node_modules \
             --build-root android --build-root node_modules --out android-so-origins.txt
           cat android-so-origins.txt
+          # The CMake targets that the projects' builds define, with the file that defines each (log only).
+          echo "--- add_library lines in the CMake files of the projects with native builds"
+          grep -rnHE 'add_library *\(' --include=CMakeLists.txt --include='*.cmake' \
+            android/app node_modules/react-native/ReactAndroid/cmake-utils node_modules/expo-modules-core/android \
+            node_modules/expo-sqlite/android node_modules/react-native-safe-area-context/android \
+            2>/dev/null | grep -v '/build/\|/\.cxx/' | head -60 || echo "(none)"
+          echo "--- the app's generated autolinking CMake file"
+          grep -rnHE 'add_subdirectory|add_library|target_link_libraries|react_codegen' \
+            android/app/build/generated/autolinking 2>/dev/null | head -30 || echo "(none)"
           # The licence files of each NDK the builds used that cover LLVM's libc++ (log only).
           for rev in $(sed -n 's/^# ndk used: \([^ ]*\) by .*/\1/p' android-so-origins.txt); do
             d="$ANDROID_HOME/ndk/$rev"
