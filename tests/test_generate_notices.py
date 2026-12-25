@@ -39,8 +39,26 @@ SO_WITH_CRYPTO = ("# header\narm64-v8a/libcrypto.so: libc.so, libdl.so\n"
                   "x86_64/libcrypto.so: (none)\n")
 
 
+def origins_for(so_list: str, overrides: dict | None = None) -> str:
+    """An ANDROID_ORIGINS file for a native-libs list: react-android for every .so, except
+    libcrypto.so (expo-sqlite's build, as the OpenSSL row expects) and any `overrides`."""
+    abis: dict[str, set] = {}
+    for ln in so_list.splitlines():
+        if ln.strip() and not ln.startswith("#"):
+            abi, _, rest = ln.partition("/")
+            abis.setdefault(rest.split(":", 1)[0], set()).add(abi)
+    out = ["# header"]
+    for so in sorted(abis):
+        a = ", ".join(sorted(abis[so]))
+        origin = (overrides or {}).get(so) or ("built node_modules/expo-sqlite/android" if so == "libcrypto.so"
+                                               else "maven com.facebook.react:react-android:0.81.5")
+        out.append(f"{so} [{a}]: " + ("(unknown)" if origin == "(unknown)" else
+                                      "; ".join(f"{o} [{a}]" for o in origin.split("; "))))
+    return "\n".join(out) + "\n"
+
+
 def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
-              tree: str | None = TREE, so_list: str | None = SO_LIST) -> Path:
+              tree: str | None = TREE, so_list: str | None = SO_LIST, origins: str | None = "auto") -> Path:
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -54,6 +72,13 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
     if so_list is not None:
         (tmp / gn.ANDROID_SO).parent.mkdir(parents=True, exist_ok=True)
         (tmp / gn.ANDROID_SO).write_text(so_list)
+    if origins == "auto" and so_list is not None:
+        try:
+            origins = origins_for(so_list)
+        except ValueError:
+            origins = None
+    if origins not in (None, "auto"):
+        (tmp / gn.ANDROID_ORIGINS).write_text(origins)
     return tmp
 
 
@@ -254,7 +279,7 @@ class Inventory(unittest.TestCase):
         out = gn.render(make_root(self.tmp, BASE, so_list=SO_WITH_CRYPTO))
         self.assertIn(self.OPENSSL_ROW, out)
         self.assertLess(out.index("OpenSSL `libcrypto`"), out.index("SQLCipher Community Edition"))
-        self.assertEqual(out.count("OpenSSL `libcrypto`"), 1)  # two ABIs, one row
+        self.assertEqual(out.count(self.OPENSSL_ROW), 1)  # two ABIs, one row
 
     def test_so_component_skipped_without_its_so(self):
         self.assertNotIn("OpenSSL", gn.render(make_root(self.tmp, BASE)))
@@ -294,6 +319,89 @@ class Inventory(unittest.TestCase):
         self.assertEqual(len(libs), 16)
         self.assertIn("libcrypto.so", libs["libexpo-sqlite.so"])
         self.assertEqual(libs["libcrypto.so"], {"libc.so", "libdl.so"})
+
+    LIBS = ("# header\narm64-v8a/libappmodules.so: libc.so\narm64-v8a/libc++_shared.so: libc.so\n"
+            "arm64-v8a/libexpo-sqlite.so: libc++_shared.so\narm64-v8a/libreactnative.so: libc++_shared.so\n"
+            "x86_64/libreactnative.so: libc++_shared.so\n")
+    ORIGINS = {"libappmodules.so": "built android/app",
+               "libc++_shared.so": "maven com.facebook.react:react-android:0.81.5; ndk 27.1.12297006",
+               "libexpo-sqlite.so": "built node_modules/expo-sqlite/android"}
+    PKGS = {**BASE, "node_modules/react-native": {"version": "0.81.5", "license": "MIT"},
+            "node_modules/expo-sqlite": {"version": "16.0.10", "license": "MIT"}}
+
+    def test_every_native_library_accounted_for(self):
+        out = gn.render(make_root(self.tmp, self.PKGS, so_list=self.LIBS,
+                                  origins=origins_for(self.LIBS, self.ORIGINS)))
+        table = out[out.index("## Native libraries in the APK"):out.index("## Android libraries")]
+        self.assertIn("| `libappmodules.so` | arm64-v8a | JavaScript packages: react-native 0.81.5 (MIT), "
+                      "built in `android/app` |", table)
+        # The SO_COMPONENTS row wins over the AAR copies of libc++.
+        self.assertIn("| `libc++_shared.so` | arm64-v8a | Native components: LLVM libc++", table)
+        self.assertIn("| `libexpo-sqlite.so` | arm64-v8a | JavaScript packages: expo-sqlite 16.0.10 (MIT), "
+                      "built in `node_modules/expo-sqlite/android` |", table)
+        self.assertIn("| `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: "
+                      "`com.facebook.react:react-android:0.81.5` |", table)
+        self.assertIn("| LLVM libc++ (`libc++_shared.so`, Android NDK r27) | `libc++_shared.so` in the APK | "
+                      "Apache-2.0 WITH LLVM-exception", out)
+
+    def check_error(self, message: str, so_list: str | None = None, origins: str | None = None,
+                    packages: dict | None = None) -> None:
+        so_list = so_list or self.LIBS
+        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), packages or self.PKGS, so_list=so_list,
+                         origins=origins if origins is not None else origins_for(so_list, self.ORIGINS))
+        rc, err = run(root)
+        self.assertEqual(rc, 2, err)
+        self.assertIn(message, err)
+
+    def test_unaccounted_native_library_is_an_error(self):
+        for so, origin in [("libappmodules.so", "(unknown)"),
+                           ("libappmodules.so", "built node_modules/other/android"),
+                           ("libexpo-sqlite.so", "built android/app"),
+                           ("libexpo-sqlite.so", "maven com.example:not-in-tree:1.0"),
+                           ("libexpo-sqlite.so", "ndk 27.1.12297006")]:
+            with self.subTest(so=so, origin=origin):
+                self.check_error(f"{so} is not accounted for", origins=origins_for(self.LIBS,
+                                                                                   {**self.ORIGINS, so: origin}))
+
+    def test_origin_must_cover_every_abi(self):
+        partial = origins_for(self.LIBS, self.ORIGINS).replace(
+            "libreactnative.so [arm64-v8a, x86_64]: maven com.facebook.react:react-android:0.81.5 [arm64-v8a, x86_64]",
+            "libreactnative.so [arm64-v8a, x86_64]: maven com.facebook.react:react-android:0.81.5 [arm64-v8a]")
+        self.check_error("libreactnative.so is not accounted for", origins=partial)
+
+    def test_origins_must_match_the_native_libs(self):
+        self.check_error("list different libraries (libextra.so)",
+                         origins=origins_for(self.LIBS + "x86_64/libextra.so: (none)\n", self.ORIGINS))
+        self.check_error("is for ['arm64-v8a', 'x86_64'], the APK ships ['arm64-v8a']",
+                         origins=origins_for(self.LIBS + "x86_64/libappmodules.so: libc.so\n", self.ORIGINS))
+        rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), self.PKGS, so_list=self.LIBS, origins=None))
+        self.assertEqual(rc, 2)
+        self.assertIn("android-so-origins.txt is missing", err)
+
+    def test_origins_parsed_strictly(self):
+        for bad in ("libx.so: maven a:b:c [x86_64]", "libx.so [x86_64]: maven a:b:c",
+                    "libx.so [x86_64]: jar a:b:c [x86_64]", "libx.so [x86_64]: (unknown)\nlibx.so [x86_64]: (unknown)"):
+            with self.subTest(bad):
+                with self.assertRaises(gn.NoticeError):
+                    gn.parse_origins(bad)
+
+    def test_built_package_must_be_in_the_lockfile(self):
+        self.check_error("expo-sqlite is not in package-lock.json",
+                         packages={k: v for k, v in self.PKGS.items() if k != "node_modules/expo-sqlite"})
+
+    def test_so_component_origin_is_checked(self):
+        self.check_error("libc++_shared.so has no origin ndk 27.",
+                         origins=origins_for(self.LIBS, {**self.ORIGINS,
+                                                         "libc++_shared.so": "maven com.facebook.react:react-android:0.81.5"}))
+        crypto = self.LIBS + "arm64-v8a/libcrypto.so: libc.so\n"
+        crypto = crypto.replace("arm64-v8a/libexpo-sqlite.so: libc++_shared.so", "arm64-v8a/libexpo-sqlite.so: libcrypto.so")
+        self.check_error("libcrypto.so has no origin built node_modules/expo-sqlite/android", so_list=crypto,
+                         origins=origins_for(crypto, {**self.ORIGINS, "libcrypto.so": "built android/app"}))
+
+    def test_committed_origins_account_for_every_library(self):
+        origins = gn.parse_origins((REPO / gn.ANDROID_ORIGINS).read_text(encoding="utf-8"))
+        self.assertEqual(set(origins), set(gn.parse_native_libs((REPO / gn.ANDROID_SO).read_text(encoding="utf-8"))))
+        self.assertTrue(all(o["origins"] for o in origins.values()))
 
     def test_texts_needs_node_modules(self):
         root = make_root(self.tmp, BASE)

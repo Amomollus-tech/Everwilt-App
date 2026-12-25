@@ -32,6 +32,11 @@ Sources:
     APK and the libraries each one needs, copied from CI. Each SO_COMPONENTS row (a
     shipped .so that no other table lists, such as OpenSSL's libcrypto) is listed
     while its .so is in that file, and checked against it.
+  * docs/notices/android-so-origins.txt: where each of those .so files comes from (an
+    AAR of the Gradle tree, a Gradle project's CMake output, the NDK), copied from CI.
+    Every shipped .so must be accounted for: by an SO_COMPONENTS row, by an Android
+    library of the tree, or by the JS package whose native build produced it
+    (BUILT_SO, BUILT_PROJECTS). An unaccounted .so is an error.
 
   python3 scripts/generate_notices.py --android-tree FILE
         (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
@@ -73,21 +78,51 @@ EMBEDDED_COMPONENTS = [
 
 # Native libraries in the APK that come from a component no other table lists. Recorded by hand
 # from the APK's native libraries (ANDROID_SO, copied from CI): a row is listed while its `so` is
-# in that file, and it is an error if `needed_by` no longer needs it there. When the installed
+# in that file, and it is an error if `needed_by` no longer needs it there, or (`origin`) if
+# ANDROID_ORIGINS has no origin for it that starts with that text. When the installed
 # package is present (CI), `source` must still contain `line`, so a version change can't keep a
 # stale row.
 SO_COMPONENTS = [
     {"so": "libcrypto.so",
      "needed_by": "libexpo-sqlite.so",
+     "origin": "built node_modules/expo-sqlite/android",
      "source": "node_modules/expo-sqlite/android/build.gradle",
      "line": "compileOnly 'io.github.ronickg:openssl:3.3.2-1'",
      "component": "OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`)",
      "license": "Apache-2.0 (OpenSSL 3.x)",
      "used_by": "expo-sqlite (SQLCipher's crypto)"},
+    # The C++ standard library. AARs of React Native and fbjni carry copies too, but it is LLVM's
+    # code under LLVM's licence whichever copy is packaged; the NDK's
+    # toolchains/llvm/prebuilt/linux-x86_64/NOTICE says "The LLVM Project is under the Apache
+    # License v2.0 with LLVM Exceptions" in both NDKs the builds used (CI run 51709287744).
+    {"so": "libc++_shared.so",
+     "needed_by": "libreactnative.so",
+     "origin": "ndk 27.",
+     "source": "node_modules/react-native/gradle/libs.versions.toml",
+     "line": 'ndkVersion = "27.1.12297006"',
+     "component": "LLVM libc++ (`libc++_shared.so`, Android NDK r27)",
+     "license": "Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE)",
+     "used_by": "React Native, Expo modules, fbjni (C++ standard library)"},
 ]
+
+# Native libraries built in the app's own Gradle project (android/app) from a JS package's
+# sources, recorded by hand from the CMake files CI printed (run 51709287744): React Native's
+# ReactNative-application.cmake defines the app library, and the generated autolinking file adds
+# react-native-safe-area-context's jni folder, whose target is the codegen library.
+BUILT_SO = {
+    "libappmodules.so": {"project": "android/app", "package": "react-native"},
+    "libreact_codegen_safeareacontext.so": {"project": "android/app",
+                                            "package": "react-native-safe-area-context"},
+}
+# A Gradle project of an npm package: the .so files only found in its CMake output are its own.
+BUILT_PROJECTS = {
+    "node_modules/expo-modules-core/android": "expo-modules-core",
+    "node_modules/expo-sqlite/android": "expo-sqlite",
+}
 
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
 ANDROID_SO = Path("docs") / "notices" / "android-native-libs.txt"
+ANDROID_ORIGINS = Path("docs") / "notices" / "android-so-origins.txt"
 NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
 ANDROID_TEXTS = Path("docs") / "notices" / "android-licence-files.txt"
 
@@ -288,11 +323,49 @@ def parse_native_libs(text: str) -> dict[str, set[str]]:
     return out
 
 
-def so_components(root: Path) -> list[dict]:
+def native_libs(root: Path) -> dict[str, set[str]]:
     path = root / ANDROID_SO
     if not path.is_file():
         raise NoticeError(f"{ANDROID_SO} is missing; copy it from the APK job's log")
-    libs = parse_native_libs(path.read_text(encoding="utf-8"))
+    return parse_native_libs(path.read_text(encoding="utf-8"))
+
+
+def native_abis(root: Path) -> dict[str, set[str]]:
+    """.so name -> the ABIs the APK ships it for, from ANDROID_SO."""
+    out: dict[str, set[str]] = {}
+    for ln in (root / ANDROID_SO).read_text(encoding="utf-8").splitlines():
+        if ln.strip() and not ln.startswith("#"):
+            abi, _, rest = ln.partition("/")
+            out.setdefault(rest.split(":", 1)[0], set()).add(abi)
+    return out
+
+
+ORIGIN_LINE = re.compile(r"^(?P<so>[^\s\[]+\.so) \[(?P<abis>[^\]]+)\]: (?P<rest>.+)$")
+ORIGIN_ITEM = re.compile(r"^(?P<origin>(?:maven|built|ndk) \S+) \[(?P<abis>[^\]]+)\]$")
+
+
+def parse_origins(text: str) -> dict[str, dict]:
+    """.so name -> {"abis": set, "origins": {origin: set of abis}} from an ANDROID_ORIGINS file."""
+    out: dict[str, dict] = {}
+    for ln in text.splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        m = ORIGIN_LINE.match(ln)
+        if not m or m["so"] in out:
+            raise NoticeError(f"{ANDROID_ORIGINS}: unrecognised or repeated line {ln!r}")
+        origins: dict[str, set[str]] = {}
+        if m["rest"] != "(unknown)":
+            for item in m["rest"].split("; "):
+                im = ORIGIN_ITEM.match(item)
+                if not im:
+                    raise NoticeError(f"{ANDROID_ORIGINS}: unrecognised origin {item!r}")
+                origins[im["origin"]] = set(im["abis"].split(", "))
+        out[m["so"]] = {"abis": set(m["abis"].split(", ")), "origins": origins}
+    return out
+
+
+def so_components(root: Path, origins: dict[str, dict] | None = None) -> list[dict]:
+    libs = native_libs(root)
     out = []
     for comp in SO_COMPONENTS:
         if comp["so"] not in libs:
@@ -300,10 +373,67 @@ def so_components(root: Path) -> list[dict]:
         if comp["so"] not in libs.get(comp["needed_by"], set()):
             raise NoticeError(f"{ANDROID_SO}: {comp['needed_by']} no longer needs {comp['so']}; "
                               "recheck SO_COMPONENTS")
+        if "origin" in comp and origins is not None:
+            found = origins.get(comp["so"], {}).get("origins", {})
+            if not any(o.startswith(comp["origin"]) for o in found):
+                raise NoticeError(f"{ANDROID_ORIGINS}: {comp['so']} has no origin {comp['origin']}...; "
+                                  "recheck SO_COMPONENTS")
         src = root / comp["source"]
         if src.is_file() and comp["line"] not in src.read_text(encoding="utf-8"):
             raise NoticeError(f"{comp['source']} no longer has {comp['line']!r}; recheck SO_COMPONENTS")
         out.append(comp)
+    return out
+
+
+def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> list[dict]:
+    """Every .so of the APK with what accounts for it in the notices; an unaccounted one is an error."""
+    native_libs(root)  # checks the file exists and every line parses
+    abis = native_abis(root)
+    path = root / ANDROID_ORIGINS
+    if not path.is_file():
+        raise NoticeError(f"{ANDROID_ORIGINS} is missing; copy it from the APK job's log")
+    origins = parse_origins(path.read_text(encoding="utf-8"))
+    if set(origins) != set(abis):
+        diff = sorted(set(origins) ^ set(abis))
+        raise NoticeError(f"{ANDROID_ORIGINS} and {ANDROID_SO} list different libraries ({', '.join(diff)}); "
+                          "copy both from the same APK job")
+    tree = {a["coordinate"] for a in android}
+    versions: dict[str, list[dict]] = {}
+    for p in pkgs:
+        versions.setdefault(p["name"], []).append(p)
+    comps = {c["so"]: c for c in so_components(root, origins)}
+
+    def package(name: str, so: str) -> str:
+        found = versions.get(name)
+        if not found:
+            raise NoticeError(f"{so}: {name} is not in package-lock.json; recheck BUILT_SO/BUILT_PROJECTS")
+        return ", ".join(f"{p['name']} {p['version']} ({p['license']})" for p in found)
+
+    out = []
+    for so in sorted(abis):
+        info = origins[so]
+        if info["abis"] != abis[so]:
+            raise NoticeError(f"{ANDROID_ORIGINS}: {so} is for {sorted(info['abis'])}, the APK ships "
+                              f"{sorted(abis[so])}; copy both from the same APK job")
+        found = info["origins"]
+        maven = sorted(o.split(" ", 1)[1] for o, a in found.items()
+                       if o.startswith("maven ") and a == abis[so] and o.split(" ", 1)[1] in tree)
+        built = {o.split(" ", 1)[1] for o, a in found.items() if o.startswith("built ") and a == abis[so]}
+        if so in comps:
+            listed = f"Native components: {comps[so]['component']}"
+        elif maven:
+            listed = "Android libraries: " + ", ".join(f"`{c}`" for c in maven)
+        elif so in BUILT_SO and BUILT_SO[so]["project"] in built:
+            listed = "JavaScript packages: " + package(BUILT_SO[so]["package"], so) + \
+                f", built in `{BUILT_SO[so]['project']}`"
+        elif len(built & set(BUILT_PROJECTS)) == 1:
+            project = next(iter(built & set(BUILT_PROJECTS)))
+            listed = "JavaScript packages: " + package(BUILT_PROJECTS[project], so) + f", built in `{project}`"
+        else:
+            shown = "; ".join(sorted(found)) or "(unknown)"
+            raise NoticeError(f"{so} is not accounted for in the notices (origins: {shown}); add it to "
+                              "SO_COMPONENTS, BUILT_SO or BUILT_PROJECTS")
+        out.append({"so": so, "abis": sorted(abis[so]), "listed": listed})
     return out
 
 
@@ -368,11 +498,25 @@ def render(root: Path) -> str:
     for e in embedded_components(root, android):
         lines.append(f"| {e['component']} | inside `{e['coordinate']}` (`{e['entry']}`) | "
                      f"{e['license']} | {e['used_by']} |")
+    accounted = account_native_libs(root, android, pkgs)
     for s in so_components(root):
         lines.append(f"| {s['component']} | `{s['so']}` in the APK | {s['license']} | {s['used_by']} |")
     if uses_sqlcipher(root):
         lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
                      "(`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |")
+    lines += [
+        "",
+        "## Native libraries in the APK",
+        "",
+        f"Every native library of the release APK (`{ANDROID_SO.as_posix()}`), with where it is "
+        f"listed in this file (from `{ANDROID_ORIGINS.as_posix()}`). Code that a library links in "
+        "statically under its own licence is not listed separately yet.",
+        "",
+        "| Library | ABIs | Listed under |",
+        "|---|---|---|",
+    ]
+    for a in accounted:
+        lines.append(f"| `{a['so']}` | {', '.join(a['abis'])} | {a['listed']} |")
     by_android: dict[str, list[str]] = {}
     for a in android:
         by_android.setdefault(a["license"], []).append(a["coordinate"])

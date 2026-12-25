@@ -16,7 +16,31 @@ The LICENSE and NOTICE files shipped inside the Android libraries' own jars and 
 | AndroidX Media3 | `androidx.media3:media3-exoplayer:1.4.1` | Apache-2.0 | everwilt-seed |
 | The Public Suffix List (OkHttp's `publicsuffixes.gz`) | inside `com.squareup.okhttp3:okhttp:4.9.2` (`okhttp3/internal/publicsuffix/NOTICE`) | MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states) | OkHttp |
 | OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) | `libcrypto.so` in the APK | Apache-2.0 (OpenSSL 3.x) | expo-sqlite (SQLCipher's crypto) |
+| LLVM libc++ (`libc++_shared.so`, Android NDK r27) | `libc++_shared.so` in the APK | Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE) | React Native, Expo modules, fbjni (C++ standard library) |
 | SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite (`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |
+
+## Native libraries in the APK
+
+Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`). Code that a library links in statically under its own licence is not listed separately yet.
+
+| Library | ABIs | Listed under |
+|---|---|---|
+| `libappmodules.so` | arm64-v8a, x86_64 | JavaScript packages: react-native 0.81.5 (MIT), built in `android/app` |
+| `libc++_shared.so` | arm64-v8a, x86_64 | Native components: LLVM libc++ (`libc++_shared.so`, Android NDK r27) |
+| `libcrypto.so` | arm64-v8a, x86_64 | Native components: OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) |
+| `libexpo-modules-core.so` | arm64-v8a, x86_64 | JavaScript packages: expo-modules-core 3.0.30 (MIT), built in `node_modules/expo-modules-core/android` |
+| `libexpo-sqlite.so` | arm64-v8a, x86_64 | JavaScript packages: expo-sqlite 16.0.10 (MIT), built in `node_modules/expo-sqlite/android` |
+| `libfbjni.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fbjni:fbjni:0.7.0`, `com.facebook.react:react-android:0.81.5` |
+| `libgifimage.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:animated-gif:3.6.0` |
+| `libhermes.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:hermes-android:0.81.5` |
+| `libhermestooling.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
+| `libimagepipeline.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:imagepipeline-native:3.6.0` |
+| `libjsi.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
+| `libnative-filters.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagefilters:3.6.0` |
+| `libnative-imagetranscoder.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagetranscoder:3.6.0` |
+| `libreact_codegen_safeareacontext.so` | arm64-v8a, x86_64 | JavaScript packages: react-native-safe-area-context 5.6.2 (MIT), built in `android/app` |
+| `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
+| `libstatic-webp.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:webpsupport:3.6.0` |
 
 ## Android libraries
 

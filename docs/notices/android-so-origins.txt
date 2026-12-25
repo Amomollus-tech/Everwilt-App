@@ -1,0 +1,22 @@
+# Where each native library of the release APK comes from: an AAR in the Gradle runtime
+# classpath (maven), the CMake output folder of a Gradle project (built; it also holds the
+# libraries that build imports), or the NDK those builds used (ndk). Generated in CI by
+# scripts/so_origins.py; do not edit by hand.
+libappmodules.so [arm64-v8a, x86_64]: built android/app [arm64-v8a, x86_64]
+libc++_shared.so [arm64-v8a, x86_64]: built android/app [arm64-v8a, x86_64]; built node_modules/expo-modules-core/android [arm64-v8a, x86_64]; built node_modules/expo-sqlite/android [arm64-v8a, x86_64]; maven com.facebook.fbjni:fbjni:0.7.0 [arm64-v8a, x86_64]; maven com.facebook.react:react-android:0.81.5 [arm64-v8a, x86_64]; ndk 27.0.12077973 [arm64-v8a, x86_64]; ndk 27.1.12297006 [arm64-v8a, x86_64]
+libcrypto.so [arm64-v8a, x86_64]: built node_modules/expo-sqlite/android [arm64-v8a, x86_64]
+libexpo-modules-core.so [arm64-v8a, x86_64]: built node_modules/expo-modules-core/android [arm64-v8a, x86_64]
+libexpo-sqlite.so [arm64-v8a, x86_64]: built node_modules/expo-sqlite/android [arm64-v8a, x86_64]
+libfbjni.so [arm64-v8a, x86_64]: built android/app [arm64-v8a, x86_64]; built node_modules/expo-modules-core/android [arm64-v8a, x86_64]; built node_modules/expo-sqlite/android [arm64-v8a, x86_64]; maven com.facebook.fbjni:fbjni:0.7.0 [arm64-v8a, x86_64]; maven com.facebook.react:react-android:0.81.5 [arm64-v8a, x86_64]
+libgifimage.so [arm64-v8a, x86_64]: maven com.facebook.fresco:animated-gif:3.6.0 [arm64-v8a, x86_64]
+libhermes.so [arm64-v8a, x86_64]: maven com.facebook.react:hermes-android:0.81.5 [arm64-v8a, x86_64]
+libhermestooling.so [arm64-v8a, x86_64]: maven com.facebook.react:react-android:0.81.5 [arm64-v8a, x86_64]
+libimagepipeline.so [arm64-v8a, x86_64]: maven com.facebook.fresco:imagepipeline-native:3.6.0 [arm64-v8a, x86_64]
+libjsi.so [arm64-v8a, x86_64]: built android/app [arm64-v8a, x86_64]; built node_modules/expo-modules-core/android [arm64-v8a, x86_64]; maven com.facebook.react:react-android:0.81.5 [arm64-v8a, x86_64]
+libnative-filters.so [arm64-v8a, x86_64]: maven com.facebook.fresco:nativeimagefilters:3.6.0 [arm64-v8a, x86_64]
+libnative-imagetranscoder.so [arm64-v8a, x86_64]: maven com.facebook.fresco:nativeimagetranscoder:3.6.0 [arm64-v8a, x86_64]
+libreact_codegen_safeareacontext.so [arm64-v8a, x86_64]: built android/app [arm64-v8a, x86_64]
+libreactnative.so [arm64-v8a, x86_64]: built android/app [arm64-v8a, x86_64]; built node_modules/expo-modules-core/android [arm64-v8a, x86_64]; maven com.facebook.react:react-android:0.81.5 [arm64-v8a, x86_64]
+libstatic-webp.so [arm64-v8a, x86_64]: maven com.facebook.fresco:webpsupport:3.6.0 [arm64-v8a, x86_64]
+# ndk used: 27.0.12077973 by node_modules/expo-sqlite/android
+# ndk used: 27.1.12297006 by android/app, node_modules/expo-modules-core/android
