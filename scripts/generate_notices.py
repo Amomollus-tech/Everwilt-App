@@ -158,6 +158,15 @@ STATIC_COMPONENTS = [
      "license": "BSD-3-Clause, with Google's patent grant (libwebp's COPYING and PATENTS)",
      "pinned_by": "com.facebook.fresco:fresco:3.6.0",
      "used_by": "Fresco's WebP support (`webpsupport`)"},
+    # animated-gif's gifimage/Android.mk links the static `gif` built from third-party/giflib
+    # (CI run 51719702124); Fresco's gradle.properties sets GIFLIB_VERSION=5.2.1 (run 51723469656).
+    # The text comes from the release archive, used only when its SHA-256 matched (run 51808749717).
+    {"component": "giflib", "version": "5.2.1", "so": ["libgifimage.so"], "marker": "giflib API",
+     "text": "sourceforge/giflib@giflib-5.2.1.tar.gz/giflib-5.2.1/COPYING",
+     "text_marker": "Permission is hereby granted, free of charge",
+     "license": "MIT (giflib's COPYING)",
+     "pinned_by": "com.facebook.fresco:fresco:3.6.0",
+     "used_by": "Fresco's animated GIF support (static `gif`)"},
     {"component": "folly", "version": "2024.11.18.00", "so": RN_STATIC_SO, "marker": "folly",
      "toml": "folly", **RN_THIRD_PARTY,
      "text": "facebook/folly@v2024.11.18.00/LICENSE", "text_marker": "Apache License",
