@@ -318,6 +318,8 @@ jobs:
         # compile only its header code (log only; the check is the next step).
         if: ${{ !cancelled() && steps.nativelibs.outcome != 'skipped' }}
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "--- source maps under android/app/build"
           find android/app/build -name '*.map' 2>/dev/null | grep -i sourcemap | sort | xargs -r ls -l || echo "(none)"
@@ -346,6 +348,21 @@ jobs:
             done
           grep -rqE 'hermestooling' node_modules/react-native/ReactAndroid --include=CMakeLists.txt \
             --include='*.cmake' 2>/dev/null || echo "(no CMake file names hermestooling)"
+          # Where the installed React Native sets REACTNATIVE_MERGED_SO, which picks safe-area-context's
+          # link branch, and the generated file that includes the libraries' CMake files (G66 a).
+          echo "--- REACTNATIVE_MERGED_SO in the installed gradle plugin and ReactAndroid"
+          grep -rnE 'REACTNATIVE_MERGED_SO' node_modules/@react-native/gradle-plugin \
+            node_modules/react-native/ReactAndroid/cmake-utils --include='*.kt' --include='*.cmake' \
+            --include='*.txt' 2>/dev/null | grep -v '/build/' | head -20 || true
+          echo "--- the app's generated autolinking files: REACTNATIVE_MERGED_SO and add_subdirectory lines"
+          grep -rnHE 'REACTNATIVE_MERGED_SO|add_subdirectory' android/app/build/generated/autolinking \
+            2>/dev/null | head -20 || true
+          # The files at the root of folly and glog at the tags the build uses: is there a NOTICE (G66 b, c)?
+          for pair in facebook/folly@v2024.11.18.00 google/glog@v0.3.5; do
+            echo "--- ${pair%@*}@${pair#*@}: files at the root"
+            gh api "repos/${pair%@*}/contents?ref=${pair#*@}" --jq '.[] | select(.type == "file") | .name' \
+              2>&1 | head -60 || true
+          done
       - name: npm packages in the JS bundle match docs/notices/js-bundle-packages.txt
         # Both release source maps must name the same packages, each in package-lock.json, and the
         # list must equal the committed file (scripts/check_js_bundle.sh). When it changes, the
