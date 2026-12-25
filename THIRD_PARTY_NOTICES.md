@@ -15,6 +15,7 @@ The LICENSE and NOTICE files shipped inside the Android libraries' own jars and 
 | Bouncy Castle | `org.bouncycastle:bcprov-jdk15to18:1.79` | Bouncy Castle Licence (MIT-style) | everwilt-argon2 |
 | AndroidX Media3 | `androidx.media3:media3-exoplayer:1.4.1` | Apache-2.0 | everwilt-seed |
 | The Public Suffix List (OkHttp's `publicsuffixes.gz`) | inside `com.squareup.okhttp3:okhttp:4.9.2` (`okhttp3/internal/publicsuffix/NOTICE`) | MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states) | OkHttp |
+| OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) | `libcrypto.so` in the APK | Apache-2.0 (OpenSSL 3.x) | expo-sqlite (SQLCipher's crypto) |
 | SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite (`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |
 
 ## Android libraries

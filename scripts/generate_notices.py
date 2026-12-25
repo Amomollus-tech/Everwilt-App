@@ -28,6 +28,11 @@ Sources:
     inside a library under its own licence, such as OkHttp's Public Suffix List)
     is checked against it.
 
+  * docs/notices/android-native-libs.txt: the native libraries (.so) of the release
+    APK and the libraries each one needs, copied from CI. Each SO_COMPONENTS row (a
+    shipped .so that no other table lists, such as OpenSSL's libcrypto) is listed
+    while its .so is in that file, and checked against it.
+
   python3 scripts/generate_notices.py --android-tree FILE
         (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
         different Android libraries than the committed tree.
@@ -66,7 +71,23 @@ EMBEDDED_COMPONENTS = [
      "used_by": "OkHttp"},
 ]
 
+# Native libraries in the APK that come from a component no other table lists. Recorded by hand
+# from the APK's native libraries (ANDROID_SO, copied from CI): a row is listed while its `so` is
+# in that file, and it is an error if `needed_by` no longer needs it there. When the installed
+# package is present (CI), `source` must still contain `line`, so a version change can't keep a
+# stale row.
+SO_COMPONENTS = [
+    {"so": "libcrypto.so",
+     "needed_by": "libexpo-sqlite.so",
+     "source": "node_modules/expo-sqlite/android/build.gradle",
+     "line": "compileOnly 'io.github.ronickg:openssl:3.3.2-1'",
+     "component": "OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`)",
+     "license": "Apache-2.0 (OpenSSL 3.x)",
+     "used_by": "expo-sqlite (SQLCipher's crypto)"},
+]
+
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
+ANDROID_SO = Path("docs") / "notices" / "android-native-libs.txt"
 NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
 ANDROID_TEXTS = Path("docs") / "notices" / "android-licence-files.txt"
 
@@ -253,6 +274,39 @@ def embedded_components(root: Path, android: list[dict]) -> list[dict]:
     return out
 
 
+def parse_native_libs(text: str) -> dict[str, set[str]]:
+    """.so name -> the libraries it needs, merged over ABIs ("<abi>/<name>.so: a.so, b.so")."""
+    out: dict[str, set[str]] = {}
+    for ln in text.splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        m = re.fullmatch(r"[^/\s]+/(?P<so>[^/\s:]+\.so): (?P<needs>.+)", ln)
+        if not m:
+            raise NoticeError(f"{ANDROID_SO}: unrecognised line {ln!r}")
+        needs = set() if m["needs"] == "(none)" else set(m["needs"].split(", "))
+        out.setdefault(m["so"], set()).update(needs)
+    return out
+
+
+def so_components(root: Path) -> list[dict]:
+    path = root / ANDROID_SO
+    if not path.is_file():
+        raise NoticeError(f"{ANDROID_SO} is missing; copy it from the APK job's log")
+    libs = parse_native_libs(path.read_text(encoding="utf-8"))
+    out = []
+    for comp in SO_COMPONENTS:
+        if comp["so"] not in libs:
+            continue
+        if comp["so"] not in libs.get(comp["needed_by"], set()):
+            raise NoticeError(f"{ANDROID_SO}: {comp['needed_by']} no longer needs {comp['so']}; "
+                              "recheck SO_COMPONENTS")
+        src = root / comp["source"]
+        if src.is_file() and comp["line"] not in src.read_text(encoding="utf-8"):
+            raise NoticeError(f"{comp['source']} no longer has {comp['line']!r}; recheck SO_COMPONENTS")
+        out.append(comp)
+    return out
+
+
 def compare_android_tree(root: Path, built: Path) -> int:
     committed = set(parse_android_tree((root / ANDROID_TREE).read_text(encoding="utf-8")))
     current = set(parse_android_tree(built.read_text(encoding="utf-8")))
@@ -314,6 +368,8 @@ def render(root: Path) -> str:
     for e in embedded_components(root, android):
         lines.append(f"| {e['component']} | inside `{e['coordinate']}` (`{e['entry']}`) | "
                      f"{e['license']} | {e['used_by']} |")
+    for s in so_components(root):
+        lines.append(f"| {s['component']} | `{s['so']}` in the APK | {s['license']} | {s['used_by']} |")
     if uses_sqlcipher(root):
         lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
                      "(`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |")

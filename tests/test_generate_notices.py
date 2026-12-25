@@ -33,8 +33,14 @@ releaseRuntimeOnly - Runtime only dependencies for 'release' sources. (n)
 """
 
 
+SO_LIST = "# header\nx86_64/libreactnative.so: libc.so, libm.so\n"
+SO_WITH_CRYPTO = ("# header\narm64-v8a/libcrypto.so: libc.so, libdl.so\n"
+                  "arm64-v8a/libexpo-sqlite.so: libc.so, libcrypto.so, liblog.so\n"
+                  "x86_64/libcrypto.so: (none)\n")
+
+
 def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
-              tree: str | None = TREE) -> Path:
+              tree: str | None = TREE, so_list: str | None = SO_LIST) -> Path:
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -45,6 +51,9 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
     if tree is not None:
         (tmp / gn.ANDROID_TREE).parent.mkdir(parents=True, exist_ok=True)
         (tmp / gn.ANDROID_TREE).write_text(tree)
+    if so_list is not None:
+        (tmp / gn.ANDROID_SO).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / gn.ANDROID_SO).write_text(so_list)
     return tmp
 
 
@@ -237,6 +246,54 @@ class Inventory(unittest.TestCase):
         entries = gn.licence_file_entries((REPO / gn.ANDROID_TEXTS).read_text(encoding="utf-8"))
         self.assertEqual(len(entries), 6)
         self.assertIn(("com.squareup.okhttp3:okhttp:4.9.2", "okhttp3/internal/publicsuffix/NOTICE"), entries)
+
+    OPENSSL_ROW = ("| OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) | "
+                   "`libcrypto.so` in the APK | Apache-2.0 (OpenSSL 3.x) | expo-sqlite (SQLCipher's crypto) |")
+
+    def test_so_component_listed_while_its_so_ships(self):
+        out = gn.render(make_root(self.tmp, BASE, so_list=SO_WITH_CRYPTO))
+        self.assertIn(self.OPENSSL_ROW, out)
+        self.assertLess(out.index("OpenSSL `libcrypto`"), out.index("SQLCipher Community Edition"))
+        self.assertEqual(out.count("OpenSSL `libcrypto`"), 1)  # two ABIs, one row
+
+    def test_so_component_skipped_without_its_so(self):
+        self.assertNotIn("OpenSSL", gn.render(make_root(self.tmp, BASE)))
+
+    def test_so_component_evidence_is_checked(self):
+        root = make_root(self.tmp, BASE, so_list=SO_WITH_CRYPTO.replace("libc.so, libcrypto.so, ", "libc.so, "))
+        rc, err = run(root)
+        self.assertEqual(rc, 2)
+        self.assertIn("libexpo-sqlite.so no longer needs libcrypto.so", err)
+        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=SO_WITH_CRYPTO)
+        gradle = root / "node_modules" / "expo-sqlite" / "android" / "build.gradle"
+        gradle.parent.mkdir(parents=True)
+        gradle.write_text("dependencies {\n  compileOnly 'io.github.ronickg:openssl:3.3.2-1'\n}\n")
+        self.assertIn(self.OPENSSL_ROW, gn.render(root))
+        gradle.write_text("dependencies {\n  compileOnly 'io.github.ronickg:openssl:3.5.0-1'\n}\n")
+        rc, err = run(root)
+        self.assertEqual(rc, 2)
+        self.assertIn("no longer has", err)
+
+    def test_native_libs_file_required_and_parsed_strictly(self):
+        rc, err = run(make_root(self.tmp, BASE, so_list=None))
+        self.assertEqual(rc, 2)
+        self.assertIn("android-native-libs.txt is missing", err)
+        for bad in ("libcrypto.so: libc.so\n", "x86_64/libcrypto.so libc.so\n", "x86_64/libcrypto: libc.so\n"):
+            with self.subTest(bad):
+                rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=bad))
+                self.assertEqual(rc, 2)
+                self.assertIn("unrecognised line", err)
+
+    def test_native_libs_merge_abis_and_none(self):
+        libs = gn.parse_native_libs(SO_WITH_CRYPTO + "x86_64/libalone.so: (none)\n")
+        self.assertEqual(libs["libcrypto.so"], {"libc.so", "libdl.so"})
+        self.assertEqual(libs["libalone.so"], set())
+
+    def test_committed_native_libs_parse(self):
+        libs = gn.parse_native_libs((REPO / gn.ANDROID_SO).read_text(encoding="utf-8"))
+        self.assertEqual(len(libs), 16)
+        self.assertIn("libcrypto.so", libs["libexpo-sqlite.so"])
+        self.assertEqual(libs["libcrypto.so"], {"libc.so", "libdl.so"})
 
     def test_texts_needs_node_modules(self):
         root = make_root(self.tmp, BASE)
