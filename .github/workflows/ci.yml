@@ -177,6 +177,26 @@ jobs:
             "$bt/apksigner" verify --print-certs "$apk" 2>&1 | grep -E "certificate (DN|SHA-256)|ERROR|WARNING" || echo "apksigner produced no signer lines"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Native libraries in the APK (informational, for the notices)
+        continue-on-error: true
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          # How expo-sqlite builds SQLCipher and links OpenSSL, from the installed package (log only).
+          echo "expo-sqlite $(node -p "require('./node_modules/expo-sqlite/package.json').version")"
+          for f in node_modules/expo-sqlite/android/CMakeLists.txt node_modules/expo-sqlite/android/build.gradle; do
+            echo "--- $f (lines naming openssl, crypto or sqlcipher)"
+            grep -niE 'openssl|crypto|sqlcipher' "$f" || echo "(none)"
+          done
+          python3 scripts/apk_native_libs.py --apk "$apk" --out android-native-libs.txt
+          cat android-native-libs.txt
+          committed=docs/notices/android-native-libs.txt
+          if test -f "$committed" && cmp -s android-native-libs.txt "$committed"; then
+            echo "$committed matches the APK"; exit 0
+          fi
+          # New or stale: print the list (gzip + base64) for the lead to commit.
+          echo "ANDROID_NATIVE_LIBS_SHA256 $(sha256sum android-native-libs.txt | cut -d' ' -f1)"
+          echo "ANDROID_NATIVE_LIBS_B64_BEGIN"; gzip -9n -c android-native-libs.txt | base64 -w 0; echo; echo "ANDROID_NATIVE_LIBS_B64_END"
+          echo "::warning::$committed is missing or stale: commit the list printed above."
       - uses: actions/upload-artifact@v4
         with:
           name: everwilt-preview-apk
