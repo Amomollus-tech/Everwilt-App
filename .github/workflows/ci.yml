@@ -201,6 +201,28 @@ jobs:
           echo "ANDROID_NATIVE_LIBS_SHA256 $(sha256sum android-native-libs.txt | cut -d' ' -f1)"
           echo "ANDROID_NATIVE_LIBS_B64_BEGIN"; gzip -9n -c android-native-libs.txt | base64 -w 0; echo; echo "ANDROID_NATIVE_LIBS_B64_END"
           echo "::warning::$committed is missing or stale: commit the list printed above."
+      - name: Where each native library comes from (informational, for the notices)
+        continue-on-error: true
+        run: |
+          libs=docs/notices/android-native-libs.txt
+          if test -s android-native-libs.txt; then libs=android-native-libs.txt; fi
+          tree=docs/notices/android-runtime-classpath.txt
+          if test -s native-dependencies.txt; then tree=native-dependencies.txt; fi
+          # Which NDK the build asks for (log only); the origins file records the one the CMake builds used.
+          echo "--- lines naming ndkVersion"
+          grep -nH 'ndkVersion' android/build.gradle android/app/build.gradle android/gradle.properties \
+            node_modules/react-native/gradle/libs.versions.toml 2>/dev/null || echo "(none)"
+          python3 scripts/so_origins.py --libs "$libs" --tree "$tree" --search node_modules \
+            --build-root android --build-root node_modules --out android-so-origins.txt
+          cat android-so-origins.txt
+          committed=docs/notices/android-so-origins.txt
+          if test -f "$committed" && cmp -s android-so-origins.txt "$committed"; then
+            echo "$committed matches the build"; exit 0
+          fi
+          # New or stale: print the file (gzip + base64) for the lead to commit.
+          echo "ANDROID_SO_ORIGINS_SHA256 $(sha256sum android-so-origins.txt | cut -d' ' -f1)"
+          echo "ANDROID_SO_ORIGINS_B64_BEGIN"; gzip -9n -c android-so-origins.txt | base64 -w 0; echo; echo "ANDROID_SO_ORIGINS_B64_END"
+          echo "::warning::$committed is missing or stale: commit the file printed above."
       - uses: actions/upload-artifact@v4
         with:
           name: everwilt-preview-apk
