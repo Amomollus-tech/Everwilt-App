@@ -70,8 +70,17 @@ def map_sources(data: object) -> list[str]:
 
 
 def package_key(source: str) -> str | None:
-    """package-lock.json key of the installed package holding `source`, or None."""
-    parts = [p for p in source.replace("\\", "/").split("/") if p]
+    """package-lock.json key of the installed package holding `source`, or None.
+
+    A query or fragment (Metro's `?ctx=` for require.context, for example) is not part
+    of the path: without stripping it, a source like `node_modules/pkg?ctx=1` would key
+    as `node_modules/pkg?ctx=1` and stop the run as a package missing from the lockfile.
+    A `node_modules` folder that does not directly follow a package (vendored files
+    inside it, `node_modules/a/vendor/node_modules/b/x.js`) is that package's own files:
+    npm never installs there, so the key is `node_modules/a`.
+    """
+    path = source.split("?", 1)[0].split("#", 1)[0]
+    parts = [p for p in path.replace("\\", "/").split("/") if p]
     if "node_modules" not in parts:
         return None
     i = parts.index("node_modules")

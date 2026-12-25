@@ -51,6 +51,18 @@ class PackageKey(unittest.TestCase):
         # A node_modules folder inside a package's own files, not directly after the package, still nests.
         self.assertEqual(bp.package_key("node_modules/a/node_modules/b/c.js"), "node_modules/a/node_modules/b")
 
+    def test_a_node_modules_folder_not_directly_after_a_package_is_its_own_files(self):
+        self.assertEqual(bp.package_key("node_modules/a/vendor/node_modules/b/x.js"), "node_modules/a")
+        self.assertEqual(bp.package_key("/w/node_modules/@s/a/dist/node_modules/b/x.js"), "node_modules/@s/a")
+
+    def test_query_and_fragment_are_not_part_of_the_path(self):
+        self.assertEqual(bp.package_key("/w/node_modules/expo-router/build?ctx=abc123"), "node_modules/expo-router")
+        self.assertEqual(bp.package_key("/w/node_modules/expo-router?ctx=abc"), "node_modules/expo-router")
+        self.assertEqual(bp.package_key("node_modules/@s/a?x=1/node_modules/b"), "node_modules/@s/a")
+        self.assertEqual(bp.package_key("node_modules/react/index.js#L3"), "node_modules/react")
+        self.assertEqual(bp.package_key("node_modules/react#L3"), "node_modules/react")
+        self.assertIsNone(bp.package_key("/w/src/app?ctx=1/node_modules/a/x.js"))
+
 
 class MapSources(unittest.TestCase):
     def test_plain_with_source_root_and_sections(self):
