@@ -239,15 +239,6 @@ jobs:
               | while read -r f; do echo "$f"; grep -nE -m4 'LLVM Exceptions|Apache License|libc\+\+' "$f"; done
             test -d "$d" || echo "(no folder $d)"
           done
-          # Hints of statically linked third-party code in each arm64-v8a library (log only; a
-          # string match is a lead for the notices, not proof): printable strings that name it.
-          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          echo "--- strings naming bundled libraries (arm64-v8a, count per marker)"
-          for f in $(unzip -Z1 "$apk" 'lib/arm64-v8a/*.so' | sort); do
-            hits=$(unzip -p "$apk" "$f" | strings -n 5 | grep -oiE 'libpng version [0-9.]+|libjpeg-turbo( version)? [0-9.]+|giflib|libwebp|5folly|double_conversion|fmt::v[0-9]+|N3fmt|6google|5boost|glog' \
-              | sort | uniq -c | sort -k2 | awk '{c=$1; $1=""; printf "%s%s x%s", (n++?"; ":""), substr($0,2), c}')
-            echo "$f: ${hits:-(none)}"
-          done
           committed=docs/notices/android-so-origins.txt
           if test -f "$committed" && cmp -s android-so-origins.txt "$committed"; then
             echo "$committed matches the build"; exit 0
@@ -257,6 +248,50 @@ jobs:
           echo "ANDROID_SO_ORIGINS_B64_BEGIN"; gzip -9n -c android-so-origins.txt | base64 -w 0; echo; echo "ANDROID_SO_ORIGINS_B64_END"
           echo "::error::$committed is missing or stale: commit the file printed above, then run python3 scripts/generate_notices.py."
           exit 1
+      - name: Statically linked code in the native libraries, with its licence files (informational)
+        # Leads for the notices, not yet checked by them: markers of third-party code in each .so
+        # (scripts/so_markers.py), the licence files at the tags matching the versions the build
+        # uses (scripts/static_licences.py, fetched from GitHub), and the upstream build files
+        # that name the image codecs. Each new or changed file is printed to commit.
+        if: ${{ !cancelled() && steps.nativelibs.outcome != 'skipped' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          python3 scripts/so_markers.py --apk "$apk" --out android-so-markers.txt && cat android-so-markers.txt \
+            || echo "::warning::so_markers.py failed"
+          python3 scripts/static_licences.py --toml node_modules/react-native/gradle/libs.versions.toml \
+            --markers android-so-markers.txt --fetch --out static-licence-texts.txt \
+            || echo "::warning::static_licences.py failed: SOURCES no longer match the build"
+          if test -f static-licence-texts.txt; then grep -nE '^(=====|\(not fetched)' static-licence-texts.txt; fi
+          # Fresco v3.6.0's native build files that name an image codec (log only).
+          echo "--- Fresco v3.6.0: build files naming gif, webp, png or jpeg"
+          gh api "repos/facebook/fresco/git/trees/v3.6.0?recursive=1" --jq '"truncated: \(.truncated)", .tree[].path' \
+            > fresco-tree.txt 2>&1 || echo "(tree not listed)"
+          head -1 fresco-tree.txt
+          grep -iE '(gif|webp|png|jpeg|turbo|native)' fresco-tree.txt \
+            | grep -E '(Android\.mk|Application\.mk|CMakeLists\.txt|\.cmake|build\.gradle(\.kts)?|gradle\.properties)$' \
+            | head -40 | while read -r f; do
+              echo "--- fresco@v3.6.0/$f"
+              curl -fsSL --max-time 30 "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/$f" \
+                | grep -niE 'gif|webp|png|jpeg|turbo|version|https?://|add_library|LOCAL_MODULE|LOCAL_STATIC|include \$|import-module' \
+                | head -25 || echo "(not fetched)"
+            done
+          # React Native's own CMake files for its third-party C++ code, as installed (log only).
+          echo "--- node_modules/react-native/ReactAndroid third-party CMake files"
+          find node_modules/react-native/ReactAndroid -path '*third-party*' -name CMakeLists.txt 2>/dev/null | sort \
+            | while read -r f; do echo "$f"; grep -nE 'add_library|target_link_libraries|_VERSION|version' "$f" | head -8; done
+          find node_modules/react-native/ReactAndroid -path '*third-party*' -name CMakeLists.txt 2>/dev/null | grep -q . \
+            || echo "(none installed)"
+          for pair in android-so-markers.txt:ANDROID_SO_MARKERS static-licence-texts.txt:STATIC_LICENCE_TEXTS; do
+            f=${pair%%:*}; tag=${pair##*:}; committed=docs/notices/$f
+            if ! test -f "$f"; then echo "(no $f)"; continue; fi
+            if test -f "$committed" && cmp -s "$f" "$committed"; then echo "$committed matches the build"; continue; fi
+            echo "${tag}_SHA256 $(sha256sum "$f" | cut -d' ' -f1)"
+            echo "${tag}_B64_BEGIN"; gzip -9n -c "$f" | base64 -w 0; echo; echo "${tag}_B64_END"
+            echo "::warning::$committed is missing or stale: commit the file printed above."
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: everwilt-preview-apk
