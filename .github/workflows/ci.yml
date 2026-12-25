@@ -187,6 +187,10 @@ jobs:
             echo "--- $f (lines naming openssl, crypto or sqlcipher)"
             grep -niE 'openssl|crypto|sqlcipher' "$f" || echo "(none)"
           done
+          for abi in arm64-v8a x86_64; do
+            echo "--- OpenSSL version strings in lib/$abi/libcrypto.so"
+            unzip -p "$apk" "lib/$abi/libcrypto.so" 2>/dev/null | strings | grep -m3 -E '^OpenSSL [0-9]' || echo "(none)"
+          done
           python3 scripts/apk_native_libs.py --apk "$apk" --out android-native-libs.txt
           cat android-native-libs.txt
           committed=docs/notices/android-native-libs.txt
