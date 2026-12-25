@@ -70,6 +70,12 @@ class Versions(unittest.TestCase):
         gone = sl.tree_versions(TREE.replace("+--- com.facebook.fresco:fresco:3.6.0", "+--- com.x:y:1"))
         self.assertTrue(any("Fresco" in p and "nothing" in p for p in sl.check_sources(None, gone, None)))
 
+    def test_pinned_versions_move_with_their_library(self):
+        moved = sl.tree_versions(TREE.replace("fresco:fresco:3.6.0", "fresco:fresco:3.7.0"))
+        problems = sl.check_sources(None, moved, None)
+        self.assertTrue(any(p.startswith("libwebp: recorded as pinned by") for p in problems), problems)
+        self.assertTrue(any(p.startswith("libpng: recorded as pinned by") for p in problems), problems)
+
     def test_marker_must_carry_the_version(self):
         other = sl.marker_labels(MARKERS.replace("2.1.5.1", "3.0.1"))
         problems = sl.check_sources(None, tree(), other)

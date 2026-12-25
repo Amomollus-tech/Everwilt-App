@@ -41,18 +41,25 @@ from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from generate_notices import NoticeError, parse_android_tree  # noqa: E402
+from generate_notices import NoticeError, parse_android_tree, parse_toml_versions  # noqa: E402
 TREE = ROOT / "docs" / "notices" / "android-runtime-classpath.txt"
 
 # component, version, where the build states that version, and the licence files at the tag.
 #   toml:   key in React Native's gradle/libs.versions.toml
 #   maven:  group:artifact in the committed Gradle tree
 #   marker: label in the markers file (scripts/so_markers.py), "<label> <version>"
+#   pinned_by: group:artifact:version in the committed Gradle tree whose build vendors this version
 SOURCES: list[dict] = [
     {"component": "libjpeg-turbo", "version": "2.1.5.1", "marker": "libjpeg-turbo",
      "repo": "libjpeg-turbo/libjpeg-turbo", "tag": "2.1.5.1", "files": ["LICENSE.md", "README.ijg"]},
     {"component": "Fresco", "version": "3.6.0", "maven": "com.facebook.fresco:fresco",
      "repo": "facebook/fresco", "tag": "v3.6.0", "files": ["LICENSE"]},
+    # Vendored by Fresco 3.6.0's static-webp module (its jni/third-party/libwebp-1.3.2 and
+    # libpng-1.6.37 folders, CI run 51719702124), so these versions move with Fresco's.
+    {"component": "libwebp", "version": "1.3.2", "pinned_by": "com.facebook.fresco:fresco:3.6.0",
+     "repo": "webmproject/libwebp", "tag": "v1.3.2", "files": ["COPYING", "PATENTS"]},
+    {"component": "libpng", "version": "1.6.37", "pinned_by": "com.facebook.fresco:fresco:3.6.0",
+     "repo": "pnggroup/libpng", "tag": "v1.6.37", "files": ["LICENSE"]},
     {"component": "boost", "version": "1_83_0", "toml": "boost",
      "repo": "boostorg/boost", "tag": "boost-1.83.0", "files": ["LICENSE_1_0.txt"]},
     {"component": "double-conversion", "version": "1.1.6", "toml": "doubleconversion",
@@ -70,7 +77,6 @@ SOURCES: list[dict] = [
      "repo": "gflags/gflags", "tag": "v2.2.0", "files": ["COPYING.txt"]},
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
-TOML_LINE = re.compile(r'^\s*(?P<key>[A-Za-z0-9_.-]+)\s*=\s*"(?P<value>[^"]*)"\s*(?:#.*)?$')
 HEADER = [
     "# Licence files of third-party C/C++ code in the APK's native libraries, at the tag matching",
     "# the version the build uses (scripts/static_licences.py SOURCES). Generated in CI by",
@@ -82,19 +88,6 @@ Fetcher = Callable[[str], bytes]
 
 class SourceError(Exception):
     pass
-
-
-def parse_toml_versions(text: str) -> dict[str, str]:
-    """key = "value" lines of the [versions] table of a Gradle version catalog."""
-    out, section = {}, None
-    for ln in text.splitlines():
-        s = ln.strip()
-        if s.startswith("["):
-            section = s
-            continue
-        if section == "[versions]" and (m := TOML_LINE.match(ln)):
-            out[m["key"]] = m["value"]
-    return out
 
 
 def tree_versions(text: str) -> dict[str, set[str]]:
@@ -136,6 +129,11 @@ def check_sources(toml: dict[str, str] | None, tree: dict[str, set[str]],
             if got_v != {s["version"]}:
                 problems.append(f"{s['component']}: the Gradle tree resolves {s['maven']} to "
                                 f"{sorted(got_v) or 'nothing'}, SOURCES has {s['version']!r}")
+        if "pinned_by" in s:
+            ga, _, v = s["pinned_by"].rpartition(":")
+            if tree.get(ga, set()) != {v}:
+                problems.append(f"{s['component']}: recorded as pinned by {s['pinned_by']}, the Gradle tree "
+                                f"resolves {ga} to {sorted(tree.get(ga, set())) or 'nothing'}")
         if "marker" in s and markers is not None:
             if f"{s['marker']} {s['version']}" not in markers:
                 problems.append(f"{s['component']}: no native library has the marker "

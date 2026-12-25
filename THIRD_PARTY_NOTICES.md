@@ -8,6 +8,8 @@ The licence texts of the JS packages, copied by CI from each installed package's
 
 The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, copied by CI from the Gradle cache, are in `docs/notices/android-licence-files.txt`. Not complete yet: most libraries ship none (they are listed at the top of that file), and the licence texts of those libraries and of the native components are not included yet.
 
+The licence files of the code linked statically into the native libraries, fetched by CI at the tags matching the build's versions, are in `docs/notices/static-licence-texts.txt`.
+
 ## Native components
 
 | Component | Artifact | Licence | Used by |
@@ -17,11 +19,18 @@ The LICENSE and NOTICE files shipped inside the Android libraries' own jars and 
 | The Public Suffix List (OkHttp's `publicsuffixes.gz`) | inside `com.squareup.okhttp3:okhttp:4.9.2` (`okhttp3/internal/publicsuffix/NOTICE`) | MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states) | OkHttp |
 | OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) | `libcrypto.so` in the APK | Apache-2.0 (OpenSSL 3.x) | expo-sqlite (SQLCipher's crypto) |
 | LLVM libc++ (`libc++_shared.so`, Android NDK r27) | `libc++_shared.so` in the APK | Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE) | React Native, Expo modules, fbjni (C++ standard library) |
+| libjpeg-turbo 2.1.5.1 | linked into `libnative-imagetranscoder.so` | IJG, BSD-3-Clause and Zlib (libjpeg-turbo's LICENSE.md) | Fresco's JPEG transcoder (static `fb_jpegturbo`) |
+| folly 2024.11.18.00 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 | React Native (`folly_runtime`) |
+| double-conversion 1.1.6 | linked into `libjsi.so`, `libreactnative.so` | BSD-3-Clause | React Native, folly |
+| fast_float 8.0.0 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 OR BSL-1.0 OR MIT (fast_float's three licence files) | folly |
+| glog 0.3.5 | linked into `libjsi.so`, `libreactnative.so` | BSD-3-Clause (glog's COPYING, which also has a BSD-style notice for `gettimeofday`) | React Native, folly |
+| fmt 11.0.2 | linked into `libjsi.so`, `libreactnative.so` | MIT, with fmt's optional exception for compiled code | folly (through `folly_runtime`; leaves no marker) |
+| boost (headers) 1_83_0 | linked into `libjsi.so`, `libreactnative.so` | BSL-1.0 | folly (through `folly_runtime`; leaves no marker) |
 | SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite (`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |
 
 ## Native libraries in the APK
 
-Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`). Code that a library links in statically under its own licence is not listed separately yet.
+Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. Not complete yet: Fresco's `libgifimage.so` (giflib) and `libstatic-webp.so` (libwebp, and possibly libpng and libjpeg-turbo) are not listed separately, nor is gflags.
 
 | Library | ABIs | Listed under |
 |---|---|---|
@@ -35,11 +44,11 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 | `libhermes.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:hermes-android:0.81.5` |
 | `libhermestooling.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
 | `libimagepipeline.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:imagepipeline-native:3.6.0` |
-| `libjsi.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
+| `libjsi.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5`; statically linked: folly 2024.11.18.00, double-conversion 1.1.6, fast_float 8.0.0, glog 0.3.5, fmt 11.0.2, boost (headers) 1_83_0 |
 | `libnative-filters.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagefilters:3.6.0` |
-| `libnative-imagetranscoder.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagetranscoder:3.6.0` |
+| `libnative-imagetranscoder.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagetranscoder:3.6.0`; statically linked: libjpeg-turbo 2.1.5.1 |
 | `libreact_codegen_safeareacontext.so` | arm64-v8a, x86_64 | JavaScript packages: react-native-safe-area-context 5.6.2 (MIT), built in `android/app` |
-| `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5` |
+| `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5`; statically linked: folly 2024.11.18.00, double-conversion 1.1.6, fast_float 8.0.0, glog 0.3.5, fmt 11.0.2, boost (headers) 1_83_0 |
 | `libstatic-webp.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:webpsupport:3.6.0` |
 
 ## Android libraries

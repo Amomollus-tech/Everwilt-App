@@ -1,0 +1,35 @@
+# Hints of statically linked third-party code in each native library of the release APK
+# (printable strings matching scripts/so_markers.py MARKERS; a lead, not proof). Generated in
+# CI by scripts/so_markers.py; do not edit by hand.
+arm64-v8a/libappmodules.so: folly
+arm64-v8a/libc++_shared.so: (none)
+arm64-v8a/libcrypto.so: (none)
+arm64-v8a/libexpo-modules-core.so: double-conversion; folly
+arm64-v8a/libexpo-sqlite.so: (none)
+arm64-v8a/libfbjni.so: (none)
+arm64-v8a/libgifimage.so: giflib API
+arm64-v8a/libhermes.so: (none)
+arm64-v8a/libhermestooling.so: folly; google:: (glog or gflags)
+arm64-v8a/libimagepipeline.so: (none)
+arm64-v8a/libjsi.so: double-conversion; fast_float; folly; glog; google:: (glog or gflags)
+arm64-v8a/libnative-filters.so: (none)
+arm64-v8a/libnative-imagetranscoder.so: libjpeg-turbo 2.1.5.1
+arm64-v8a/libreact_codegen_safeareacontext.so: folly; google:: (glog or gflags)
+arm64-v8a/libreactnative.so: double-conversion; fast_float; folly; glog; google:: (glog or gflags)
+arm64-v8a/libstatic-webp.so: libwebp API
+x86_64/libappmodules.so: folly
+x86_64/libc++_shared.so: (none)
+x86_64/libcrypto.so: (none)
+x86_64/libexpo-modules-core.so: double-conversion; folly
+x86_64/libexpo-sqlite.so: (none)
+x86_64/libfbjni.so: (none)
+x86_64/libgifimage.so: giflib API
+x86_64/libhermes.so: (none)
+x86_64/libhermestooling.so: folly; google:: (glog or gflags)
+x86_64/libimagepipeline.so: (none)
+x86_64/libjsi.so: double-conversion; fast_float; folly; glog; google:: (glog or gflags)
+x86_64/libnative-filters.so: (none)
+x86_64/libnative-imagetranscoder.so: libjpeg-turbo 2.1.5.1
+x86_64/libreact_codegen_safeareacontext.so: folly; google:: (glog or gflags)
+x86_64/libreactnative.so: double-conversion; fast_float; folly; glog; google:: (glog or gflags)
+x86_64/libstatic-webp.so: libwebp API

@@ -410,5 +410,128 @@ class Inventory(unittest.TestCase):
         self.assertIn("node_modules", err)
 
 
+STATIC_SO = ("# header\nx86_64/libjsi.so: libc.so\nx86_64/libnative-imagetranscoder.so: libc.so\n"
+             "x86_64/libreactnative.so: libc.so\narm64-v8a/libreactnative.so: libc.so\n")
+
+
+def static_markers(drop: tuple = ()) -> str:
+    """A markers file giving every STATIC_COMPONENTS marker for its libraries, on both ABIs."""
+    libs: dict[str, set] = {}
+    for c in gn.STATIC_COMPONENTS:
+        for so in c["so"]:
+            for abi in ("arm64-v8a", "x86_64"):
+                if c["marker"] and (abi, so, c["marker"]) not in drop:
+                    libs.setdefault(f"{abi}/{so}", set()).add(c["marker"])
+    return "# header\n" + "".join(f"{k}: {'; '.join(sorted(v)) or '(none)'}\n" for k, v in sorted(libs.items()))
+
+
+def static_texts(change: dict | None = None) -> str:
+    out = ["# header"]
+    for c in gn.STATIC_COMPONENTS:
+        name, version, body = c["component"], c["version"], f"Licence\n{c['text_marker']}\nend"
+        if change and c["text"] in change:
+            version, body = change[c["text"]]
+        out += [f"===== {name} {version}: {c['text']}", body]
+    return "\n".join(out) + "\n"
+
+
+class StaticComponents(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def root(self, markers: str | None = None, texts: str | None = None, so_list: str = STATIC_SO) -> Path:
+        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=so_list)
+        if markers is not None:
+            (root / gn.ANDROID_MARKERS).write_text(markers)
+        if texts is not None:
+            (root / gn.STATIC_TEXTS).write_text(texts)
+        return root
+
+    def error(self, root: Path) -> str:
+        rc, err = run(root)
+        self.assertEqual(rc, 2, err)
+        return err
+
+    def test_rows_listed_and_named_per_library(self):
+        out = gn.render(self.root(static_markers(), static_texts()))
+        self.assertIn("| folly 2024.11.18.00 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 |", out)
+        self.assertIn("| libjpeg-turbo 2.1.5.1 | linked into `libnative-imagetranscoder.so` |", out)
+        self.assertIn("statically linked: libjpeg-turbo 2.1.5.1 |", out)
+        line = next(ln for ln in out.splitlines() if ln.startswith("| `libreactnative.so`"))
+        self.assertIn("statically linked: folly 2024.11.18.00, double-conversion 1.1.6", line)
+        self.assertIn("fmt 11.0.2, boost (headers) 1_83_0", line)
+
+    def test_rows_skipped_without_their_libraries_and_files_not_needed(self):
+        out = gn.render(self.root(so_list=SO_LIST))  # no markers or texts file
+        self.assertNotIn("folly", out)
+        partial = STATIC_SO.replace("x86_64/libjsi.so: libc.so\n", "")
+        out = gn.render(self.root(static_markers(), static_texts(), so_list=partial))
+        self.assertNotIn("folly 2024", out)
+        self.assertIn("libjpeg-turbo 2.1.5.1", out)
+
+    def test_evidence_files_required(self):
+        self.assertIn(str(gn.ANDROID_MARKERS), self.error(self.root(None, static_texts())))
+        self.assertIn(str(gn.STATIC_TEXTS), self.error(self.root(static_markers(), None)))
+
+    def test_marker_checked_on_every_abi(self):
+        err = self.error(self.root(static_markers(drop=(("arm64-v8a", "libreactnative.so", "glog"),)),
+                                   static_texts()))
+        self.assertIn("arm64-v8a/libreactnative.so has no marker 'glog'", err)
+        err = self.error(self.root(static_markers(drop=(("x86_64", "libreactnative.so", "glog"),)), static_texts()))
+        self.assertIn("x86_64/libreactnative.so has no marker 'glog'", err)
+        # x86_64-only libraries don't need an arm64 line
+        self.assertEqual(run(self.root(static_markers(drop=(("arm64-v8a", "libjsi.so", "folly"),)),
+                                       static_texts()))[0], 0)
+
+    def test_markers_file_parsed_strictly(self):
+        self.assertIn("unrecognised", self.error(self.root(static_markers() + "x86_64/libjsi.so folly\n",
+                                                           static_texts())))
+        self.assertIn("repeated", self.error(self.root(static_markers() + "x86_64/libjsi.so: folly\n",
+                                                       static_texts())))
+
+    def test_texts_checked(self):
+        folly = "facebook/folly@v2024.11.18.00/LICENSE"
+        self.assertIn("has no text for", self.error(self.root(
+            static_markers(), static_texts({folly: ("2024.11.18.00", "(not fetched: HTTP 404)")}))))
+        self.assertIn("is for version", self.error(self.root(
+            static_markers(), static_texts({folly: ("2025.01.01.00", "Apache License")}))))
+        self.assertIn("no longer says", self.error(self.root(
+            static_markers(), static_texts({folly: ("2024.11.18.00", "MIT License")}))))
+        missing = "\n".join(ln for ln in static_texts().splitlines() if folly not in ln) + "\n"
+        self.assertIn("has no text for", self.error(self.root(static_markers(), missing)))
+        twice = static_texts() + f"===== folly 2024.11.18.00: {folly}\nApache License\n"
+        self.assertIn("listed twice", self.error(self.root(static_markers(), twice)))
+
+    def test_texts_body_keeps_lines_until_next_header(self):
+        parsed = gn.parse_static_texts("# h\n===== a 1: x/y@1/L\none\n=====\ntwo\n===== b 2: x/z@2/L\nthree\n")
+        self.assertEqual(parsed, {"x/y@1/L": ("1", "one\n=====\ntwo"), "x/z@2/L": ("2", "three")})
+
+    def test_installed_sources_checked(self):
+        root = self.root(static_markers(), static_texts())
+        cmake = root / gn.RN_THIRD_PARTY["source"]
+        cmake.parent.mkdir(parents=True)
+        cmake.write_text(f"add_library(folly_runtime STATIC x)\n{gn.RN_THIRD_PARTY['line']}\n")
+        toml = root / gn.RN_VERSIONS
+        toml.parent.mkdir(parents=True)
+        versions = {c["toml"]: c["version"] for c in gn.STATIC_COMPONENTS if "toml" in c}
+        toml.write_text("[versions]\n" + "".join(f'{k}="{v}"\n' for k, v in versions.items()))
+        self.assertEqual(run(root)[0], 0)
+        toml.write_text(toml.read_text().replace('fmt="11.0.2"', 'fmt="11.1.4"'))
+        self.assertIn("fmt is '11.1.4'", self.error(root))
+        toml.write_text("[versions]\n" + "".join(f'{k}="{v}"\n' for k, v in versions.items()))
+        cmake.write_text("target_link_libraries(folly_runtime glog double-conversion boost fast_float)\n")
+        self.assertIn("no longer has", self.error(root))
+
+    def test_committed_evidence_supports_the_rows(self):
+        self.assertEqual(len(gn.static_components(REPO)), len(gn.STATIC_COMPONENTS))
+        markers = gn.parse_markers((REPO / gn.ANDROID_MARKERS).read_text(encoding="utf-8"))
+        self.assertEqual({k.split("/", 1)[1] for k in markers},
+                         set(gn.parse_native_libs((REPO / gn.ANDROID_SO).read_text(encoding="utf-8"))))
+
+
 if __name__ == "__main__":
     unittest.main()

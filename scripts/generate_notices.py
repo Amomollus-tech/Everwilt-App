@@ -38,6 +38,12 @@ Sources:
     library of the tree, or by the JS package whose native build produced it
     (BUILT_SO, BUILT_PROJECTS). An unaccounted .so is an error.
 
+  * docs/notices/android-so-markers.txt: hints of statically linked code in each of
+    those .so files (scripts/so_markers.py), and docs/notices/static-licence-texts.txt:
+    the licence files of that code at the tags matching the build's versions
+    (scripts/static_licences.py), both copied from CI. Each STATIC_COMPONENTS row (code
+    linked into a shipped .so under its own licence) is checked against both.
+
   python3 scripts/generate_notices.py --android-tree FILE
         (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
         different Android libraries than the committed tree.
@@ -120,11 +126,66 @@ BUILT_PROJECTS = {
     "node_modules/expo-sqlite/android": "expo-sqlite",
 }
 
+# Third-party code linked statically into a shipped .so under its own licence. Recorded by hand
+# from build evidence printed by CI run 51719702124: Fresco v3.6.0's
+# native-imagetranscoder/src/main/jni/native-imagetranscoder/Android.mk links the static
+# `fb_jpegturbo` built from third-party/libjpeg-turbo-2.1.5.1; React Native's installed
+# ReactAndroid/src/main/jni/third-party/folly/CMakeLists.txt has
+# `target_link_libraries(folly_runtime glog double-conversion boost fmt fast_float)`.
+# A row is listed while each of its `so` is in the APK. It is an error if:
+#   * `marker` (when set) is missing from ANDROID_MARKERS for one of them, on any ABI it ships for
+#     (fmt and boost leave no marker: their evidence is the CMake line alone);
+#   * STATIC_TEXTS has no fetched text under `text`, or the text lacks `text_marker`;
+#   * the installed package is present (CI) and `source` no longer contains `line`, or
+#     `toml` no longer gives `version` in React Native's libs.versions.toml.
+RN_THIRD_PARTY = {"source": "node_modules/react-native/ReactAndroid/src/main/jni/third-party/folly/CMakeLists.txt",
+                  "line": "target_link_libraries(folly_runtime glog double-conversion boost fmt fast_float)"}
+RN_STATIC_SO = ["libjsi.so", "libreactnative.so"]
+STATIC_COMPONENTS = [
+    {"component": "libjpeg-turbo", "version": "2.1.5.1", "so": ["libnative-imagetranscoder.so"],
+     "marker": "libjpeg-turbo 2.1.5.1",
+     "text": "libjpeg-turbo/libjpeg-turbo@2.1.5.1/LICENSE.md",
+     "text_marker": "three compatible BSD-style open source licenses",
+     "license": "IJG, BSD-3-Clause and Zlib (libjpeg-turbo's LICENSE.md)",
+     "used_by": "Fresco's JPEG transcoder (static `fb_jpegturbo`)"},
+    {"component": "folly", "version": "2024.11.18.00", "so": RN_STATIC_SO, "marker": "folly",
+     "toml": "folly", **RN_THIRD_PARTY,
+     "text": "facebook/folly@v2024.11.18.00/LICENSE", "text_marker": "Apache License",
+     "license": "Apache-2.0", "used_by": "React Native (`folly_runtime`)"},
+    {"component": "double-conversion", "version": "1.1.6", "so": RN_STATIC_SO, "marker": "double-conversion",
+     "toml": "doubleconversion", **RN_THIRD_PARTY,
+     "text": "google/double-conversion@v1.1.6/LICENSE",
+     "text_marker": "Redistribution and use in source and binary forms",
+     "license": "BSD-3-Clause", "used_by": "React Native, folly"},
+    {"component": "fast_float", "version": "8.0.0", "so": RN_STATIC_SO, "marker": "fast_float",
+     "toml": "fastFloat", **RN_THIRD_PARTY,
+     "text": "fastfloat/fast_float@v8.0.0/LICENSE-MIT", "text_marker": "MIT License",
+     "license": "Apache-2.0 OR BSL-1.0 OR MIT (fast_float's three licence files)", "used_by": "folly"},
+    {"component": "glog", "version": "0.3.5", "so": RN_STATIC_SO, "marker": "glog",
+     "toml": "glog", **RN_THIRD_PARTY,
+     "text": "google/glog@v0.3.5/COPYING",
+     "text_marker": "Redistribution and use in source and binary forms",
+     "license": "BSD-3-Clause (glog's COPYING, which also has a BSD-style notice for `gettimeofday`)",
+     "used_by": "React Native, folly"},
+    {"component": "fmt", "version": "11.0.2", "so": RN_STATIC_SO, "marker": None,
+     "toml": "fmt", **RN_THIRD_PARTY,
+     "text": "fmtlib/fmt@11.0.2/LICENSE", "text_marker": "Optional exception to the license",
+     "license": "MIT, with fmt's optional exception for compiled code",
+     "used_by": "folly (through `folly_runtime`; leaves no marker)"},
+    {"component": "boost (headers)", "version": "1_83_0", "so": RN_STATIC_SO, "marker": None,
+     "toml": "boost", **RN_THIRD_PARTY,
+     "text": "boostorg/boost@boost-1.83.0/LICENSE_1_0.txt", "text_marker": "Boost Software License - Version 1.0",
+     "license": "BSL-1.0", "used_by": "folly (through `folly_runtime`; leaves no marker)"},
+]
+
 ANDROID_TREE = Path("docs") / "notices" / "android-runtime-classpath.txt"
 ANDROID_SO = Path("docs") / "notices" / "android-native-libs.txt"
 ANDROID_ORIGINS = Path("docs") / "notices" / "android-so-origins.txt"
 NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
 ANDROID_TEXTS = Path("docs") / "notices" / "android-licence-files.txt"
+ANDROID_MARKERS = Path("docs") / "notices" / "android-so-markers.txt"
+STATIC_TEXTS = Path("docs") / "notices" / "static-licence-texts.txt"
+RN_VERSIONS = Path("node_modules") / "react-native" / "gradle" / "libs.versions.toml"
 
 # Maven group -> licence, for the libraries in the Gradle runtime classpath. Exact group
 # match; a key ending in "." matches every group under it. Recorded by hand from each
@@ -385,6 +446,95 @@ def so_components(root: Path, origins: dict[str, dict] | None = None) -> list[di
     return out
 
 
+TOML_LINE = re.compile(r'^\s*(?P<key>[A-Za-z0-9_.-]+)\s*=\s*"(?P<value>[^"]*)"\s*(?:#.*)?$')
+
+
+def parse_toml_versions(text: str) -> dict[str, str]:
+    """key = "value" lines of the [versions] table of a Gradle version catalog."""
+    out, section = {}, None
+    for ln in text.splitlines():
+        stripped = ln.strip()
+        if stripped.startswith("["):
+            section = stripped
+            continue
+        if section == "[versions]" and (m := TOML_LINE.match(ln)):
+            out[m["key"]] = m["value"]
+    return out
+
+
+def parse_markers(text: str) -> dict[str, set[str]]:
+    """"<abi>/<name>.so" -> its marker labels, from an ANDROID_MARKERS file."""
+    out: dict[str, set[str]] = {}
+    for ln in text.splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        m = re.fullmatch(r"(?P<lib>[^/\s]+/[^/\s:]+\.so): (?P<rest>.+)", ln)
+        if not m or m["lib"] in out:
+            raise NoticeError(f"{ANDROID_MARKERS}: unrecognised or repeated line {ln!r}")
+        out[m["lib"]] = set() if m["rest"] == "(none)" else set(m["rest"].split("; "))
+    return out
+
+
+STATIC_HEADER = re.compile(r"^===== (?P<comp>.+?) (?P<version>\S+): (?P<key>[\w.-]+/[\w.-]+@[\w./-]+)$")
+
+
+def parse_static_texts(text: str) -> dict[str, tuple[str, str]]:
+    """"<repo>@<tag>/<path>" -> (version, text), from a STATIC_TEXTS file."""
+    out: dict[str, tuple[str, str]] = {}
+    key, version, body = None, "", []
+    for ln in text.splitlines() + ["===== end 0: end/end@end"]:
+        m = STATIC_HEADER.match(ln)
+        if m:
+            if key is not None:
+                if key in out:
+                    raise NoticeError(f"{STATIC_TEXTS}: {key} is listed twice")
+                out[key] = (version, "\n".join(body))
+            key, version, body = m["key"], m["version"], []
+        elif key is not None:
+            body.append(ln)
+    return out
+
+
+def static_components(root: Path) -> list[dict]:
+    """The STATIC_COMPONENTS rows whose libraries ship, each checked against the evidence files."""
+    abis = native_abis(root)
+    rows = [c for c in STATIC_COMPONENTS if all(so in abis for so in c["so"])]
+    if not rows:
+        return []
+    for name in (ANDROID_MARKERS, STATIC_TEXTS):
+        if not (root / name).is_file():
+            raise NoticeError(f"{name} is missing; copy it from the APK job's log")
+    markers = parse_markers((root / ANDROID_MARKERS).read_text(encoding="utf-8"))
+    texts = parse_static_texts((root / STATIC_TEXTS).read_text(encoding="utf-8"))
+    toml_path = root / RN_VERSIONS
+    toml = parse_toml_versions(toml_path.read_text(encoding="utf-8")) if toml_path.is_file() else None
+    out = []
+    for c in rows:
+        name = f"{c['component']} {c['version']}"
+        if c["marker"] is not None:
+            for so in c["so"]:
+                for abi in sorted(abis[so]):
+                    if c["marker"] not in markers.get(f"{abi}/{so}", set()):
+                        raise NoticeError(f"{ANDROID_MARKERS}: {abi}/{so} has no marker {c['marker']!r}; "
+                                          f"recheck {name} in STATIC_COMPONENTS")
+        found = texts.get(c["text"])
+        if found is None or found[1].startswith("(not fetched"):
+            raise NoticeError(f"{STATIC_TEXTS} has no text for {c['text']}; recheck {name} in STATIC_COMPONENTS")
+        if found[0] != c["version"]:
+            raise NoticeError(f"{STATIC_TEXTS}: {c['text']} is for version {found[0]}, the row has {c['version']}")
+        if c["text_marker"] not in found[1]:
+            raise NoticeError(f"{c['text']} no longer says {c['text_marker']!r}; recheck its licence")
+        if "source" in c:
+            src = root / c["source"]
+            if src.is_file() and c["line"] not in src.read_text(encoding="utf-8"):
+                raise NoticeError(f"{c['source']} no longer has {c['line']!r}; recheck STATIC_COMPONENTS")
+        if "toml" in c and toml is not None and toml.get(c["toml"]) != c["version"]:
+            raise NoticeError(f"{RN_VERSIONS}: {c['toml']} is {toml.get(c['toml'])!r}, the row for "
+                              f"{c['component']} has {c['version']!r}")
+        out.append(c)
+    return out
+
+
 def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> list[dict]:
     """Every .so of the APK with what accounts for it in the notices; an unaccounted one is an error."""
     native_libs(root)  # checks the file exists and every line parses
@@ -402,6 +552,7 @@ def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> li
     for p in pkgs:
         versions.setdefault(p["name"], []).append(p)
     comps = {c["so"]: c for c in so_components(root, origins)}
+    statics = static_components(root)
 
     def package(name: str, so: str) -> str:
         found = versions.get(name)
@@ -433,6 +584,9 @@ def account_native_libs(root: Path, android: list[dict], pkgs: list[dict]) -> li
             shown = "; ".join(sorted(found)) or "(unknown)"
             raise NoticeError(f"{so} is not accounted for in the notices (origins: {shown}); add it to "
                               "SO_COMPONENTS, BUILT_SO or BUILT_PROJECTS")
+        linked = [f"{c['component']} {c['version']}" for c in statics if so in c["so"]]
+        if linked:
+            listed += "; statically linked: " + ", ".join(linked)
         out.append({"so": so, "abis": sorted(abis[so]), "listed": listed})
     return out
 
@@ -488,6 +642,9 @@ def render(root: Path) -> str:
         "yet: most libraries ship none (they are listed at the top of that file), and the licence "
         "texts of those libraries and of the native components are not included yet.",
         "",
+        f"The licence files of the code linked statically into the native libraries, fetched by CI at "
+        f"the tags matching the build's versions, are in `{STATIC_TEXTS.as_posix()}`.",
+        "",
         "## Native components",
         "",
         "| Component | Artifact | Licence | Used by |",
@@ -501,6 +658,9 @@ def render(root: Path) -> str:
     accounted = account_native_libs(root, android, pkgs)
     for s in so_components(root):
         lines.append(f"| {s['component']} | `{s['so']}` in the APK | {s['license']} | {s['used_by']} |")
+    for c in static_components(root):
+        where = ", ".join(f"`{so}`" for so in c["so"])
+        lines.append(f"| {c['component']} {c['version']} | linked into {where} | {c['license']} | {c['used_by']} |")
     if uses_sqlcipher(root):
         lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
                      "(`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |")
@@ -509,8 +669,10 @@ def render(root: Path) -> str:
         "## Native libraries in the APK",
         "",
         f"Every native library of the release APK (`{ANDROID_SO.as_posix()}`), with where it is "
-        f"listed in this file (from `{ANDROID_ORIGINS.as_posix()}`). Code that a library links in "
-        "statically under its own licence is not listed separately yet.",
+        f"listed in this file (from `{ANDROID_ORIGINS.as_posix()}`), and the third-party code it links in "
+        "statically where the build shows it. Not complete yet: Fresco's `libgifimage.so` (giflib) and "
+        "`libstatic-webp.so` (libwebp, and possibly libpng and libjpeg-turbo) are not listed separately, "
+        "nor is gflags.",
         "",
         "| Library | ABIs | Listed under |",
         "|---|---|---|",

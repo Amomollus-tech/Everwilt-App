@@ -278,6 +278,14 @@ jobs:
                 | grep -niE 'gif|webp|png|jpeg|turbo|version|https?://|add_library|LOCAL_MODULE|LOCAL_STATIC|include \$|import-module' \
                 | head -25 || echo "(not fetched)"
             done
+          # Where Fresco's build gets each codec's sources (the copyGiflib/copyLibwebp/... tasks).
+          echo "--- Fresco v3.6.0: build scripts naming the codec copy tasks or sources"
+          grep -E '^(build\.gradle|settings\.gradle|gradle/[^/]+|buildSrc/.+)\.?(gradle|kts|kt|toml|properties)?$' \
+            fresco-tree.txt | grep -E '\.(gradle|kts|kt|toml|properties)$' | head -40 | while read -r f; do
+              hits=$(curl -fsSL --max-time 30 "https://raw.githubusercontent.com/facebook/fresco/v3.6.0/$f" \
+                | grep -niE 'giflib|libwebp|libpng|libjpeg|copyGif|copyLib|sourceforge|\.tar\.gz|\.zip' | head -20)
+              if test -n "$hits"; then echo "--- fresco@v3.6.0/$f"; echo "$hits"; fi
+            done
           # React Native's own CMake files for its third-party C++ code, as installed (log only).
           echo "--- node_modules/react-native/ReactAndroid third-party CMake files"
           find node_modules/react-native/ReactAndroid -path '*third-party*' -name CMakeLists.txt 2>/dev/null | sort \
