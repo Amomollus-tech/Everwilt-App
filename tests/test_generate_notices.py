@@ -58,7 +58,8 @@ def origins_for(so_list: str, overrides: dict | None = None) -> str:
 
 
 def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
-              tree: str | None = TREE, so_list: str | None = SO_LIST, origins: str | None = "auto") -> Path:
+              tree: str | None = TREE, so_list: str | None = SO_LIST, origins: str | None = "auto",
+              bundle: str | None = "# header\nb@2.0.0\n") -> Path:
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -66,6 +67,9 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
         d = tmp / "modules" / module / "android"
         d.mkdir(parents=True)
         (d / "build.gradle").write_text(text)
+    if bundle is not None:
+        (tmp / gn.JS_BUNDLE).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / gn.JS_BUNDLE).write_text(bundle)
     if tree is not None:
         (tmp / gn.ANDROID_TREE).parent.mkdir(parents=True, exist_ok=True)
         (tmp / gn.ANDROID_TREE).write_text(tree)
@@ -135,6 +139,41 @@ class Inventory(unittest.TestCase):
         self.assertIn("- plat-x 1.2.0 (optional)", out)
         self.assertNotIn("devonly", out)
         self.assertIn("4 packages", out)
+
+    def test_bundled_packages_marked(self):
+        lock = dict(BASE, **{"node_modules/@s/c": {"version": "4.0.0", "license": "MIT"}})
+        out = gn.render(make_root(self.tmp, lock, bundle="# header\n\n@s/c@4.0.0\nb@2.0.0\n"))
+        self.assertIn("- @s/c 4.0.0 (in the JS bundle)\n", out)
+        self.assertIn("- b 2.0.0 (in the JS bundle)\n", out)
+        self.assertIn("- a 1.0.0\n", out)
+        self.assertIn("2 of them have code in the app's JavaScript bundle", out)
+        self.assertIn("| MIT | 2 | 1 |", out)
+        self.assertIn("| ISC | 1 | 1 |", out)
+
+    def test_bundled_packages_checked(self):
+        cases = {
+            None: "js-bundle-packages.txt is missing",
+            "# only a header\n": "names no package",
+            "b@2.0.0\nb@2.0.0\n": "is repeated",
+            "b@2.0.1\n": "b@2.0.1 is not an inventoried package",
+            "devonly@3.0.0 (dev)\n": "devonly@3.0.0 is a dev package",
+            "devonly@3.0.0\n": "not an inventoried package",
+            "local@1.0.0\n": "not an inventoried package",
+            "b 2.0.0\n": "not a name@version line",
+            "@s@1.0.0\n": "not a name@version line",
+            "b@\n": "not a name@version line",
+            "b@2.0.0 \n": "not a name@version line",
+        }
+        for i, (bundle, message) in enumerate(cases.items()):
+            d = self.tmp / str(i)
+            d.mkdir()
+            rc, err = run(make_root(d, BASE, bundle=bundle))
+            self.assertEqual(rc, 2, (bundle, err))
+            self.assertIn(message, err, bundle)
+
+    def test_committed_bundle_list_is_inventoried(self):
+        bundled = gn.bundled_packages(REPO, gn.npm_packages(REPO))
+        self.assertGreater(len(bundled), 0)
 
     def test_no_sqlcipher_row_without_plugin_option(self):
         out = gn.render(make_root(self.tmp, BASE, sqlcipher=False))

@@ -44,6 +44,10 @@ Sources:
     (scripts/static_licences.py), both copied from CI. Each STATIC_COMPONENTS row (code
     linked into a shipped .so under its own licence) is checked against both.
 
+  * docs/notices/js-bundle-packages.txt: the npm packages whose code is in the release JS
+    bundle, from its source map (scripts/bundle_packages.py), copied from CI. Each must be
+    one of the inventoried packages at the same version; it is marked in the JS table.
+
   python3 scripts/generate_notices.py --android-tree FILE
         (CI, after the Gradle dependencies task) exit 1 if FILE resolves to
         different Android libraries than the committed tree.
@@ -204,6 +208,7 @@ NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
 ANDROID_TEXTS = Path("docs") / "notices" / "android-licence-files.txt"
 ANDROID_MARKERS = Path("docs") / "notices" / "android-so-markers.txt"
 STATIC_TEXTS = Path("docs") / "notices" / "static-licence-texts.txt"
+JS_BUNDLE = Path("docs") / "notices" / "js-bundle-packages.txt"
 RN_VERSIONS = Path("node_modules") / "react-native" / "gradle" / "libs.versions.toml"
 
 # Maven group -> licence, for the libraries in the Gradle runtime classpath. Exact group
@@ -268,6 +273,35 @@ def npm_packages(root: Path) -> list[dict]:
         entry["paths"].append(path)
         entry["optional"] = entry["optional"] and bool(info.get("optional"))
     return sorted(seen.values(), key=lambda e: (e["name"].lower(), e["version"]))
+
+
+def bundled_packages(root: Path, pkgs: list[dict]) -> set[tuple[str, str]]:
+    """The (name, version) pairs of JS_BUNDLE. Each must be an inventoried package: one
+    missing from the production install (or marked dev) would ship without a row."""
+    path = root / JS_BUNDLE
+    if not path.is_file():
+        raise NoticeError(f"{JS_BUNDLE.as_posix()} is missing (CI prints it from the release source map)")
+    known = {(p["name"], p["version"]) for p in pkgs}
+    out: set[tuple[str, str]] = set()
+    for n, ln in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        where = f"{JS_BUNDLE.as_posix()} line {n}"
+        if ln.endswith(" (dev)"):
+            raise NoticeError(f"{where}: {ln[:-6]} is a dev package, so it has no row here")
+        name, at, version = ln.rpartition("@")
+        if not at or not name or not version or name.startswith("@") and "/" not in name \
+                or any(c.isspace() for c in ln):
+            raise NoticeError(f"{where}: not a name@version line: {ln!r}")
+        key = (name, version)
+        if key in out:
+            raise NoticeError(f"{where}: {ln} is repeated")
+        if key not in known:
+            raise NoticeError(f"{where}: {ln} is not an inventoried package (package-lock.json)")
+        out.add(key)
+    if not out:
+        raise NoticeError(f"{JS_BUNDLE.as_posix()} names no package")
+    return out
 
 
 def native_dependencies(root: Path) -> list[dict]:
@@ -640,6 +674,7 @@ def uses_sqlcipher(root: Path) -> bool:
 
 def render(root: Path) -> str:
     pkgs = npm_packages(root)
+    bundled = bundled_packages(root, pkgs)
     native = native_dependencies(root)
     android = android_libraries(root)
     by_license: dict[str, list[dict]] = {}
@@ -693,9 +728,9 @@ def render(root: Path) -> str:
         "",
         f"Every native library of the release APK (`{ANDROID_SO.as_posix()}`), with where it is "
         f"listed in this file (from `{ANDROID_ORIGINS.as_posix()}`), and the third-party code it links in "
-        "statically where the build shows it. Not complete yet: giflib in Fresco's `libgifimage.so` (version not found yet), libpng 1.6.37 "
-        "and libjpeg-turbo, which Fresco's build copies for `libstatic-webp.so` but which leave no marker "
-        "there, and gflags are not listed separately.",
+        "statically where the build shows it. Not complete yet: header code (inline functions and "
+        "templates) of the C++ libraries linked into `libjsi.so` and `libreactnative.so`, which other native "
+        "libraries also compile in, is not listed for those other libraries.",
         "",
         "| Library | ABIs | Listed under |",
         "|---|---|---|",
@@ -730,17 +765,23 @@ def render(root: Path) -> str:
         "tools that are not part of the app), grouped by the licence each package declares. "
         "Optional packages are platform-specific builds that are installed only on matching machines.",
         "",
+        f"{len(bundled)} of them {'has' if len(bundled) == 1 else 'have'} code in the app's JavaScript bundle, marked \"(in the JS bundle)\" "
+        f"(from the release build's source map, `{JS_BUNDLE.as_posix()}`). The others are not in the JS "
+        "bundle; some of them ship native code, which the tables above list.",
+        "",
     ]
     order = sorted(by_license, key=lambda k: (-len(by_license[k]), k))
-    lines.append("| Licence | Packages |")
-    lines.append("|---|---|")
+    lines.append("| Licence | Packages | In the JS bundle |")
+    lines.append("|---|---|---|")
     for lic in order:
-        lines.append(f"| {lic} | {len(by_license[lic])} |")
+        n_bundled = sum((p["name"], p["version"]) in bundled for p in by_license[lic])
+        lines.append(f"| {lic} | {len(by_license[lic])} | {n_bundled} |")
     for lic in order:
         lines += ["", f"### {lic}", ""]
         for p in by_license[lic]:
             opt = " (optional)" if p["optional"] else ""
-            lines.append(f"- {p['name']} {p['version']}{opt}")
+            js = " (in the JS bundle)" if (p["name"], p["version"]) in bundled else ""
+            lines.append(f"- {p['name']} {p['version']}{opt}{js}")
     lines.append("")
     return "\n".join(lines)
 

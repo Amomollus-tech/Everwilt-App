@@ -32,7 +32,7 @@ The licence files of the code linked statically into the native libraries, fetch
 
 ## Native libraries in the APK
 
-Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. Not complete yet: giflib in Fresco's `libgifimage.so` (version not found yet), libpng 1.6.37 and libjpeg-turbo, which Fresco's build copies for `libstatic-webp.so` but which leave no marker there, and gflags are not listed separately.
+Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. Not complete yet: header code (inline functions and templates) of the C++ libraries linked into `libjsi.so` and `libreactnative.so`, which other native libraries also compile in, is not listed for those other libraries.
 
 | Library | ABIs | Listed under |
 |---|---|---|
@@ -206,23 +206,25 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 
 575 packages from `package-lock.json` (production install, so this includes build tools that are not part of the app), grouped by the licence each package declares. Optional packages are platform-specific builds that are installed only on matching machines.
 
-| Licence | Packages |
-|---|---|
-| MIT | 474 |
-| ISC | 37 |
-| BSD-3-Clause | 13 |
-| MPL-2.0 | 12 |
-| Apache-2.0 | 11 |
-| BlueOak-1.0.0 | 10 |
-| BSD-2-Clause | 7 |
-| (MIT OR CC0-1.0) | 2 |
-| Not declared | 2 |
-| Unlicense | 2 |
-| (BSD-2-Clause OR MIT OR Apache-2.0) | 1 |
-| (BSD-3-Clause OR GPL-2.0) | 1 |
-| 0BSD | 1 |
-| CC-BY-4.0 | 1 |
-| Python-2.0 | 1 |
+38 of them have code in the app's JavaScript bundle, marked "(in the JS bundle)" (from the release build's source map, `docs/notices/js-bundle-packages.txt`). The others are not in the JS bundle; some of them ship native code, which the tables above list.
+
+| Licence | Packages | In the JS bundle |
+|---|---|---|
+| MIT | 474 | 35 |
+| ISC | 37 | 1 |
+| BSD-3-Clause | 13 | 1 |
+| MPL-2.0 | 12 | 0 |
+| Apache-2.0 | 11 | 0 |
+| BlueOak-1.0.0 | 10 | 0 |
+| BSD-2-Clause | 7 | 1 |
+| (MIT OR CC0-1.0) | 2 | 0 |
+| Not declared | 2 | 0 |
+| Unlicense | 2 | 0 |
+| (BSD-2-Clause OR MIT OR Apache-2.0) | 1 | 0 |
+| (BSD-3-Clause OR GPL-2.0) | 1 | 0 |
+| 0BSD | 1 | 0 |
+| CC-BY-4.0 | 1 | 0 |
+| Python-2.0 | 1 | 0 |
 
 ### MIT
 
@@ -316,11 +318,11 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - @babel/plugin-transform-unicode-regex 7.29.17
 - @babel/preset-react 7.29.17
 - @babel/preset-typescript 7.29.17
-- @babel/runtime 7.29.20
+- @babel/runtime 7.29.20 (in the JS bundle)
 - @babel/template 7.29.17
 - @babel/traverse 7.29.20
 - @babel/types 7.29.20
-- @expo/cli 54.0.28
+- @expo/cli 54.0.28 (in the JS bundle)
 - @expo/code-signing-certificates 0.0.6
 - @expo/config 12.0.14
 - @expo/config-plugins 54.0.6
@@ -360,18 +362,18 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - @jridgewell/source-map 0.3.11
 - @jridgewell/sourcemap-codec 1.6.0
 - @jridgewell/trace-mapping 0.3.31
-- @noble/ciphers 1.3.0
-- @noble/hashes 1.8.2
-- @react-native/assets-registry 0.81.5
+- @noble/ciphers 1.3.0 (in the JS bundle)
+- @noble/hashes 1.8.2 (in the JS bundle)
+- @react-native/assets-registry 0.81.5 (in the JS bundle)
 - @react-native/babel-plugin-codegen 0.81.5
 - @react-native/babel-preset 0.81.5
 - @react-native/codegen 0.81.5
 - @react-native/community-cli-plugin 0.81.5
 - @react-native/dev-middleware 0.81.5
 - @react-native/gradle-plugin 0.81.5
-- @react-native/js-polyfills 0.81.5
-- @react-native/normalize-colors 0.81.5
-- @react-native/virtualized-lists 0.81.5
+- @react-native/js-polyfills 0.81.5 (in the JS bundle)
+- @react-native/normalize-colors 0.81.5 (in the JS bundle)
+- @react-native/virtualized-lists 0.81.5 (in the JS bundle)
 - @sinclair/typebox 0.27.12
 - @types/babel__core 7.20.5
 - @types/babel__generator 7.27.1
@@ -390,7 +392,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - @urql/exchange-retry 1.3.2
 - @xmldom/xmldom 0.8.15
 - @xmldom/xmldom 0.9.12
-- abort-controller 3.0.0
+- abort-controller 3.0.0 (in the JS bundle)
 - accepts 1.3.9
 - acorn 8.19.2
 - agent-base 7.1.4
@@ -422,7 +424,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - babel-preset-jest 29.6.3
 - balanced-match 1.0.2
 - balanced-match 4.0.4
-- base64-js 1.5.1
+- base64-js 1.5.1 (in the JS bundle)
 - better-opn 3.0.2
 - bplist-creator 0.1.0
 - bplist-parser 0.3.1
@@ -432,7 +434,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - braces 3.0.3
 - browserslist 4.29.6
 - bser 2.1.2
-- buffer 5.7.1
+- buffer 5.7.1 (in the JS bundle)
 - buffer-from 1.1.2
 - bytes 3.1.2
 - camelcase 5.3.1
@@ -482,21 +484,21 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - escape-string-regexp 2.0.0
 - escape-string-regexp 4.0.0
 - etag 1.8.1
-- event-target-shim 5.0.1
-- expo 54.0.38
-- expo-asset 12.0.14
-- expo-constants 18.0.14
-- expo-crypto 15.0.9
-- expo-document-picker 14.0.8
-- expo-file-system 19.0.24
+- event-target-shim 5.0.1 (in the JS bundle)
+- expo 54.0.38 (in the JS bundle)
+- expo-asset 12.0.14 (in the JS bundle)
+- expo-constants 18.0.14 (in the JS bundle)
+- expo-crypto 15.0.9 (in the JS bundle)
+- expo-document-picker 14.0.8 (in the JS bundle)
+- expo-file-system 19.0.24 (in the JS bundle)
 - expo-font 14.0.12
 - expo-keep-awake 15.0.8
 - expo-modules-autolinking 3.0.28
-- expo-modules-core 3.0.30
-- expo-screen-capture 8.0.10
-- expo-secure-store 15.0.8
+- expo-modules-core 3.0.30 (in the JS bundle)
+- expo-screen-capture 8.0.10 (in the JS bundle)
+- expo-secure-store 15.0.8 (in the JS bundle)
 - expo-server 1.0.7
-- expo-sqlite 16.0.10
+- expo-sqlite 16.0.10 (in the JS bundle)
 - fast-json-stable-stringify 2.1.0
 - fb-watchman 2.0.4
 - fdir 6.5.0
@@ -523,7 +525,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - ignore 5.3.2
 - image-size 1.2.1
 - imurmurhash 0.1.4
-- invariant 2.2.4
+- invariant 2.2.4 (in the JS bundle)
 - is-core-module 2.19.0
 - is-docker 2.2.1
 - is-fullwidth-code-point 3.0.0
@@ -553,7 +555,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - lodash.throttle 4.1.1
 - log-symbols 2.2.0
 - loose-envify 1.4.0
-- memoize-one 5.2.1
+- memoize-one 5.2.1 (in the JS bundle)
 - merge-stream 2.0.0
 - metro 0.83.3
 - metro-babel-transformer 0.83.3
@@ -586,7 +588,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - node-int64 0.4.0
 - node-releases 2.0.69
 - normalize-path 3.0.0
-- nullthrows 1.1.1
+- nullthrows 1.1.1 (in the JS bundle)
 - ob1 0.83.3
 - object-assign 4.1.1
 - on-finished 2.3.0
@@ -615,20 +617,20 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - pretty-bytes 5.6.0
 - pretty-format 29.7.0
 - progress 2.0.3
-- promise 8.3.0
+- promise 8.3.0 (in the JS bundle)
 - prompts 2.4.2
-- punycode 2.3.1
+- punycode 2.3.1 (in the JS bundle)
 - queue 6.0.2
 - range-parser 1.2.1
-- react 19.1.0
+- react 19.1.0 (in the JS bundle)
 - react-devtools-core 6.1.5
 - react-is 18.3.1
-- react-native 0.81.5
-- react-native-safe-area-context 5.6.2
+- react-native 0.81.5 (in the JS bundle)
+- react-native-safe-area-context 5.6.2 (in the JS bundle)
 - react-refresh 0.14.2
 - regenerate 1.5.0
 - regenerate-unicode-properties 10.3.0
-- regenerator-runtime 0.13.11
+- regenerator-runtime 0.13.11 (in the JS bundle)
 - regexpu-core 6.6.0
 - regjsgen 0.9.0
 - require-directory 2.1.1
@@ -640,7 +642,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - resolve.exports 2.0.4
 - restore-cursor 2.0.0
 - safe-buffer 5.2.1
-- scheduler 0.26.0
+- scheduler 0.26.0 (in the JS bundle)
 - send 0.19.2
 - serialize-error 2.1.0
 - serve-static 1.16.3
@@ -654,7 +656,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - source-map-support 0.5.21
 - stack-utils 2.0.6
 - stackframe 1.3.4
-- stacktrace-parser 0.1.11
+- stacktrace-parser 0.1.11 (in the JS bundle)
 - statuses 1.5.0
 - statuses 2.0.2
 - string-width 4.2.3
@@ -688,8 +690,8 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - vary 1.1.2
 - vlq 1.0.1
 - wcwidth 1.0.1
-- whatwg-fetch 3.6.20
-- whatwg-url-without-unicode 8.0.0-3
+- whatwg-fetch 3.6.20 (in the JS bundle)
+- whatwg-url-without-unicode 8.0.0-3 (in the JS bundle)
 - wonka 6.3.6
 - wrap-ansi 7.0.0
 - ws 6.2.8
@@ -706,7 +708,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - @isaacs/fs-minipass 4.0.1
 - @isaacs/ttlcache 1.4.1
 - @istanbuljs/load-nyc-config 1.1.0
-- @ungap/structured-clone 1.4.0
+- @ungap/structured-clone 1.4.0 (in the JS bundle)
 - anymatch 3.1.3
 - cliui 8.0.1
 - electron-to-chromium 1.5.511
@@ -747,7 +749,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - @sinonjs/commons 3.0.1
 - @sinonjs/fake-timers 10.3.0
 - babel-plugin-istanbul 6.1.1
-- ieee754 1.2.1
+- ieee754 1.2.1 (in the JS bundle)
 - istanbul-lib-coverage 3.2.2
 - istanbul-lib-instrument 5.2.1
 - makeerror 1.0.12
@@ -807,7 +809,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - fontfaceobserver 2.3.0
 - regjsparser 1.0.2
 - terser 5.51.4
-- webidl-conversions 5.0.0
+- webidl-conversions 5.0.0 (in the JS bundle)
 
 ### (MIT OR CC0-1.0)
 
