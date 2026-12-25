@@ -313,6 +313,55 @@ jobs:
             echo "${tag}_B64_BEGIN"; gzip -9n -c "$f" | base64 -w 0; echo; echo "${tag}_B64_END"
             echo "::warning::$committed is missing or stale: commit the file printed above."
           done
+      - name: npm packages in the JS bundle, from the release source map (informational)
+        # The packages whose code ships in the APK's JS bundle (scripts/bundle_packages.py), a tighter
+        # set than the lockfile the notices list now. Printed to commit while new or changed.
+        if: ${{ !cancelled() && steps.nativelibs.outcome != 'skipped' }}
+        continue-on-error: true
+        run: |
+          rm -f index.android.bundle.map.packages index.android.bundle.packager.map.packages js-bundle-packages.txt
+          echo "--- source maps under android/app/build"
+          find android/app/build -name '*.map' 2>/dev/null | grep -i sourcemap | sort | xargs -r ls -l || echo "(none)"
+          echo "--- the app's build.gradle: react block lines naming hermes flags, bundle command or source maps"
+          grep -nE 'hermesFlags|bundleCommand|[Ss]ource[Mm]ap|sourcemap' android/app/build.gradle || echo "(none)"
+          echo "--- React Native's gradle plugin: source map options and paths"
+          grep -rnE 'sourcemap-output|sourcemaps/react|output-source-map|composeSourceMaps|compose-source-maps' \
+            node_modules/@react-native/gradle-plugin --include='*.kt' 2>/dev/null | grep -v '/build/' | head -20 || echo "(none)"
+          # Whether libappmodules.so and libexpo-modules-core.so link folly or use only its headers (G62 b).
+          for f in node_modules/react-native/ReactAndroid/cmake-utils/ReactNative-application.cmake \
+                   node_modules/expo-modules-core/android/CMakeLists.txt; do
+            echo "--- $f: lines naming folly, link libraries or find_package"
+            grep -nE -A6 'target_link_libraries|find_package' "$f" 2>/dev/null | head -60 || echo "(not installed)"
+            grep -nE 'folly' "$f" 2>/dev/null || echo "(no folly line)"
+          done
+          composed=android/app/build/generated/sourcemaps/react/release/index.android.bundle.map
+          packager=android/app/build/intermediates/sourcemaps/react/release/index.android.bundle.packager.map
+          for f in "$composed" "$packager"; do
+            if test -s "$f"; then
+              echo "--- $f"
+              python3 scripts/bundle_packages.py --map "$f" --lock package-lock.json --out "$(basename "$f").packages" \
+                || echo "::warning::bundle_packages.py failed on $f"
+            else
+              echo "(no $f)"
+            fi
+          done
+          if test -f index.android.bundle.map.packages && test -f index.android.bundle.packager.map.packages; then
+            cmp -s index.android.bundle.map.packages index.android.bundle.packager.map.packages \
+              && echo "the composed and packager maps name the same packages" \
+              || { echo "::warning::the composed and packager maps name different packages"; \
+                   diff index.android.bundle.packager.map.packages index.android.bundle.map.packages || true; }
+          fi
+          f=js-bundle-packages.txt
+          for got in index.android.bundle.map.packages index.android.bundle.packager.map.packages; do
+            if test -f "$got"; then cp "$got" "$f"; break; fi
+          done
+          if ! test -f "$f"; then echo "::warning::no release source map was read"; exit 0; fi
+          cat "$f"
+          committed=docs/notices/$f
+          if test -f "$committed" && cmp -s "$f" "$committed"; then echo "$committed matches the build"; exit 0; fi
+          echo "JS_BUNDLE_PACKAGES_SHA256 $(sha256sum "$f" | cut -d' ' -f1)"
+          echo "JS_BUNDLE_PACKAGES_B64_BEGIN"; gzip -9n -c "$f" | base64 -w 0; echo; echo "JS_BUNDLE_PACKAGES_B64_END"
+          echo "::warning::$committed is missing or stale: commit the file printed above."
       - uses: actions/upload-artifact@v4
         with:
           name: everwilt-preview-apk
