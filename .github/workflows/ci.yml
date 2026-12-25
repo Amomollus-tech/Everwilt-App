@@ -332,7 +332,9 @@ jobs:
                    node_modules/react-native-safe-area-context/android/src/main/jni/CMakeLists.txt; do
             echo "--- $f: lines naming folly, link libraries, find_package or include"
             grep -nE -A6 'target_link_libraries|find_package' "$f" 2>/dev/null | head -60 || echo "(not installed)"
-            grep -nE 'folly|^ *include\(' "$f" 2>/dev/null || echo "(no folly or include line)"
+            # The if/else lines too: safe-area-context links folly_runtime in one branch only.
+            grep -nE 'folly|^ *include\(|^ *(if|elseif|else|endif) *\(' "$f" 2>/dev/null \
+              || echo "(no folly, include or if line)"
           done
           # libhermestooling.so comes prebuilt in react-android's AAR (android-so-origins.txt): the
           # CMake files of the installed React Native sources that name it, with their link lines (G64 a).
