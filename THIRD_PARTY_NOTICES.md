@@ -20,6 +20,7 @@ The licence files of the code linked statically into the native libraries, fetch
 | OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) | `libcrypto.so` in the APK | Apache-2.0 (OpenSSL 3.x) | expo-sqlite (SQLCipher's crypto) |
 | LLVM libc++ (`libc++_shared.so`, Android NDK r27) | `libc++_shared.so` in the APK | Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE) | React Native, Expo modules, fbjni (C++ standard library) |
 | libjpeg-turbo 2.1.5.1 | linked into `libnative-imagetranscoder.so` | IJG, BSD-3-Clause and Zlib (libjpeg-turbo's LICENSE.md) | Fresco's JPEG transcoder (static `fb_jpegturbo`) |
+| libwebp 1.3.2 | linked into `libstatic-webp.so` | BSD-3-Clause, with Google's patent grant (libwebp's COPYING and PATENTS) | Fresco's WebP support (`webpsupport`) |
 | folly 2024.11.18.00 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 | React Native (`folly_runtime`) |
 | double-conversion 1.1.6 | linked into `libjsi.so`, `libreactnative.so` | BSD-3-Clause | React Native, folly |
 | fast_float 8.0.0 | linked into `libjsi.so`, `libreactnative.so` | Apache-2.0 OR BSL-1.0 OR MIT (fast_float's three licence files) | folly |
@@ -30,7 +31,7 @@ The licence files of the code linked statically into the native libraries, fetch
 
 ## Native libraries in the APK
 
-Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. Not complete yet: Fresco's `libgifimage.so` (giflib) and `libstatic-webp.so` (libwebp, and possibly libpng and libjpeg-turbo) are not listed separately, nor is gflags.
+Every native library of the release APK (`docs/notices/android-native-libs.txt`), with where it is listed in this file (from `docs/notices/android-so-origins.txt`), and the third-party code it links in statically where the build shows it. Not complete yet: giflib in Fresco's `libgifimage.so` (version not found yet), libpng 1.6.37 and libjpeg-turbo, which Fresco's build copies for `libstatic-webp.so` but which leave no marker there, and gflags are not listed separately.
 
 | Library | ABIs | Listed under |
 |---|---|---|
@@ -49,7 +50,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 | `libnative-imagetranscoder.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:nativeimagetranscoder:3.6.0`; statically linked: libjpeg-turbo 2.1.5.1 |
 | `libreact_codegen_safeareacontext.so` | arm64-v8a, x86_64 | JavaScript packages: react-native-safe-area-context 5.6.2 (MIT), built in `android/app` |
 | `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.react:react-android:0.81.5`; statically linked: folly 2024.11.18.00, double-conversion 1.1.6, fast_float 8.0.0, glog 0.3.5, fmt 11.0.2, boost (headers) 1_83_0 |
-| `libstatic-webp.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:webpsupport:3.6.0` |
+| `libstatic-webp.so` | arm64-v8a, x86_64 | Android libraries: `com.facebook.fresco:webpsupport:3.6.0`; statically linked: libwebp 1.3.2 |
 
 ## Android libraries
 

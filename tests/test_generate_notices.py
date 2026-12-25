@@ -411,7 +411,9 @@ class Inventory(unittest.TestCase):
 
 
 STATIC_SO = ("# header\nx86_64/libjsi.so: libc.so\nx86_64/libnative-imagetranscoder.so: libc.so\n"
-             "x86_64/libreactnative.so: libc.so\narm64-v8a/libreactnative.so: libc.so\n")
+             "x86_64/libreactnative.so: libc.so\narm64-v8a/libreactnative.so: libc.so\n"
+             "x86_64/libstatic-webp.so: libc.so\n")
+STATIC_TREE = TREE.replace("+--- project :expo\n", "+--- com.facebook.fresco:fresco:3.6.0\n+--- project :expo\n")
 
 
 def static_markers(drop: tuple = ()) -> str:
@@ -443,8 +445,9 @@ class StaticComponents(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def root(self, markers: str | None = None, texts: str | None = None, so_list: str = STATIC_SO) -> Path:
-        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=so_list)
+    def root(self, markers: str | None = None, texts: str | None = None, so_list: str = STATIC_SO,
+             tree: str = STATIC_TREE) -> Path:
+        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=so_list, tree=tree)
         if markers is not None:
             (root / gn.ANDROID_MARKERS).write_text(markers)
         if texts is not None:
@@ -505,6 +508,13 @@ class StaticComponents(unittest.TestCase):
         self.assertIn("has no text for", self.error(self.root(static_markers(), missing)))
         twice = static_texts() + f"===== folly 2024.11.18.00: {folly}\nApache License\n"
         self.assertIn("listed twice", self.error(self.root(static_markers(), twice)))
+
+    def test_pinned_library_must_stay_at_its_version(self):
+        out = gn.render(self.root(static_markers(), static_texts()))
+        self.assertIn("| libwebp 1.3.2 | linked into `libstatic-webp.so` |", out)
+        moved = STATIC_TREE.replace("fresco:fresco:3.6.0", "fresco:fresco:3.7.0")
+        err = self.error(self.root(static_markers(), static_texts(), tree=moved))
+        self.assertIn("no longer has com.facebook.fresco:fresco:3.6.0", err)
 
     def test_texts_body_keeps_lines_until_next_header(self):
         parsed = gn.parse_static_texts("# h\n===== a 1: x/y@1/L\none\n=====\ntwo\n===== b 2: x/z@2/L\nthree\n")

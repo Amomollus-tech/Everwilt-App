@@ -136,6 +136,8 @@ BUILT_PROJECTS = {
 #   * `marker` (when set) is missing from ANDROID_MARKERS for one of them, on any ABI it ships for
 #     (fmt and boost leave no marker: their evidence is the CMake line alone);
 #   * STATIC_TEXTS has no fetched text under `text`, or the text lacks `text_marker`;
+#   * `pinned_by` (a library whose build vendors this version) is not resolved at that version
+#     in the committed Gradle tree;
 #   * the installed package is present (CI) and `source` no longer contains `line`, or
 #     `toml` no longer gives `version` in React Native's libs.versions.toml.
 RN_THIRD_PARTY = {"source": "node_modules/react-native/ReactAndroid/src/main/jni/third-party/folly/CMakeLists.txt",
@@ -147,7 +149,15 @@ STATIC_COMPONENTS = [
      "text": "libjpeg-turbo/libjpeg-turbo@2.1.5.1/LICENSE.md",
      "text_marker": "three compatible BSD-style open source licenses",
      "license": "IJG, BSD-3-Clause and Zlib (libjpeg-turbo's LICENSE.md)",
+     "pinned_by": "com.facebook.fresco:fresco:3.6.0",
      "used_by": "Fresco's JPEG transcoder (static `fb_jpegturbo`)"},
+    # static-webp's Android.mk imports third-party/libwebp-1.3.2 (CI run 51719702124).
+    {"component": "libwebp", "version": "1.3.2", "so": ["libstatic-webp.so"], "marker": "libwebp API",
+     "text": "webmproject/libwebp@v1.3.2/COPYING",
+     "text_marker": "Redistribution and use in source and binary forms",
+     "license": "BSD-3-Clause, with Google's patent grant (libwebp's COPYING and PATENTS)",
+     "pinned_by": "com.facebook.fresco:fresco:3.6.0",
+     "used_by": "Fresco's WebP support (`webpsupport`)"},
     {"component": "folly", "version": "2024.11.18.00", "so": RN_STATIC_SO, "marker": "folly",
      "toml": "folly", **RN_THIRD_PARTY,
      "text": "facebook/folly@v2024.11.18.00/LICENSE", "text_marker": "Apache License",
@@ -506,6 +516,7 @@ def static_components(root: Path) -> list[dict]:
             raise NoticeError(f"{name} is missing; copy it from the APK job's log")
     markers = parse_markers((root / ANDROID_MARKERS).read_text(encoding="utf-8"))
     texts = parse_static_texts((root / STATIC_TEXTS).read_text(encoding="utf-8"))
+    tree = set(parse_android_tree((root / ANDROID_TREE).read_text(encoding="utf-8")))
     toml_path = root / RN_VERSIONS
     toml = parse_toml_versions(toml_path.read_text(encoding="utf-8")) if toml_path.is_file() else None
     out = []
@@ -524,6 +535,9 @@ def static_components(root: Path) -> list[dict]:
             raise NoticeError(f"{STATIC_TEXTS}: {c['text']} is for version {found[0]}, the row has {c['version']}")
         if c["text_marker"] not in found[1]:
             raise NoticeError(f"{c['text']} no longer says {c['text_marker']!r}; recheck its licence")
+        if "pinned_by" in c and c["pinned_by"] not in tree:
+            raise NoticeError(f"{ANDROID_TREE} no longer has {c['pinned_by']}, whose build vendors "
+                              f"{name}; recheck STATIC_COMPONENTS")
         if "source" in c:
             src = root / c["source"]
             if src.is_file() and c["line"] not in src.read_text(encoding="utf-8"):
@@ -670,9 +684,9 @@ def render(root: Path) -> str:
         "",
         f"Every native library of the release APK (`{ANDROID_SO.as_posix()}`), with where it is "
         f"listed in this file (from `{ANDROID_ORIGINS.as_posix()}`), and the third-party code it links in "
-        "statically where the build shows it. Not complete yet: Fresco's `libgifimage.so` (giflib) and "
-        "`libstatic-webp.so` (libwebp, and possibly libpng and libjpeg-turbo) are not listed separately, "
-        "nor is gflags.",
+        "statically where the build shows it. Not complete yet: giflib in Fresco's `libgifimage.so` (version not found yet), libpng 1.6.37 "
+        "and libjpeg-turbo, which Fresco's build copies for `libstatic-webp.so` but which leave no marker "
+        "there, and gflags are not listed separately.",
         "",
         "| Library | ABIs | Listed under |",
         "|---|---|---|",
