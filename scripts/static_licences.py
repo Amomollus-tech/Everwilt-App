@@ -10,7 +10,9 @@ Standard library only. `--fetch` needs the network, so it runs in CI only.
         (scripts/so_markers.py output, when given). A mismatch is an error.
   python3 scripts/static_licences.py ... --fetch --out FILE
         also download every listed licence file at the recorded tag from
-        raw.githubusercontent.com and write them to FILE, one entry per file:
+        raw.githubusercontent.com (or, for a component with an `archive`, from that
+        release archive, used only when its SHA-256 matches the recorded one) and
+        write them to FILE, one entry per file:
 
           ===== <component> <version>: <repo>@<tag>/<path>
           <text>
@@ -32,7 +34,10 @@ match the build, 2 bad arguments or an unreadable input.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import re
+import tarfile
 import sys
 import urllib.error
 import urllib.request
@@ -49,6 +54,9 @@ TREE = ROOT / "docs" / "notices" / "android-runtime-classpath.txt"
 #   maven:  group:artifact in the committed Gradle tree
 #   marker: label in the markers file (scripts/so_markers.py), "<label> <version>"
 #   pinned_by: group:artifact:version in the committed Gradle tree whose build vendors this version
+#   archive: for code not on GitHub, the release archive the vendoring build downloads ("urls",
+#            tried in order) and its "sha256"; "files" are then paths inside that .tar.gz, and
+#            "repo"/"tag" only name the entry ("<repo>@<tag>/<path>")
 SOURCES: list[dict] = [
     {"component": "libjpeg-turbo", "version": "2.1.5.1", "marker": "libjpeg-turbo",
      "repo": "libjpeg-turbo/libjpeg-turbo", "tag": "2.1.5.1", "files": ["LICENSE.md", "README.ijg"]},
@@ -60,6 +68,15 @@ SOURCES: list[dict] = [
      "repo": "webmproject/libwebp", "tag": "v1.3.2", "files": ["COPYING", "PATENTS"]},
     {"component": "libpng", "version": "1.6.37", "pinned_by": "com.facebook.fresco:fresco:3.6.0",
      "repo": "pnggroup/libpng", "tag": "v1.6.37", "files": ["LICENSE"]},
+    # Fresco 3.6.0's gradle.properties sets GIFLIB_VERSION=5.2.1 and its build.gradle downloads
+    # this archive from SourceForge into animated-gif's third-party/giflib (CI run 51723469656).
+    # The SHA-256 is the one G59 cites for giflib-5.2.1.tar.gz; the download must match it.
+    {"component": "giflib", "version": "5.2.1", "pinned_by": "com.facebook.fresco:fresco:3.6.0",
+     "repo": "sourceforge/giflib", "tag": "giflib-5.2.1.tar.gz",
+     "archive": {"urls": ["https://sourceforge.net/projects/giflib/files/giflib-5.2.1.tar.gz/download",
+                          "https://downloads.sourceforge.net/project/giflib/giflib-5.2.1.tar.gz"],
+                 "sha256": "31da5562f44c5f15d63340a09a4fd62b48c45620cd302f77a6d9acf0077879bd"},
+     "files": ["giflib-5.2.1/COPYING"]},
     {"component": "boost", "version": "1_83_0", "toml": "boost",
      "repo": "boostorg/boost", "tag": "boost-1.83.0", "files": ["LICENSE_1_0.txt"]},
     {"component": "double-conversion", "version": "1.1.6", "toml": "doubleconversion",
@@ -77,6 +94,8 @@ SOURCES: list[dict] = [
      "repo": "gflags/gflags", "tag": "v2.2.0", "files": ["COPYING.txt"]},
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+MAX_ARCHIVE = 32 * 1024 * 1024
 HEADER = [
     "# Licence files of third-party C/C++ code in the APK's native libraries, at the tag matching",
     "# the version the build uses (scripts/static_licences.py SOURCES). Generated in CI by",
@@ -119,6 +138,12 @@ def check_sources(toml: dict[str, str] | None, tree: dict[str, set[str]],
             value = s.get(key, key)
             if not SAFE.match(value) or ".." in value:
                 problems.append(f"{s['component']}: unsafe path part {value!r}")
+        if "archive" in s:
+            a = s["archive"]
+            if not HEX64.match(a.get("sha256", "")):
+                problems.append(f"{s['component']}: archive sha256 is not 64 lowercase hex digits")
+            if not a.get("urls") or not all(u.startswith("https://") for u in a["urls"]):
+                problems.append(f"{s['component']}: archive urls must be https")
         if "toml" in s and toml is not None:
             got = toml.get(s["toml"])
             if got != s["version"]:
@@ -151,21 +176,67 @@ def url_of(repo: str, tag: str, path: str) -> str:
 
 def http_fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "everwilt-notices"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return resp.read()
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return resp.read(MAX_ARCHIVE + 1)
 
 
-def collect(fetch: Fetcher) -> tuple[str, int]:
+def fetch_error(e: Exception) -> str:
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}"
+    return type(e).__name__
+
+
+def fetch_archive(archive: dict, fetch: Fetcher) -> tuple[bytes | None, str]:
+    """The archive's bytes from the first url whose download has the recorded SHA-256, or None
+    and why not. A download with another hash (a mirror's HTML page, a changed release) is not used."""
+    reasons = []
+    for url in archive["urls"]:
+        try:
+            data = fetch(url)
+        except (urllib.error.URLError, OSError, TimeoutError) as e:
+            reasons.append(fetch_error(e))
+            continue
+        if len(data) > MAX_ARCHIVE:
+            reasons.append("archive too large")
+            continue
+        got = hashlib.sha256(data).hexdigest()
+        if got == archive["sha256"]:
+            return data, ""
+        reasons.append(f"SHA-256 {got[:12]}... does not match")
+    return None, "; ".join(reasons) or "no url"
+
+
+def archive_member(data: bytes, path: str) -> bytes:
+    """A regular file at exactly `path` in a .tar.gz; KeyError when absent or not a regular file."""
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
+        member = tf.getmember(path)
+        if not member.isfile():
+            raise KeyError(path)
+        f = tf.extractfile(member)
+        if f is None:
+            raise KeyError(path)
+        return f.read()
+
+
+def collect(fetch: Fetcher, sources: list[dict] | None = None) -> tuple[str, int]:
     """The texts file and how many files could not be fetched."""
     lines, missing = list(HEADER), 0
-    for s in SOURCES:
+    for s in SOURCES if sources is None else sources:
+        data, why = (fetch_archive(s["archive"], fetch) if "archive" in s else (None, ""))
         for path in s["files"]:
             try:
-                text = normalise(fetch(url_of(s["repo"], s["tag"], path)))
-            except urllib.error.HTTPError as e:
-                text, missing = f"(not fetched: HTTP {e.code})", missing + 1
+                if "archive" not in s:
+                    text = normalise(fetch(url_of(s["repo"], s["tag"], path)))
+                elif data is None:
+                    text, missing = f"(not fetched: {why})", missing + 1
+                else:
+                    text = normalise(archive_member(data, path))
+            except KeyError:
+                text, missing = "(not fetched: not in the archive)", missing + 1
+            except (tarfile.TarError, EOFError, ValueError):
+                text, missing = "(not fetched: not a readable .tar.gz)", missing + 1
             except (urllib.error.URLError, OSError, TimeoutError) as e:
-                text, missing = f"(not fetched: {type(e).__name__})", missing + 1
+                text, missing = f"(not fetched: {fetch_error(e)})", missing + 1
             lines.append(f"===== {s['component']} {s['version']}: {s['repo']}@{s['tag']}/{path}")
             lines.append(text)
     return "\n".join(lines) + "\n", missing

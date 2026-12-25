@@ -1,8 +1,10 @@
 """Tests for scripts/static_licences.py (standard library only, no network)."""
 
 import contextlib
+import hashlib
 import importlib.util
 import io
+import tarfile
 import tempfile
 import unittest
 import urllib.error
@@ -75,6 +77,7 @@ class Versions(unittest.TestCase):
         problems = sl.check_sources(None, moved, None)
         self.assertTrue(any(p.startswith("libwebp: recorded as pinned by") for p in problems), problems)
         self.assertTrue(any(p.startswith("libpng: recorded as pinned by") for p in problems), problems)
+        self.assertTrue(any(p.startswith("giflib: recorded as pinned by") for p in problems), problems)
 
     def test_marker_must_carry_the_version(self):
         other = sl.marker_labels(MARKERS.replace("2.1.5.1", "3.0.1"))
@@ -92,6 +95,105 @@ class Versions(unittest.TestCase):
                 self.assertNotIn("..", part)
 
 
+def targz(members: dict[str, bytes], links: dict[str, str] | None = None) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+        for name, target in (links or {}).items():
+            info = tarfile.TarInfo(name)
+            info.type = tarfile.SYMTYPE
+            info.linkname = target
+            tf.addfile(info)
+    return buf.getvalue()
+
+
+def archive_source(data: bytes, urls=("https://a.example/x.tar.gz", "https://b.example/x.tar.gz"),
+                   files=("pkg-1.0/COPYING",)) -> dict:
+    return {"component": "pkg", "version": "1.0", "repo": "site/pkg", "tag": "pkg-1.0.tar.gz",
+            "archive": {"urls": list(urls), "sha256": hashlib.sha256(data).hexdigest()},
+            "files": list(files)}
+
+
+class Archive(unittest.TestCase):
+    def test_member_read_from_matching_archive(self):
+        data = targz({"pkg-1.0/COPYING": b"Permission\r\nline\r\n", "pkg-1.0/README": b"r"})
+        seen = []
+        text, missing = sl.collect(lambda u: seen.append(u) or data, [archive_source(data)])
+        self.assertEqual(missing, 0)
+        self.assertEqual(seen, ["https://a.example/x.tar.gz"])
+        self.assertIn("===== pkg 1.0: site/pkg@pkg-1.0.tar.gz/pkg-1.0/COPYING\nPermission\nline\n", text)
+
+    def test_wrong_hash_is_not_used_and_next_url_tried(self):
+        data = targz({"pkg-1.0/COPYING": b"good"})
+        html = b"<html>mirror page</html>"
+        seen = []
+
+        def fake(url):
+            seen.append(url)
+            return html if url.startswith("https://a.") else data
+
+        text, missing = sl.collect(fake, [archive_source(data)])
+        self.assertEqual((missing, len(seen)), (0, 2))
+        self.assertIn("pkg-1.0/COPYING\ngood\n", text)
+        text, missing = sl.collect(lambda u: html, [archive_source(data)])
+        self.assertEqual(missing, 1)
+        self.assertIn("(not fetched: SHA-256 ", text)
+        self.assertNotIn("mirror page", text)
+
+    def test_failed_downloads_are_reported(self):
+        data = targz({"pkg-1.0/COPYING": b"x"})
+
+        def fake(url):
+            raise urllib.error.HTTPError(url, 503, "busy", {}, None)
+
+        text, missing = sl.collect(fake, [archive_source(data)])
+        self.assertEqual(missing, 1)
+        self.assertIn("(not fetched: HTTP 503; HTTP 503)", text)
+
+    def test_absent_or_non_regular_member_is_not_fetched(self):
+        data = targz({"pkg-1.0/README": b"x"}, links={"pkg-1.0/COPYING": "README"})
+        src = archive_source(data, files=("pkg-1.0/COPYING", "pkg-1.0/LICENSE", "pkg-1.0/README"))
+        text, missing = sl.collect(lambda u: data, [src])
+        self.assertEqual(missing, 2)
+        self.assertIn("pkg-1.0/COPYING\n(not fetched: not in the archive)\n", text)
+        self.assertIn("pkg-1.0/LICENSE\n(not fetched: not in the archive)\n", text)
+        self.assertIn("pkg-1.0/README\nx\n", text)
+
+    def test_matching_hash_but_not_a_targz(self):
+        data = b"plain bytes"
+        text, missing = sl.collect(lambda u: data, [archive_source(data)])
+        self.assertEqual(missing, 1)
+        self.assertIn("(not fetched: not a readable .tar.gz)", text)
+
+    def test_oversized_download_is_not_used(self):
+        data = targz({"pkg-1.0/COPYING": b"x"})
+        old = sl.MAX_ARCHIVE
+        sl.MAX_ARCHIVE = len(data) - 1
+        try:
+            text, missing = sl.collect(lambda u: data, [archive_source(data)])
+        finally:
+            sl.MAX_ARCHIVE = old
+        self.assertEqual(missing, 1)
+        self.assertIn("archive too large", text)
+
+    def test_recorded_archives_are_checked(self):
+        for s in sl.SOURCES:
+            if "archive" in s:
+                self.assertRegex(s["archive"]["sha256"], sl.HEX64)
+                self.assertTrue(all(u.startswith("https://") for u in s["archive"]["urls"]))
+        bad = dict(sl.SOURCES[0], archive={"urls": ["http://x"], "sha256": "ABC"})
+        old = sl.SOURCES
+        sl.SOURCES = [bad]
+        try:
+            problems = sl.check_sources(None, tree(), None)
+        finally:
+            sl.SOURCES = old
+        self.assertEqual(len(problems), 2, problems)
+
+
 class Fetch(unittest.TestCase):
     def test_collect_entries_normalised_and_failures_listed(self):
         seen = []
@@ -105,8 +207,12 @@ class Fetch(unittest.TestCase):
             return b"\r\n\r\nLicence text\r\nline two\r\n\r\n"
 
         text, missing = sl.collect(fake)
-        self.assertEqual(missing, 2)
-        self.assertEqual(len(seen), sum(len(s["files"]) for s in sl.SOURCES))
+        # giflib's archive download doesn't match its SHA-256, so its one file is not fetched too.
+        self.assertEqual(missing, 3)
+        self.assertEqual(len(seen), sum(len(s["files"]) for s in sl.SOURCES if "archive" not in s)
+                         + sum(len(s["archive"]["urls"]) for s in sl.SOURCES if "archive" in s))
+        self.assertIn("===== giflib 5.2.1: sourceforge/giflib@giflib-5.2.1.tar.gz/giflib-5.2.1/COPYING\n"
+                      "(not fetched: SHA-256 ", text)
         self.assertIn("https://raw.githubusercontent.com/facebook/folly/v2024.11.18.00/LICENSE", seen)
         self.assertIn("===== fast_float 8.0.0: fastfloat/fast_float@v8.0.0/LICENSE-BOOST\n"
                       "(not fetched: HTTP 404)\n", text)
