@@ -177,8 +177,8 @@ jobs:
             "$bt/apksigner" verify --print-certs "$apk" 2>&1 | grep -E "certificate (DN|SHA-256)|ERROR|WARNING" || echo "apksigner produced no signer lines"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Native libraries in the APK (informational, for the notices)
-        continue-on-error: true
+      - name: Native libraries in the APK match docs/notices/android-native-libs.txt
+        id: nativelibs
         run: |
           apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           # How expo-sqlite builds SQLCipher and links OpenSSL, from the installed package (log only).
@@ -200,9 +200,11 @@ jobs:
           # New or stale: print the list (gzip + base64) for the lead to commit.
           echo "ANDROID_NATIVE_LIBS_SHA256 $(sha256sum android-native-libs.txt | cut -d' ' -f1)"
           echo "ANDROID_NATIVE_LIBS_B64_BEGIN"; gzip -9n -c android-native-libs.txt | base64 -w 0; echo; echo "ANDROID_NATIVE_LIBS_B64_END"
-          echo "::warning::$committed is missing or stale: commit the list printed above."
-      - name: Where each native library comes from (informational, for the notices)
-        continue-on-error: true
+          echo "::error::$committed is missing or stale: commit the list printed above, then run python3 scripts/generate_notices.py."
+          exit 1
+      - name: Native library origins match docs/notices/android-so-origins.txt
+        # Runs when the list step failed too, so both files can be copied from one log.
+        if: ${{ !cancelled() && steps.nativelibs.outcome != 'skipped' }}
         run: |
           libs=docs/notices/android-native-libs.txt
           if test -s android-native-libs.txt; then libs=android-native-libs.txt; fi
@@ -224,6 +226,10 @@ jobs:
           echo "--- the app's generated autolinking CMake file"
           grep -rnHE 'add_subdirectory|add_library|target_link_libraries|react_codegen' \
             android/app/build/generated/autolinking 2>/dev/null | head -30 || echo "(none)"
+          # The versions of the third-party C++ code React Native builds against (log only).
+          echo "--- React Native's third-party versions"
+          grep -nHiE 'folly|glog|double|fmt|boost|fast.?float|gflags' node_modules/react-native/gradle/libs.versions.toml \
+            node_modules/react-native/ReactAndroid/gradle.properties 2>/dev/null || echo "(none)"
           # The licence files of each NDK the builds used that cover LLVM's libc++ (log only).
           for rev in $(sed -n 's/^# ndk used: \([^ ]*\) by .*/\1/p' android-so-origins.txt); do
             d="$ANDROID_HOME/ndk/$rev"
@@ -249,7 +255,8 @@ jobs:
           # New or stale: print the file (gzip + base64) for the lead to commit.
           echo "ANDROID_SO_ORIGINS_SHA256 $(sha256sum android-so-origins.txt | cut -d' ' -f1)"
           echo "ANDROID_SO_ORIGINS_B64_BEGIN"; gzip -9n -c android-so-origins.txt | base64 -w 0; echo; echo "ANDROID_SO_ORIGINS_B64_END"
-          echo "::warning::$committed is missing or stale: commit the file printed above."
+          echo "::error::$committed is missing or stale: commit the file printed above, then run python3 scripts/generate_notices.py."
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: everwilt-preview-apk
