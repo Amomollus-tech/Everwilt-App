@@ -215,6 +215,24 @@ jobs:
           python3 scripts/so_origins.py --libs "$libs" --tree "$tree" --search node_modules \
             --build-root android --build-root node_modules --out android-so-origins.txt
           cat android-so-origins.txt
+          # The licence files of each NDK the builds used that cover LLVM's libc++ (log only).
+          for rev in $(sed -n 's/^# ndk used: \([^ ]*\) by .*/\1/p' android-so-origins.txt); do
+            d="$ANDROID_HOME/ndk/$rev"
+            echo "--- NDK $rev: licence files naming libc++ or the LLVM exceptions"
+            find "$d" -maxdepth 6 -type f \( -iname 'NOTICE*' -o -iname 'LICENSE*' \) 2>/dev/null | sort \
+              | xargs -r grep -lIE 'libc\+\+|LLVM Exceptions' 2>/dev/null | head -10 \
+              | while read -r f; do echo "$f"; grep -nE -m4 'LLVM Exceptions|Apache License|libc\+\+' "$f"; done
+            test -d "$d" || echo "(no folder $d)"
+          done
+          # Hints of statically linked third-party code in each arm64-v8a library (log only; a
+          # string match is a lead for the notices, not proof): printable strings that name it.
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          echo "--- strings naming bundled libraries (arm64-v8a, count per marker)"
+          for f in $(unzip -Z1 "$apk" 'lib/arm64-v8a/*.so' | sort); do
+            hits=$(unzip -p "$apk" "$f" | strings -n 5 | grep -oiE 'libpng version [0-9.]+|libjpeg-turbo( version)? [0-9.]+|giflib|libwebp|5folly|double_conversion|fmt::v[0-9]+|N3fmt|6google|5boost|glog' \
+              | sort | uniq -c | sort -k2 | awk '{c=$1; $1=""; printf "%s%s x%s", (n++?"; ":""), substr($0,2), c}')
+            echo "$f: ${hits:-(none)}"
+          done
           committed=docs/notices/android-so-origins.txt
           if test -f "$committed" && cmp -s android-so-origins.txt "$committed"; then
             echo "$committed matches the build"; exit 0

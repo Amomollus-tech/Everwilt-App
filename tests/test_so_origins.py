@@ -136,7 +136,7 @@ class Collect(unittest.TestCase):
 
     def test_ndk_line(self):
         text = Fixture(self.tmp).run()
-        self.assertIn("# ndk used: 27.1.12297006 (1 CMake builds)", text.splitlines())
+        self.assertIn("# ndk used: 27.1.12297006 by android/app", text.splitlines())
 
     def test_ndk_only_from_the_builds(self):
         text = Fixture(self.tmp, ndk_in_cache=False).run()
@@ -170,10 +170,15 @@ class Helpers(unittest.TestCase):
 
     def test_ndks_prefer_cmake_android_ndk(self):
         with tempfile.TemporaryDirectory() as d:
-            c = touch(Path(d) / "CMakeCache.txt", "CMAKE_ANDROID_NDK:PATH=/b\nANDROID_NDK:PATH=/a\n")
-            self.assertEqual(so.ndks_used([c]), {Path("/b"): 1})
-            c2 = touch(Path(d) / "x" / "CMakeCache.txt", "ANDROID_NDK:UNINITIALIZED=/a\n")
-            self.assertEqual(so.ndks_used([c, c2]), {Path("/b"): 1, Path("/a"): 1})
+            p = Path(d)
+            c = touch(p / "proj" / ".cxx" / "Rel" / "h" / "x86_64" / "CMakeCache.txt",
+                      "CMAKE_ANDROID_NDK:PATH=/b\nANDROID_NDK:PATH=/a\n")
+            self.assertEqual(so.ndks_used([c]), {Path("/b"): {(p / "proj").as_posix()}})
+            c2 = touch(p / "other" / ".cxx" / "CMakeCache.txt", "ANDROID_NDK:UNINITIALIZED=/a\n")
+            c3 = touch(p / "third" / ".cxx" / "arm64-v8a" / "CMakeCache.txt", "CMAKE_ANDROID_NDK:PATH=/b\n")
+            self.assertEqual(so.ndks_used([c, c2, c3]),
+                             {Path("/b"): {(p / "proj").as_posix(), (p / "third").as_posix()},
+                              Path("/a"): {(p / "other").as_posix()}})
 
     def test_main_writes_and_reports(self):
         with tempfile.TemporaryDirectory() as d:

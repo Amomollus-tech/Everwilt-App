@@ -18,7 +18,10 @@ For every (abi, .so) in it, three kinds of origin are looked for:
   built <project>     a CMake build of a Gradle project under a --build-root wrote
                       <project>/build/intermediates/cxx/<variant>/<hash>/obj/<abi>/<name>.so;
                       <project> is the folder, relative to the current directory
-                      (node_modules/expo-sqlite/android, android/app, ...).
+                      (node_modules/expo-sqlite/android, android/app, ...). That folder
+                      also holds the prebuilt libraries the build imports (libc++_shared,
+                      fbjni, React Native's prefab libraries, OpenSSL's libcrypto), so
+                      "built" says where a file was found, not that the project compiled it.
   ndk <revision>      the NDK that those CMake builds used (CMAKE_ANDROID_NDK or
                       ANDROID_NDK in each <project>/.cxx/**/CMakeCache.txt) has
                       toolchains/llvm/prebuilt/*/sysroot/usr/lib/<triple>/<name>.so;
@@ -30,7 +33,7 @@ It writes one line per .so name, sorted,
 
 with the ABIs the APK ships it for and, for each origin, the ABIs it was found for.
 A .so with no origin ends with ": (unknown)". Then the NDKs the builds used, one
-"# ndk used: <revision> (<n> CMake builds)" line each.
+"# ndk used: <revision> by <project>, <project>" line each.
 
 Exit status: 0 written (unknown origins included: this step only reports), 2 a
 file can't be read or an unrecorded Maven group is in the tree.
@@ -61,8 +64,9 @@ gn = mlf.gn
 
 HEADER = [
     "# Where each native library of the release APK comes from: an AAR in the Gradle runtime",
-    "# classpath (maven), a CMake build of a Gradle project (built), or the NDK those builds used",
-    "# (ndk). Generated in CI by scripts/so_origins.py; do not edit by hand.",
+    "# classpath (maven), the CMake output folder of a Gradle project (built; it also holds the",
+    "# libraries that build imports), or the NDK those builds used (ndk). Generated in CI by",
+    "# scripts/so_origins.py; do not edit by hand.",
 ]
 LIB_LINE = re.compile(r"^(?P<abi>[^/\s]+)/(?P<so>[^/\s:]+\.so): .+$")
 CXX_OBJ = re.compile(r"^(?P<project>.+)/build/intermediates/cxx/[^/]+/[^/]+/obj/(?P<abi>[^/]+)/(?P<so>[^/]+\.so)$")
@@ -154,9 +158,9 @@ def built_origins(roots: list[Path]) -> tuple[dict[tuple[str, str], set[str]], l
     return out, caches
 
 
-def ndks_used(cmake_caches: list[Path]) -> dict[Path, int]:
-    """NDK folder -> how many CMake builds used it."""
-    out: dict[Path, int] = {}
+def ndks_used(cmake_caches: list[Path]) -> dict[Path, set[str]]:
+    """NDK folder -> the projects whose CMake builds used it (<project>/.cxx/**/CMakeCache.txt)."""
+    out: dict[Path, set[str]] = {}
     for cache in cmake_caches:
         try:
             text = cache.read_text(encoding="utf-8", errors="replace")
@@ -170,7 +174,9 @@ def ndks_used(cmake_caches: list[Path]) -> dict[Path, int]:
                 if ln.startswith("CMAKE_ANDROID_NDK"):
                     break
         if found is not None:
-            out[found] = out.get(found, 0) + 1
+            parts = cache.parts
+            project = Path(*parts[:parts.index(".cxx")]) if ".cxx" in parts else cache.parent
+            out.setdefault(found, set()).add(_rel(project))
     return out
 
 
@@ -202,7 +208,7 @@ def ndk_origins(ndks: list[Path], wanted: dict[str, set[str]]) -> dict[tuple[str
 
 
 def render(libs: dict[str, set[str]], origins: dict[tuple[str, str], set[str]],
-           ndks: dict[Path, int]) -> str:
+           ndks: dict[Path, set[str]]) -> str:
     lines = list(HEADER)
     for so in sorted(libs):
         abis = sorted(libs[so])
@@ -216,7 +222,7 @@ def render(libs: dict[str, set[str]], origins: dict[tuple[str, str], set[str]],
         else:
             lines.append(f"{head}: " + "; ".join(f"{o} [{', '.join(sorted(per[o]))}]" for o in sorted(per)))
     for ndk in sorted(ndks, key=lambda p: ndk_revision(p)):
-        lines.append(f"# ndk used: {ndk_revision(ndk)} ({ndks[ndk]} CMake builds)")
+        lines.append(f"# ndk used: {ndk_revision(ndk)} by {', '.join(sorted(ndks[ndk]))}")
     return "\n".join(lines) + "\n"
 
 
