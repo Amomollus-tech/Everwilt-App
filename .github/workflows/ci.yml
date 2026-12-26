@@ -450,7 +450,7 @@ jobs:
           # version the build uses (an unknown tag prints GitHub's error), log only.
           for spec in facebook/yoga@v1.19.0 facebook/yoga@1.19.0 facebook/infer@v0.18.0 \
                       facebook/infer@infer-annotation-0.18.0 BoltsFramework/Bolts-Android@1.4.0 \
-                      BoltsFramework/Bolts-Android@v1.4.0 facebook/fbjni@v0.7.0 facebook/SoLoader@v0.12.1 \
+                      BoltsFramework/Bolts-Android@v1.4.0 facebookincubator/fbjni@v0.7.0 facebook/SoLoader@v0.12.1 \
                       square/okhttp@parent-4.9.2 square/okio@parent-2.9.0 google/guava@v33.0.0 \
                       Kotlin/kotlinx.coroutines@1.7.3 JetBrains/kotlin@v2.1.20 jspecify/jspecify@v1.0.0 \
                       JetBrains/java-annotations@23.0.0; do
