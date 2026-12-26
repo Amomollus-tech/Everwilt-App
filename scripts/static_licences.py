@@ -19,6 +19,9 @@ Standard library only. `--fetch` needs the network, so it runs in CI only.
           ===== <component> <version>: <repo>@<tag>/<path>
           <text>
 
+        Each URL is fetched once (entries at the same commit share it), and a
+        download that fails with HTTP 429 or 5xx, or without an HTTP answer, is
+        tried twice more after 5 and 20 seconds; a 4xx answer is not retried.
         A file that can't be fetched gets "(not fetched: <reason>)" as its text,
         so a wrong path or a file the tag doesn't have shows up in the output
         instead of being guessed. Texts are normalised like the other licence
@@ -42,6 +45,7 @@ import json
 import re
 import tarfile
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -274,6 +278,49 @@ def http_fetch(url: str) -> bytes:
         return resp.read(MAX_ARCHIVE + 1)
 
 
+RETRY_DELAYS = (5, 20)  # seconds before the second and the third try of a transient failure
+FETCH_ERRORS = (urllib.error.URLError, OSError, TimeoutError)
+
+
+def transient(e: Exception) -> bool:
+    """A failure worth retrying: HTTP 429 or 5xx, or no HTTP answer at all (HTTPError is a URLError)."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code == 429 or e.code >= 500
+    return isinstance(e, FETCH_ERRORS)
+
+
+def retrying(fetch: Fetcher, sleep: Callable[[float], None] = time.sleep,
+             delays: tuple[float, ...] | None = None) -> Fetcher:
+    """`fetch`, tried again after each of `delays` (RETRY_DELAYS) while it fails transiently."""
+    def get(url: str) -> bytes:
+        for delay in (*(RETRY_DELAYS if delays is None else delays), None):
+            try:
+                return fetch(url)
+            except FETCH_ERRORS as e:
+                if delay is None or not transient(e):
+                    raise
+                sleep(delay)
+        raise AssertionError("unreachable")
+    return get
+
+
+def once_per_url(fetch: Fetcher) -> Fetcher:
+    """`fetch`, remembering each URL's bytes or failure, so entries naming the same file agree."""
+    seen: dict[str, bytes | Exception] = {}
+
+    def get(url: str) -> bytes:
+        if url not in seen:
+            try:
+                seen[url] = fetch(url)
+            except FETCH_ERRORS as e:
+                seen[url] = e
+        got = seen[url]
+        if isinstance(got, Exception):
+            raise got
+        return got
+    return get
+
+
 def fetch_error(e: Exception) -> str:
     if isinstance(e, urllib.error.HTTPError):
         return f"HTTP {e.code}"
@@ -315,6 +362,7 @@ def archive_member(data: bytes, path: str) -> bytes:
 def collect(fetch: Fetcher, sources: list[dict] | None = None) -> tuple[str, int]:
     """The texts file and how many files could not be fetched."""
     lines, missing = list(HEADER), 0
+    fetch = once_per_url(fetch)
     for s in SOURCES if sources is None else sources:
         data, why = (fetch_archive(s["archive"], fetch) if "archive" in s else (None, ""))
         for path in s["files"]:
@@ -368,7 +416,7 @@ def main(argv: list[str] | None = None, fetch: Fetcher = http_fetch) -> int:
           f"{'' if markers is not None else '; markers not checked'}"
           f"{'' if args.node_modules is not None else '; installed packages not checked'})")
     if args.fetch:
-        text, missing = collect(fetch)
+        text, missing = collect(retrying(fetch))
         args.out.write_text(text, encoding="utf-8")
         total = sum(len(s["files"]) for s in SOURCES)
         print(f"Wrote {args.out} ({total - missing} of {total} licence files fetched)")

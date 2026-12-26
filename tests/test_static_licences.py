@@ -8,6 +8,7 @@ import json
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 import urllib.error
 from pathlib import Path
 
@@ -253,8 +254,11 @@ class Fetch(unittest.TestCase):
         text, missing = sl.collect(fake)
         # giflib's archive download doesn't match its SHA-256, so its one file is not fetched too.
         self.assertEqual(missing, 3)
-        self.assertEqual(len(seen), sum(len(s["files"]) for s in sl.SOURCES if "archive" not in s)
-                         + sum(len(s["archive"]["urls"]) for s in sl.SOURCES if "archive" in s))
+        # Each URL once: three Expo modules share one expo/expo commit, two share another.
+        urls = {sl.url_of(s["repo"], s["tag"], f) for s in sl.SOURCES if "archive" not in s for f in s["files"]}
+        self.assertEqual(sorted(seen), sorted(urls | {u for s in sl.SOURCES if "archive" in s
+                                                      for u in s["archive"]["urls"]}))
+        self.assertLess(len(urls), sum(len(s["files"]) for s in sl.SOURCES if "archive" not in s))
         self.assertIn("===== giflib 5.2.1: sourceforge/giflib@giflib-5.2.1.tar.gz/giflib-5.2.1/COPYING\n"
                       "(not fetched: SHA-256 ", text)
         self.assertIn("https://raw.githubusercontent.com/facebook/folly/v2024.11.18.00/LICENSE", seen)
@@ -263,6 +267,61 @@ class Fetch(unittest.TestCase):
         self.assertIn("===== gflags 2.2.0: gflags/gflags@v2.2.0/COPYING.txt\n(not fetched: URLError)\n", text)
         self.assertIn("===== fmt 11.0.2: fmtlib/fmt@11.0.2/LICENSE\nLicence text\nline two\n", text)
         self.assertNotIn("\r", text)
+
+    def test_same_url_fetched_once_and_entries_agree(self):
+        calls = []
+
+        def flaky(url):
+            calls.append(url)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(url, 503, "Unavailable", {}, None)
+            return b"MIT"
+
+        src = [{"component": f"Expo {n}", "version": v, "repo": "expo/expo", "tag": "a" * 40, "files": ["LICENSE"]}
+               for n, v in (("x", "1.0.0"), ("y", "2.0.0"))]
+        text, missing = sl.collect(flaky, src)
+        self.assertEqual(calls, [sl.url_of("expo/expo", "a" * 40, "LICENSE")])
+        self.assertEqual(missing, 2)
+        self.assertEqual(text.count("(not fetched: HTTP 503)"), 2)
+
+    def test_transient_failures_retried_others_not(self):
+        def run(errors):
+            calls, slept = [], []
+
+            def fake(url):
+                calls.append(url)
+                if errors:
+                    raise errors.pop(0)
+                return b"ok"
+            try:
+                got = sl.retrying(fake, sleep=slept.append)("u")
+            except OSError as e:
+                got = e
+            return got, len(calls), slept
+
+        http = lambda code: urllib.error.HTTPError("u", code, "x", {}, None)
+        self.assertEqual(run([http(503), http(502)]), (b"ok", 3, [5, 20]))
+        self.assertEqual(run([http(429)]), (b"ok", 2, [5]))
+        self.assertEqual(run([urllib.error.URLError("reset"), TimeoutError()]), (b"ok", 3, [5, 20]))
+        got, n, slept = run([http(503), http(503), http(503)])
+        self.assertEqual((got.code, n, slept), (503, 3, [5, 20]))
+        got, n, slept = run([http(404)])
+        self.assertEqual((got.code, n, slept), (404, 1, []))
+
+    def test_main_retries_when_fetching(self):
+        calls = []
+
+        def flaky(url):
+            calls.append(url)
+            if calls.count(url) == 1 and url.endswith("/fmtlib/fmt/11.0.2/LICENSE"):
+                raise urllib.error.HTTPError(url, 503, "Unavailable", {}, None)
+            return b"text"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sl, "RETRY_DELAYS", (0, 0)):
+            tr, out = Path(tmp) / "tree.txt", Path(tmp) / "o.txt"
+            tr.write_text(TREE)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sl.main(["--tree", str(tr), "--fetch", "--out", str(out)], fetch=flaky), 0)
+            self.assertIn("===== fmt 11.0.2: fmtlib/fmt@11.0.2/LICENSE\ntext\n", out.read_text())
 
     def test_main_checks_before_fetching(self):
         calls = []
