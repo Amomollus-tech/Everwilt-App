@@ -26,7 +26,10 @@ Sources:
   * docs/notices/android-licence-files.txt: the licence files inside those
     libraries, copied from CI. Each EMBEDDED_COMPONENTS row (a component bundled
     inside a library under its own licence, such as OkHttp's Public Suffix List)
-    is checked against it.
+    is checked against it. Every library of the tree must be in it, and each one
+    without a licence file of its own (its lists at the top, or only an
+    EMBEDDED_COMPONENTS entry) must be tied by ANDROID_LIBRARY_TEXTS to a committed
+    text or be listed in ANDROID_TEXTS_PENDING.
 
   * docs/notices/android-native-libs.txt: the native libraries (.so) of the release
     APK and the libraries each one needs, copied from CI. Each SO_COMPONENTS row (a
@@ -100,6 +103,44 @@ EMBEDDED_COMPONENTS = [
      "component": "The Public Suffix List (OkHttp's `publicsuffixes.gz`)",
      "license": "MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states)",
      "used_by": "OkHttp"},
+]
+
+# Licence texts for the Android libraries with no licence file of their own (listed at the top
+# of ANDROID_TEXTS as without an archive or without a licence file, or holding only an
+# EMBEDDED_COMPONENTS entry). Each rule ties libraries to a text already committed, by the
+# licence MAVEN_GROUP_LICENSES gives their group (`license`) or by a "group:artifact" prefix
+# (`prefix`); the first matching rule wins, prefixes before licences. `file` is "static"
+# (STATIC_TEXTS, keyed "<repo>@<tag>/<path>") or "npm" (NPM_TEXTS, keyed by the entry's heading
+# after "===== "). The text must be there, fetched, containing every `markers` phrase, and with
+# `same_version` at the library's own version.
+ANDROID_LIBRARY_TEXTS = [
+    {"prefix": "org.bouncycastle:", "file": "static", "text": "bcgit/bc-java@r1rv79/LICENSE.md",
+     "same_version": True, "markers": ["Copyright (c) 2000-2024 The Legion of the Bouncy Castle Inc."],
+     "name": "Bouncy Castle's `LICENSE.md`"},
+    {"prefix": "com.facebook.fresco:", "file": "static", "text": "facebook/fresco@v3.6.0/LICENSE",
+     "same_version": True, "markers": ["MIT License", "Copyright (c) Meta Platforms, Inc. and affiliates."],
+     "name": "Fresco's `LICENSE`"},
+    {"prefix": "com.facebook.react:react-android:", "file": "npm", "text": "react-native 0.81.5 (MIT): LICENSE",
+     "same_version": True, "markers": ["MIT License", "Copyright (c) Meta Platforms, Inc. and affiliates."],
+     "name": "React Native's `LICENSE`"},
+    # The whole Apache License 2.0, as AndroidX Media3 ships it; the licence text is the same for
+    # every project under it. Whether a project also has a NOTICE file to pass on is not checked here.
+    {"license": "Apache-2.0", "file": "static", "text": "androidx/media@1.4.1/LICENSE", "same_version": False,
+     "markers": ["Version 2.0, January 2004", "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
+                 "END OF TERMS AND CONDITIONS"],
+     "name": "the Apache License 2.0"},
+]
+# "group:artifact:" (or "group:") prefixes of libraries without a licence file whose text is not
+# committed yet. A library no rule covers and not listed here is an error, as is a library listed
+# here that a rule covers. (A test checks that each prefix still matches a library of the
+# committed tree.)
+ANDROID_TEXTS_PENDING = [
+    "com.facebook.infer.annotation:infer-annotation:",
+    "com.facebook.react:hermes-android:",
+    "com.facebook.yoga:proguard-annotations:",
+    "com.parse.bolts:bolts-tasks:",
+    "expo.modules.asset:",
+    "host.exp.exponent:",
 ]
 
 # Native libraries in the APK that come from a component no other table lists. Recorded by hand
@@ -494,6 +535,111 @@ def embedded_components(root: Path, android: list[dict]) -> list[dict]:
     return out
 
 
+LIST_HEADER = re.compile(r"^Libraries without (?:an archive|a licence file in the archive): (?P<n>\d+)$")
+LIST_ITEM = re.compile(r"^  - (?P<coord>\S+)(?: \(.*\))?$")
+NPM_HEADER = re.compile(r"^===== (?P<name>\S+) (?P<version>\S+) \([^)]*\): \S+$")
+
+
+def libraries_without_files(text: str) -> list[str]:
+    """The libraries an ANDROID_TEXTS file lists at the top as without an archive or a licence file."""
+    out: list[str] = []
+    expected, got = None, 0
+    for ln in text.splitlines() + ["Libraries without an archive: 0"]:
+        if ln.startswith("===== "):
+            break
+        m = LIST_HEADER.match(ln)
+        if m:
+            if expected is not None and got != expected:
+                raise NoticeError(f"{ANDROID_TEXTS}: a list says {expected} libraries and has {got}")
+            expected, got = int(m["n"]), 0
+            continue
+        item = LIST_ITEM.match(ln)
+        if item and expected is not None:
+            out.append(item["coord"])
+            got += 1
+    if expected is not None and got != expected:
+        raise NoticeError(f"{ANDROID_TEXTS}: a list says {expected} libraries and has {got}")
+    return out
+
+
+def parse_npm_texts(text: str) -> dict[str, tuple[str, str]]:
+    """Entry heading (after "===== ") -> (version, text), from an NPM_TEXTS file."""
+    out: dict[str, tuple[str, str]] = {}
+    key, version, body = None, "", []
+    for ln in text.splitlines() + ["===== end"]:
+        if ln.startswith("===== "):
+            if key is not None:
+                out[key] = (version, "\n".join(body).strip("\n"))
+            m = NPM_HEADER.match(ln)
+            key, version, body = (ln[6:], m["version"], []) if m else (None, "", [])
+        elif key is not None:
+            body.append(ln)
+    return out
+
+
+def android_library_texts(root: Path, android: list[dict]) -> tuple[list[tuple[dict, list[str]]], list[str], list[str]]:
+    """Each ANDROID_LIBRARY_TEXTS rule with the libraries it covers, the libraries pending a text, and
+    the libraries whose only licence files are EMBEDDED_COMPONENTS entries."""
+    if not android:
+        return [], [], []
+    path = root / ANDROID_TEXTS
+    if not path.is_file():
+        raise NoticeError(f"{ANDROID_TEXTS} is missing; copy it from the APK job's log")
+    text = path.read_text(encoding="utf-8")
+    listed = libraries_without_files(text)
+    entries = licence_file_entries(text)
+    embedded = {(c["library"], c["entry"]) for c in EMBEDDED_COMPONENTS}
+    own = {coord for coord, entry in entries if (coord.rsplit(":", 1)[0], entry) not in embedded}
+    licences = {a["coordinate"]: a["license"] for a in android}
+    for coord in listed:
+        if coord not in licences:
+            raise NoticeError(f"{ANDROID_TEXTS} lists {coord}, which {ANDROID_TREE} doesn't have; "
+                              "copy the file from the APK job's log")
+    with_entries = {coord for coord, _ in entries}
+    missing = [c for c in licences if c not in with_entries and c not in listed]
+    if missing:
+        raise NoticeError(f"{ANDROID_TEXTS} doesn't have {', '.join(missing)}; copy the file from the APK job's log")
+    need = sorted(c for c in licences if c not in own)
+    covered: dict[int, list[str]] = {}
+    pending: list[str] = []
+    loaded: dict[str, dict[str, tuple[str, str]]] = {}
+    rules = list(enumerate(ANDROID_LIBRARY_TEXTS))
+    for coord in need:
+        hit = next((i for i, r in rules if "prefix" in r and coord.startswith(r["prefix"])), None)
+        if hit is None:
+            hit = next((i for i, r in rules if "license" in r and r["license"] == licences[coord]), None)
+        waiting = [p for p in ANDROID_TEXTS_PENDING if coord.startswith(p)]
+        if hit is not None and waiting:
+            raise NoticeError(f"{coord} is in ANDROID_TEXTS_PENDING but has a text in ANDROID_LIBRARY_TEXTS")
+        if hit is None:
+            if not waiting:
+                raise NoticeError(f"{coord} ({licences[coord]}) ships no licence file and has no text: add it "
+                                  "to ANDROID_LIBRARY_TEXTS, or to ANDROID_TEXTS_PENDING")
+            pending.append(coord)
+            continue
+        covered.setdefault(hit, []).append(coord)
+    out = []
+    for i, coords in sorted(covered.items()):
+        r = ANDROID_LIBRARY_TEXTS[i]
+        name = STATIC_TEXTS if r["file"] == "static" else NPM_TEXTS
+        if r["file"] not in loaded:
+            if not (root / name).is_file():
+                raise NoticeError(f"{name} is missing; it holds {r['name']}")
+            raw = (root / name).read_text(encoding="utf-8")
+            loaded[r["file"]] = parse_static_texts(raw) if r["file"] == "static" else parse_npm_texts(raw)
+        texts = loaded[r["file"]]
+        what = f"ANDROID_LIBRARY_TEXTS ({r['name']})"
+        if r["same_version"]:
+            for coord in coords:
+                check_text(texts, r["text"], coord.rsplit(":", 1)[1], r["markers"][0], f"{coord} in {what}", name)
+        for marker in r["markers"]:
+            found = texts.get(r["text"])
+            check_text(texts, r["text"], found[0] if found else "", marker, what, name)
+        out.append((r, coords))
+    only_embedded = sorted(c for c in need if c in with_entries)
+    return out, pending, only_embedded
+
+
 def parse_native_libs(text: str) -> dict[str, set[str]]:
     """.so name -> the libraries it needs, merged over ABIs ("<abi>/<name>.so: a.so, b.so")."""
     out: dict[str, set[str]] = {}
@@ -853,6 +999,14 @@ def render(root: Path) -> str:
     if sqlcipher:
         check_sqlcipher(root, pkgs)
         installed.insert(0, "SQLCipher")
+    embedded = embedded_components(root, android)
+    lib_texts, lib_pending, lib_embedded = android_library_texts(root, android)
+    n_without = sum(len(c) for _, c in lib_texts) + len(lib_pending)
+    tied = [f"{r['name']} (entry `{r['text']}`"
+            f"{' in `' + (STATIC_TEXTS if r['file'] == 'static' else NPM_TEXTS).as_posix() + '`'}) for "
+            + (f"the {len(c)} {r['license']} libraries" if "license" in r else
+               f"`{c[0]}`" if len(c) == 1 else f"the {len(c)} `{r['prefix'].rstrip(':')}` libraries")
+            for r, c in lib_texts]
 
     lines = [
         "# Third-party notices",
@@ -869,9 +1023,15 @@ def render(root: Path) -> str:
         "of that file without a text.",
         "",
         f"The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, "
-        f"copied by CI from the Gradle cache, are in `{ANDROID_TEXTS.as_posix()}`. Not complete "
-        "yet: most libraries ship none (they are listed at the top of that file), and the licence "
-        "texts of those libraries are not included yet.",
+        f"copied by CI from the Gradle cache, are in `{ANDROID_TEXTS.as_posix()}`."
+        + (f" {n_without} libraries ship no licence file of their own (listed at the top of that file"
+           + "".join(f"; and `{c}`, whose only one is the notice of "
+                     + next(e["component"] for e in EMBEDDED_COMPONENTS if c.startswith(e["library"] + ":"))
+                     for c in lib_embedded) + ")." if n_without else "")
+        + (f" Their licence texts: {'; '.join(tied)}." if tied else "")
+        + (f" Not included yet: the texts of {and_list([f'`{c}`' for c in lib_pending])}." if lib_pending else "")
+        + (" Whether the Apache-2.0 projects have NOTICE files to pass on is not checked yet."
+           if any(r.get("license") == "Apache-2.0" for r, _ in lib_texts) else ""),
         "",
         "The licence files of the code linked statically into the native libraries"
         + (f" and of {and_list(with_text)}" if with_text else "")
@@ -894,7 +1054,7 @@ def render(root: Path) -> str:
     ]
     for n in native:
         lines.append(f"| {n['component']} | `{n['coordinate']}` | {n['license']} | {n['module']} |")
-    for e in embedded_components(root, android):
+    for e in embedded:
         lines.append(f"| {e['component']} | inside `{e['coordinate']}` (`{e['entry']}`) | "
                      f"{e['license']} | {e['used_by']} |")
     accounted = account_native_libs(root, android, pkgs)

@@ -88,12 +88,49 @@ def installed_texts(change: dict | None = None) -> str:
     return "\n".join(out) + "\n"
 
 
+def own_licence_files(tree: str, skip: tuple = ()) -> str:
+    """ANDROID_TEXTS entries giving every library of `tree` (but `skip`'s "group:artifact"s) a LICENSE of its own."""
+    out = []
+    for coord in gn.parse_android_tree(tree):
+        if coord.rsplit(":", 1)[0] not in skip:
+            out.append(f"===== {coord} (X): {coord.split(':')[1]}.jar!/META-INF/LICENSE [000000000000]\nLicence\n")
+    return "".join(out)
+
+
+def licence_files(tree: str, without: tuple = (), body: str = "", no_archive: tuple = ()) -> str:
+    """An ANDROID_TEXTS file: `no_archive` and `without` (coordinates) listed at the top, the other libraries
+    of `tree` with a LICENSE of their own, then `body`."""
+    head = ["Android library licence files, collected ...", f"Libraries without an archive: {len(no_archive)}"]
+    head += [f"  - {c} (cache holds: x.pom)" for c in no_archive]
+    head += [f"Libraries without a licence file in the archive: {len(without)}"]
+    head += [f"  - {c}" for c in without]
+    skip = tuple(c.rsplit(":", 1)[0] for c in (*without, *no_archive))
+    return "\n".join(head) + "\n" + own_licence_files(tree, skip) + body
+
+
+def library_texts(change: dict | None = None, drop: tuple = ()) -> str:
+    """A STATIC_TEXTS file with the static texts of ANDROID_LIBRARY_TEXTS (each at its key's version,
+    with every marker); `change` maps a key to (version, body) instead, `drop` leaves keys out."""
+    out = ["# header"]
+    for r in gn.ANDROID_LIBRARY_TEXTS:
+        if r["file"] != "static" or r["text"] in drop:
+            continue
+        version = {"bcgit/bc-java@r1rv79/LICENSE.md": "1.79", "facebook/fresco@v3.6.0/LICENSE": "3.6.0",
+                   "androidx/media@1.4.1/LICENSE": "1.4.1"}[r["text"]]
+        body = "Licence\n" + "\n".join(r["markers"]) + "\nend"
+        if change and r["text"] in change:
+            version, body = change[r["text"]]
+        out += [f"===== {r['name']} {version}: {r['text']}", body]
+    return "\n".join(out) + "\n"
+
+
 def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
               tree: str | None = TREE, so_list: str | None = SO_LIST, origins: str | None = "auto",
               bundle: str | None = "# header\nb@2.0.0\n", texts: str | None = "auto",
-              installed: str | None = "auto") -> Path:
+              installed: str | None = "auto", android_texts: str | None = "auto") -> Path:
     """`texts` "auto" writes so_texts() when so_list ships a library of an SO_COMPONENTS row with a text.
-    `installed` "auto" writes installed_texts()."""
+    `installed` "auto" writes installed_texts(). `android_texts` "auto" gives every library of `tree`
+    a licence file of its own."""
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -123,6 +160,11 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
     if texts is not None:
         (tmp / gn.STATIC_TEXTS).parent.mkdir(parents=True, exist_ok=True)
         (tmp / gn.STATIC_TEXTS).write_text(texts)
+    if android_texts == "auto":
+        android_texts = licence_files(tree) if tree is not None else None
+    if android_texts is not None:
+        (tmp / gn.ANDROID_TEXTS).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / gn.ANDROID_TEXTS).write_text(android_texts)
     if installed == "auto":
         installed = installed_texts()
     if installed is not None:
@@ -315,10 +357,12 @@ class Inventory(unittest.TestCase):
 
     def write_texts(self, root: Path, text: str) -> None:
         (root / gn.ANDROID_TEXTS).write_text("Android library licence files, collected ...\n"
-                                             "Libraries without an archive: 0\n\n" + text)
+                                             "Libraries without an archive: 0\n\n"
+                                             + own_licence_files(self.OKHTTP_TREE, ("com.squareup.okhttp3:okhttp",))
+                                             + text)
 
     def test_embedded_component_listed_from_its_licence_file(self):
-        root = make_root(self.tmp, BASE, tree=self.OKHTTP_TREE)
+        root = make_root(self.tmp, BASE, tree=self.OKHTTP_TREE, texts=library_texts())
         other = ("===== commons-io:commons-io:2.6 (Apache-2.0): commons-io-2.6.jar!/META-INF/NOTICE.txt "
                  "[04caed11bcb1]\nApache Commons IO\n\n")
         self.write_texts(root, other + self.PSL)
@@ -335,7 +379,7 @@ class Inventory(unittest.TestCase):
         self.assertNotIn("Public Suffix List", gn.render(root))
 
     def test_embedded_component_evidence_is_checked(self):
-        root = make_root(self.tmp, BASE, tree=self.OKHTTP_TREE)
+        root = make_root(self.tmp, BASE, tree=self.OKHTTP_TREE, android_texts=None, texts=library_texts())
         rc, err = run(root)
         self.assertEqual(rc, 2)
         self.assertIn("android-licence-files.txt is missing", err)
@@ -872,6 +916,145 @@ class StaticComponents(unittest.TestCase):
         markers = gn.parse_markers((REPO / gn.ANDROID_MARKERS).read_text(encoding="utf-8"))
         self.assertEqual({k.split("/", 1)[1] for k in markers},
                          set(gn.parse_native_libs((REPO / gn.ANDROID_SO).read_text(encoding="utf-8"))))
+
+
+LIB_TREE = """releaseRuntimeClasspath - Runtime classpath of '/release'.
++--- androidx.core:core:1.13.1
++--- com.facebook.fresco:fresco:3.6.0
++--- com.facebook.react:react-android:0.81.5
++--- org.bouncycastle:bcprov-jdk15to18:1.79
++--- com.facebook.yoga:proguard-annotations:1.19.0
++--- androidx.documentfile:documentfile:1.1.0
+\\--- org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20
+"""
+LIB_WITHOUT = ("androidx.core:core:1.13.1", "com.facebook.fresco:fresco:3.6.0",
+               "com.facebook.react:react-android:0.81.5", "org.bouncycastle:bcprov-jdk15to18:1.79",
+               "com.facebook.yoga:proguard-annotations:1.19.0")
+LIB_NO_ARCHIVE = ("org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20",)
+RN_LICENSE = ("===== react-native 0.81.5 (MIT): LICENSE\nMIT License\n\n"
+              "Copyright (c) Meta Platforms, Inc. and affiliates.\n\nPermission is hereby granted\n")
+
+
+class AndroidLibraryTexts(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def root(self, android_texts: str | None = None, texts: str | None = None, npm: str | None = RN_LICENSE,
+             tree: str = LIB_TREE) -> Path:
+        if android_texts is None:
+            android_texts = licence_files(tree, LIB_WITHOUT, no_archive=LIB_NO_ARCHIVE)
+        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, tree=tree, android_texts=android_texts,
+                         texts=library_texts() if texts is None else texts)
+        if npm is not None:
+            (root / gn.NPM_TEXTS).write_text("Third-party licence texts ...\nPackages without a licence file: 0\n\n"
+                                             "===== a 1.0.0 (MIT): LICENSE\nMIT\n\n" + npm)
+        return root
+
+    def error(self, root: Path) -> str:
+        rc, err = run(root)
+        self.assertEqual(rc, 2, err)
+        return err
+
+    def test_each_library_without_a_file_tied_to_a_text(self):
+        out = gn.render(self.root())
+        para = next(ln for ln in out.splitlines() if ln.startswith("The LICENSE and NOTICE files shipped"))
+        self.assertIn("6 libraries ship no licence file of their own", para)
+        self.assertIn("Bouncy Castle's `LICENSE.md` (entry `bcgit/bc-java@r1rv79/LICENSE.md` in "
+                      "`docs/notices/static-licence-texts.txt`) for `org.bouncycastle:bcprov-jdk15to18:1.79`", para)
+        self.assertIn("Fresco's `LICENSE` (entry `facebook/fresco@v3.6.0/LICENSE` in "
+                      "`docs/notices/static-licence-texts.txt`) for `com.facebook.fresco:fresco:3.6.0`", para)
+        self.assertIn("React Native's `LICENSE` (entry `react-native 0.81.5 (MIT): LICENSE` in "
+                      "`docs/notices/npm-licence-texts.txt`) for `com.facebook.react:react-android:0.81.5`", para)
+        # kotlin-stdlib-common has no archive; documentfile has a file of its own
+        self.assertIn("the Apache License 2.0 (entry `androidx/media@1.4.1/LICENSE` in "
+                      "`docs/notices/static-licence-texts.txt`) for the 2 Apache-2.0 libraries", para)
+        self.assertIn("Not included yet: the texts of `com.facebook.yoga:proguard-annotations:1.19.0`.", para)
+        self.assertIn("NOTICE files to pass on is not checked yet", para)
+
+    def test_no_libraries_without_files_no_sentence(self):
+        out = gn.render(self.root(android_texts=licence_files(LIB_TREE)))
+        para = next(ln for ln in out.splitlines() if ln.startswith("The LICENSE and NOTICE files shipped"))
+        self.assertNotIn("ship no licence file", para)
+        self.assertNotIn("Not included yet", para)
+
+    def test_library_without_a_text_is_an_error(self):
+        tree = LIB_TREE.replace("+--- androidx.core", "+--- com.facebook.react:new-thing:0.81.5\n+--- androidx.core")
+        files = licence_files(tree, (*LIB_WITHOUT, "com.facebook.react:new-thing:0.81.5"), no_archive=LIB_NO_ARCHIVE)
+        err = self.error(self.root(files, tree=tree))
+        self.assertIn("com.facebook.react:new-thing:0.81.5 (MIT) ships no licence file and has no text", err)
+
+    def test_pending_library_with_a_text_is_an_error(self):
+        with mock.patch.object(gn, "ANDROID_TEXTS_PENDING", [*gn.ANDROID_TEXTS_PENDING, "androidx.core:"]):
+            err = self.error(self.root())
+        self.assertIn("androidx.core:core:1.13.1 is in ANDROID_TEXTS_PENDING but has a text", err)
+
+    def test_licence_files_must_match_the_tree(self):
+        good = licence_files(LIB_TREE, LIB_WITHOUT, no_archive=LIB_NO_ARCHIVE)
+        cases = {
+            "listed, not in the tree": (good.replace("  - androidx.core:core:1.13.1",
+                                                     "  - androidx.core:core:1.13.1\n  - a.b:c:1")
+                                        .replace("in the archive: 5", "in the archive: 6"),
+                                        "lists a.b:c:1, which docs/notices/android-runtime-classpath.txt doesn't have"),
+            "tree library missing": (good.replace("  - androidx.core:core:1.13.1\n", "")
+                                     .replace("in the archive: 5", "in the archive: 4"), "doesn't have androidx.core"),
+            "count wrong": (good.replace("in the archive: 5", "in the archive: 6"), "a list says 6 libraries and has 5"),
+            "no-archive count wrong": (good.replace("without an archive: 1", "without an archive: 2"),
+                                       "a list says 2 libraries and has 1"),
+        }
+        for name, (files, msg) in cases.items():
+            with self.subTest(name):
+                self.assertIn(msg, self.error(self.root(files)))
+        root = self.root()
+        (root / gn.ANDROID_TEXTS).unlink()
+        self.assertIn("android-licence-files.txt is missing", self.error(root))
+
+    def test_texts_are_checked(self):
+        apache = gn.ANDROID_LIBRARY_TEXTS[-1]
+        cases = {
+            "Fresco text at another version": (library_texts({"facebook/fresco@v3.6.0/LICENSE": ("3.5.0", "MIT License\n"
+                                               "Copyright (c) Meta Platforms, Inc. and affiliates.")}), RN_LICENSE,
+                                               "is for version 3.5.0"),
+            "Fresco copyright line gone": (library_texts({"facebook/fresco@v3.6.0/LICENSE": ("3.6.0", "MIT License")}),
+                                           RN_LICENSE, "no longer says 'Copyright (c) Meta Platforms"),
+            "Apache text cut short": (library_texts({apache["text"]: ("1.4.1", "\n".join(apache["markers"][:2]))}),
+                                      RN_LICENSE, "no longer says 'END OF TERMS AND CONDITIONS'"),
+            "Apache text not fetched": (library_texts({apache["text"]: ("1.4.1", "(not fetched: HTTP 404)")}),
+                                        RN_LICENSE, "has no text for androidx/media@1.4.1/LICENSE"),
+            "Bouncy Castle text missing": (library_texts(drop=("bcgit/bc-java@r1rv79/LICENSE.md",)), RN_LICENSE,
+                                           "has no text for bcgit/bc-java@r1rv79/LICENSE.md"),
+            "React Native text at another version": (None, RN_LICENSE.replace("0.81.5", "0.82.0"),
+                                                     "npm-licence-texts.txt has no text for react-native 0.81.5"),
+            "React Native copyright gone": (None, RN_LICENSE.replace("Copyright", "(c)"), "no longer says"),
+        }
+        for name, (texts, npm, msg) in cases.items():
+            with self.subTest(name):
+                self.assertIn(msg, self.error(self.root(texts=texts, npm=npm)))
+        self.assertIn("npm-licence-texts.txt is missing; it holds React Native's", self.error(self.root(npm=None)))
+        root = self.root()
+        (root / gn.STATIC_TEXTS).unlink()
+        self.assertIn("static-licence-texts.txt is missing; it holds", self.error(root))
+
+    def test_library_version_must_match_its_text(self):
+        tree = LIB_TREE.replace("fresco:fresco:3.6.0", "fresco:fresco:3.7.0")
+        without = tuple(c.replace("3.6.0", "3.7.0") for c in LIB_WITHOUT)
+        err = self.error(self.root(licence_files(tree, without, no_archive=LIB_NO_ARCHIVE), tree=tree))
+        self.assertIn("facebook/fresco@v3.6.0/LICENSE is for version 3.6.0, "
+                      "com.facebook.fresco:fresco:3.7.0 in ANDROID_LIBRARY_TEXTS", err)
+
+    def test_committed_tables_match_the_repo(self):
+        android = gn.android_libraries(REPO)
+        covered, pending, embedded = gn.android_library_texts(REPO, android)
+        for p in gn.ANDROID_TEXTS_PENDING:
+            self.assertTrue(any(c.startswith(p) for c in pending), f"ANDROID_TEXTS_PENDING {p} matches nothing")
+        self.assertEqual(len(covered), len(gn.ANDROID_LIBRARY_TEXTS), "a rule of ANDROID_LIBRARY_TEXTS covers nothing")
+        self.assertEqual(embedded, ["com.squareup.okhttp3:okhttp:4.9.2"])
+        self.assertIn("com.squareup.okhttp3:okhttp:4.9.2", dict((r["name"], c) for r, c in covered)["the Apache License 2.0"])
+        n = sum(len(c) for _, c in covered) + len(pending)
+        self.assertEqual(n, len(gn.libraries_without_files((REPO / gn.ANDROID_TEXTS).read_text(encoding="utf-8"))) + 1)
 
 
 if __name__ == "__main__":
