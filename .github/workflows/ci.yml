@@ -445,6 +445,55 @@ jobs:
             gh api "repos/${pair%@*}/contents?ref=${pair#*@}" --jq '.[] | select(.type == "file") | .name' \
               2>&1 | head -60 || true
           done
+          # Android libraries without a licence file of their own (ANDROID_TEXTS_PENDING and the
+          # Apache-2.0 projects): the files at the root of each project at candidate tags for the
+          # version the build uses (an unknown tag prints GitHub's error), log only.
+          for spec in facebook/yoga@v1.19.0 facebook/yoga@1.19.0 facebook/infer@v0.18.0 \
+                      facebook/infer@infer-annotation-0.18.0 BoltsFramework/Bolts-Android@1.4.0 \
+                      BoltsFramework/Bolts-Android@v1.4.0 facebook/fbjni@v0.7.0 facebook/SoLoader@v0.12.1 \
+                      square/okhttp@parent-4.9.2 square/okio@parent-2.9.0 google/guava@v33.0.0 \
+                      Kotlin/kotlinx.coroutines@1.7.3 JetBrains/kotlin@v2.1.20 jspecify/jspecify@v1.0.0 \
+                      JetBrains/java-annotations@23.0.0; do
+            echo "--- ${spec%@*}@${spec#*@}: files at the root"
+            gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
+              2>&1 | head -60 || true
+          done
+          # The POMs of the libraries pending a text: their scm, url and licence lines (log only).
+          for ga in com.facebook.infer.annotation/infer-annotation/0.18.0 com.facebook.yoga/proguard-annotations/1.19.0 \
+                    com.parse.bolts/bolts-tasks/1.4.0 com.facebook.react/hermes-android/0.81.5; do
+            echo "--- POM of ${ga}"
+            pom=$(find "$HOME/.gradle/caches/modules-2/files-2.1/${ga%%/*}/$(echo "$ga" | cut -d/ -f2)/${ga##*/}" \
+              -name '*.pom' 2>/dev/null | head -1)
+            if test -n "$pom"; then
+              grep -nE '<(url|connection|tag|name|distribution)>|<(scm|license|licenses)>' "$pom" | head -30
+            else
+              echo "(no POM in the Gradle cache)"
+            fi
+          done
+          # Which Hermes source hermes-android 0.81.5 is built from: the installed React Native's
+          # Hermes version files (log only).
+          for f in node_modules/react-native/sdks/.hermesversion node_modules/react-native/sdks/.hermesv1version \
+                   node_modules/react-native/sdks/hermes-engine/version.properties; do
+            echo "--- $f"; cat "$f" 2>/dev/null || echo "(not installed)"
+          done
+          ls -a node_modules/react-native/sdks 2>/dev/null | head -20 || true
+          # The eight Expo modules: the expo/expo commit each installed package was published from
+          # (package.json gitHead), and the files of its folder and of the repository root there (log only).
+          for d in node_modules/expo/node_modules/expo-asset node_modules/expo-crypto node_modules/expo-document-picker \
+                   node_modules/expo-file-system node_modules/expo-font node_modules/expo/node_modules/expo-keep-awake \
+                   node_modules/expo-screen-capture node_modules/expo-secure-store; do
+            fields=$(node -p "const p=require('./$d/package.json'); [p.name, p.version, p.license, p.gitHead || '', JSON.stringify(p.repository || '')].join(' ')" 2>/dev/null || echo "(not installed)")
+            echo "--- $d: $fields"
+            commit=$(echo "$fields" | cut -d' ' -f4)
+            if test -n "$commit"; then
+              name=$(echo "$fields" | cut -d' ' -f1)
+              gh api "repos/expo/expo/contents/packages/$name?ref=$commit" --jq '.[] | select(.type == "file") | .name' \
+                2>&1 | head -30 || true
+              echo "--- expo/expo@$commit: files at the root"
+              gh api "repos/expo/expo/contents?ref=$commit" --jq '.[] | select(.type == "file") | .name' \
+                2>&1 | head -60 || true
+            fi
+          done
       - name: npm packages in the JS bundle match docs/notices/js-bundle-packages.txt
         # Both release source maps must name the same packages, each in package-lock.json, and the
         # list must equal the committed file (scripts/check_js_bundle.sh). When it changes, the
