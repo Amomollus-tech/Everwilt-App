@@ -72,6 +72,14 @@ NATIVE_LICENSES = {
     "androidx.media3:": ("AndroidX Media3", "Apache-2.0"),
     "org.bouncycastle:": ("Bouncy Castle", "Bouncy Castle Licence (MIT-style)"),
 }
+# group:artifact of a native dependency -> its licence file in STATIC_TEXTS (fetched by
+# scripts/static_licences.py at the release tag, G68) and a phrase the text must contain. It is an
+# error if the file has no fetched text under `text`, the text is for another version than the
+# module declares, or it lacks `text_marker`.
+NATIVE_TEXTS = {
+    "org.bouncycastle:bcprov-jdk15to18": {"text": "bcgit/bc-java@r1rv79/LICENSE.md",
+                                          "text_marker": "The Legion of the Bouncy Castle Inc."},
+}
 
 # Components bundled inside an Android library under a licence of their own, which the
 # by-Maven-group table can't show. Recorded by hand from a licence file CI collected
@@ -92,13 +100,19 @@ EMBEDDED_COMPONENTS = [
 # in that file, and it is an error if `needed_by` no longer needs it there, or (`origin`) if
 # ANDROID_ORIGINS has no origin for it that starts with that text. When the installed
 # package is present (CI), `source` must still contain `line`, so a version change can't keep a
-# stale row.
+# stale row. A row with `version` must have it in `line`, and its licence file in STATIC_TEXTS
+# (`text`, at that version, containing `text_marker`), as for STATIC_COMPONENTS.
 SO_COMPONENTS = [
     {"so": "libcrypto.so",
      "needed_by": "libexpo-sqlite.so",
      "origin": "built node_modules/expo-sqlite/android",
      "source": "node_modules/expo-sqlite/android/build.gradle",
      "line": "compileOnly 'io.github.ronickg:openssl:3.3.2-1'",
+     "version": "3.3.2",
+     # The binary says "OpenSSL 3.3.2 3 Sep 2024" (CI run 51697134829); LICENSE.txt at the
+     # openssl-3.3.2 tag, fetched by CI run 51870123022.
+     "text": "openssl/openssl@openssl-3.3.2/LICENSE.txt", "text_marker": "Version 2.0, January 2004",
+     "name": "OpenSSL",
      "component": "OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`)",
      "license": "Apache-2.0 (OpenSSL 3.x)",
      "used_by": "expo-sqlite (SQLCipher's crypto)"},
@@ -111,6 +125,7 @@ SO_COMPONENTS = [
      "origin": "ndk 27.",
      "source": "node_modules/react-native/gradle/libs.versions.toml",
      "line": 'ndkVersion = "27.1.12297006"',
+     "name": "LLVM libc++",
      "component": "LLVM libc++ (`libc++_shared.so`, Android NDK r27)",
      "license": "Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE)",
      "used_by": "React Native, Expo modules, fbjni (C++ standard library)"},
@@ -336,6 +351,10 @@ def native_dependencies(root: Path) -> list[dict]:
             known = next((v for k, v in NATIVE_LICENSES.items() if coord.startswith(k)), None)
             if known is None:
                 raise NoticeError(f"{module}: no licence recorded for {coord} in NATIVE_LICENSES")
+            if coord in NATIVE_TEXTS:
+                t = NATIVE_TEXTS[coord]
+                check_text(static_texts(root), t["text"], version, t["text_marker"],
+                           f"{coord} in NATIVE_TEXTS")
             out.append({"component": known[0], "coordinate": f"{coord}:{version}",
                         "license": known[1], "module": module})
     return out
@@ -514,6 +533,12 @@ def so_components(root: Path, origins: dict[str, dict] | None = None) -> list[di
         src = root / comp["source"]
         if src.is_file() and comp["line"] not in src.read_text(encoding="utf-8"):
             raise NoticeError(f"{comp['source']} no longer has {comp['line']!r}; recheck SO_COMPONENTS")
+        if "version" in comp:
+            if comp["version"] not in comp["line"]:
+                raise NoticeError(f"SO_COMPONENTS: {comp['so']} has version {comp['version']!r}, "
+                                  f"which its line {comp['line']!r} doesn't name")
+            check_text(static_texts(root), comp["text"], comp["version"], comp["text_marker"],
+                       f"{comp['so']} in SO_COMPONENTS")
         out.append(comp)
     return out
 
@@ -567,6 +592,24 @@ def parse_static_texts(text: str) -> dict[str, tuple[str, str]]:
     return out
 
 
+def static_texts(root: Path) -> dict[str, tuple[str, str]]:
+    path = root / STATIC_TEXTS
+    if not path.is_file():
+        raise NoticeError(f"{STATIC_TEXTS} is missing; copy it from the APK job's log")
+    return parse_static_texts(path.read_text(encoding="utf-8"))
+
+
+def check_text(texts: dict[str, tuple[str, str]], key: str, version: str, marker: str, what: str) -> None:
+    """The fetched STATIC_TEXTS entry `key` is at `version` and contains `marker`."""
+    found = texts.get(key)
+    if found is None or found[1].startswith("(not fetched"):
+        raise NoticeError(f"{STATIC_TEXTS} has no text for {key}; recheck {what}")
+    if found[0] != version:
+        raise NoticeError(f"{STATIC_TEXTS}: {key} is for version {found[0]}, {what} has {version}")
+    if marker not in found[1]:
+        raise NoticeError(f"{key} no longer says {marker!r}; recheck its licence")
+
+
 def static_components(root: Path) -> list[dict]:
     """The STATIC_COMPONENTS rows whose libraries ship, each checked against the evidence files."""
     abis = native_abis(root)
@@ -590,13 +633,7 @@ def static_components(root: Path) -> list[dict]:
                     if c["marker"] not in markers.get(f"{abi}/{so}", set()):
                         raise NoticeError(f"{ANDROID_MARKERS}: {abi}/{so} has no marker {c['marker']!r}; "
                                           f"recheck {name} in STATIC_COMPONENTS")
-        found = texts.get(c["text"])
-        if found is None or found[1].startswith("(not fetched"):
-            raise NoticeError(f"{STATIC_TEXTS} has no text for {c['text']}; recheck {name} in STATIC_COMPONENTS")
-        if found[0] != c["version"]:
-            raise NoticeError(f"{STATIC_TEXTS}: {c['text']} is for version {found[0]}, the row has {c['version']}")
-        if c["text_marker"] not in found[1]:
-            raise NoticeError(f"{c['text']} no longer says {c['text_marker']!r}; recheck its licence")
+        check_text(texts, c["text"], c["version"], c["text_marker"], f"{name} in STATIC_COMPONENTS")
         if "pinned_by" in c and c["pinned_by"] not in tree:
             raise NoticeError(f"{ANDROID_TREE} no longer has {c['pinned_by']}, whose build vendors "
                               f"{name}; recheck STATIC_COMPONENTS")
@@ -724,6 +761,10 @@ def uses_sqlcipher(root: Path) -> bool:
     return False
 
 
+def and_list(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def render(root: Path) -> str:
     pkgs = npm_packages(root)
     bundled = bundled_packages(root, pkgs)
@@ -732,6 +773,14 @@ def render(root: Path) -> str:
     by_license: dict[str, list[dict]] = {}
     for p in pkgs:
         by_license.setdefault(p["license"], []).append(p)
+    sos = so_components(root)
+    with_text, without_text = [], []
+    for n in native:
+        (with_text if n["coordinate"].rpartition(":")[0] in NATIVE_TEXTS else without_text).append(n["component"])
+    for c in sos:
+        (with_text if "text" in c else without_text).append(c["name"])
+    if uses_sqlcipher(root):
+        without_text.append("SQLCipher")
 
     lines = [
         "# Third-party notices",
@@ -750,10 +799,12 @@ def render(root: Path) -> str:
         f"The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, "
         f"copied by CI from the Gradle cache, are in `{ANDROID_TEXTS.as_posix()}`. Not complete "
         "yet: most libraries ship none (they are listed at the top of that file), and the licence "
-        "texts of those libraries and of the native components are not included yet.",
+        "texts of those libraries are not included yet.",
         "",
-        f"The licence files of the code linked statically into the native libraries, fetched by CI at "
-        f"the tags matching the build's versions, are in `{STATIC_TEXTS.as_posix()}`.",
+        "The licence files of the code linked statically into the native libraries"
+        + (f" and of {and_list(with_text)}" if with_text else "")
+        + f", fetched by CI at the tags matching the build's versions, are in `{STATIC_TEXTS.as_posix()}`."
+        + (f" Not included yet: the texts of {and_list(without_text)}." if without_text else ""),
         "",
         "## Native components",
         "",
@@ -766,7 +817,7 @@ def render(root: Path) -> str:
         lines.append(f"| {e['component']} | inside `{e['coordinate']}` (`{e['entry']}`) | "
                      f"{e['license']} | {e['used_by']} |")
     accounted = account_native_libs(root, android, pkgs)
-    for s in so_components(root):
+    for s in sos:
         lines.append(f"| {s['component']} | `{s['so']}` in the APK | {s['license']} | {s['used_by']} |")
     statics = static_components(root)
     headers = header_code(root, statics)

@@ -58,9 +58,21 @@ def origins_for(so_list: str, overrides: dict | None = None) -> str:
     return "\n".join(out) + "\n"
 
 
+def so_texts(change: dict | None = None) -> str:
+    """A STATIC_TEXTS file with the texts of the SO_COMPONENTS rows that have one; `change` maps a
+    row's `text` to (version, body) instead."""
+    out = ["# header"]
+    for c in gn.SO_COMPONENTS:
+        if "text" in c:
+            version, body = (change or {}).get(c["text"], (c["version"], f"Licence\n{c['text_marker']}\nend"))
+            out += [f"===== {c['name']} {version}: {c['text']}", body]
+    return "\n".join(out) + "\n"
+
+
 def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
               tree: str | None = TREE, so_list: str | None = SO_LIST, origins: str | None = "auto",
-              bundle: str | None = "# header\nb@2.0.0\n") -> Path:
+              bundle: str | None = "# header\nb@2.0.0\n", texts: str | None = "auto") -> Path:
+    """`texts` "auto" writes so_texts() when so_list ships a library of an SO_COMPONENTS row with a text."""
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -84,6 +96,12 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
             origins = None
     if origins not in (None, "auto"):
         (tmp / gn.ANDROID_ORIGINS).write_text(origins)
+    if texts == "auto":
+        texts = so_texts() if so_list and any(f"/{c['so']}:" in so_list for c in gn.SO_COMPONENTS
+                                              if "text" in c) else None
+    if texts is not None:
+        (tmp / gn.STATIC_TEXTS).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / gn.STATIC_TEXTS).write_text(texts)
     return tmp
 
 
@@ -338,6 +356,57 @@ class Inventory(unittest.TestCase):
         rc, err = run(root)
         self.assertEqual(rc, 2)
         self.assertIn("no longer has", err)
+
+    def test_so_component_text_is_checked(self):
+        ossl = next(c for c in gn.SO_COMPONENTS if c["so"] == "libcrypto.so")
+        key = ossl["text"]
+        cases = {
+            "missing file": (None, "static-licence-texts.txt is missing"),
+            "no entry": ("# header\n", f"has no text for {key}"),
+            "not fetched": (so_texts({key: ("3.3.2", "(not fetched: HTTP 404)")}), f"has no text for {key}"),
+            "other version": (so_texts({key: ("3.4.0", f"x\n{ossl['text_marker']}")}), "is for version 3.4.0"),
+            "phrase gone": (so_texts({key: ("3.3.2", "Licence\nend")}), "no longer says"),
+        }
+        for name, (texts, msg) in cases.items():
+            with self.subTest(name):
+                root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=SO_WITH_CRYPTO, texts=texts)
+                rc, err = run(root)
+                self.assertEqual(rc, 2)
+                self.assertIn(msg, err)
+        with mock.patch.dict(ossl, {"version": "3.4.0"}):
+            rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=SO_WITH_CRYPTO,
+                                    texts=so_texts()))
+        self.assertEqual(rc, 2)
+        self.assertIn("doesn't name", err)
+
+    BC_GRADLE = {"everwilt-argon2": "dependencies {\n  implementation 'org.bouncycastle:bcprov-jdk15to18:1.79'\n}\n"}
+
+    def test_native_dependency_text_is_checked(self):
+        t = gn.NATIVE_TEXTS["org.bouncycastle:bcprov-jdk15to18"]
+        good = f"# header\n===== Bouncy Castle 1.79: {t['text']}\nCopyright\n{t['text_marker']}\n"
+        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, gradle=self.BC_GRADLE, texts=good))
+        self.assertIn("| Bouncy Castle | `org.bouncycastle:bcprov-jdk15to18:1.79` |", out)
+        self.assertIn("native libraries and of Bouncy Castle, fetched by CI", out)
+        cases = {
+            "missing file": (None, self.BC_GRADLE, "static-licence-texts.txt is missing"),
+            "other version declared": (good, {"everwilt-argon2": self.BC_GRADLE["everwilt-argon2"].replace("1.79", "1.80")},
+                                       "is for version 1.79"),
+            "phrase gone": (good.replace(t["text_marker"], "someone else"), self.BC_GRADLE, "no longer says"),
+            "not fetched": (good.replace(f"Copyright\n{t['text_marker']}", "(not fetched: HTTP 404)"),
+                            self.BC_GRADLE, "has no text for"),
+        }
+        for name, (texts, gradle, msg) in cases.items():
+            with self.subTest(name):
+                rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, gradle=gradle, texts=texts))
+                self.assertEqual(rc, 2)
+                self.assertIn(msg, err)
+
+    def test_texts_paragraph_names_what_is_missing(self):
+        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=SO_WITH_CRYPTO))
+        self.assertIn("native libraries and of OpenSSL, fetched by CI", out)
+        self.assertIn("Not included yet: the texts of SQLCipher.", out)
+        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, sqlcipher=False))
+        self.assertIn("are in `docs/notices/static-licence-texts.txt`.\n", out)
 
     def test_native_libs_file_required_and_parsed_strictly(self):
         rc, err = run(make_root(self.tmp, BASE, so_list=None))
