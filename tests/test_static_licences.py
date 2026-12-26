@@ -30,6 +30,7 @@ folly = "not-a-version"
 TREE = """releaseRuntimeClasspath - Resolved configuration for runtime for variant: release
 +--- com.facebook.fresco:fresco:3.6.0
 |    \\--- com.facebook.fresco:fbcore:3.6.0
++--- org.bouncycastle:bcprov-jdk15to18:1.79
 \\--- com.example:other:1.0
 """
 MARKERS = """# header
@@ -55,6 +56,22 @@ class Versions(unittest.TestCase):
 
     def test_sources_match(self):
         self.assertEqual(sl.check_sources(sl.parse_toml_versions(TOML), tree(), sl.marker_labels(MARKERS)), [])
+
+    def test_bouncy_castle_and_openssl_sources(self):
+        # Bouncy Castle is checked against the Gradle tree; OpenSSL is recorded but not in the tree.
+        names = {s["component"] for s in sl.SOURCES}
+        self.assertIn("Bouncy Castle", names)
+        self.assertIn("OpenSSL", names)
+        bc = next(s for s in sl.SOURCES if s["component"] == "Bouncy Castle")
+        self.assertEqual(bc["version"], "1.79")
+        self.assertEqual(bc["maven"], "org.bouncycastle:bcprov-jdk15to18")
+        self.assertEqual(bc["tag"], "r1rv79")
+        self.assertIn("text_marker", bc)
+        ossl = next(s for s in sl.SOURCES if s["component"] == "OpenSSL")
+        self.assertEqual(ossl["version"], "3.3.2")
+        self.assertEqual(ossl["tag"], "openssl-3.3.2")
+        self.assertIn("text_marker", ossl)
+        self.assertNotIn("maven", ossl)  # not in the runtime tree
 
     def test_toml_version_change_is_reported(self):
         problems = sl.check_sources(sl.parse_toml_versions(TOML.replace('fmt="11.0.2"', 'fmt="11.1.0"')),

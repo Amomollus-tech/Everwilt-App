@@ -92,6 +92,16 @@ SOURCES: list[dict] = [
      "repo": "google/glog", "tag": "v0.3.5", "files": ["COPYING"]},
     {"component": "gflags", "version": "2.2.0", "toml": "gflags",
      "repo": "gflags/gflags", "tag": "v2.2.0", "files": ["COPYING.txt"]},
+    # Bouncy Castle bcprov-jdk15to18 1.79 (org.bouncycastle:bcprov-jdk15to18:1.79 in the Gradle tree).
+    # Licence file at the release tag r1rv79 of bcgit/bc-java.
+    {"component": "Bouncy Castle", "version": "1.79", "maven": "org.bouncycastle:bcprov-jdk15to18",
+     "repo": "bcgit/bc-java", "tag": "r1rv79", "files": ["LICENSE.md"],
+     "text_marker": "Copyright (c) 2000-2024 The Legion of the Bouncy Castle Inc."},
+    # OpenSSL 3.3.2. Not present in the releaseRuntimeClasspath tree (only compileOnly if used).
+    # Licence at tag openssl-3.3.2 of openssl/openssl. Version check proposed separately.
+    {"component": "OpenSSL", "version": "3.3.2",
+     "repo": "openssl/openssl", "tag": "openssl-3.3.2", "files": ["LICENSE.txt"],
+     "text_marker": "Apache License Version 2.0, January 2004"},
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
