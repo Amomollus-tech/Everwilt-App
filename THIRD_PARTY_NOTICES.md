@@ -8,7 +8,7 @@ The licence texts of the JS packages, copied by CI from each installed package's
 
 The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, copied by CI from the Gradle cache, are in `docs/notices/android-licence-files.txt`. Not complete yet: most libraries ship none (they are listed at the top of that file), and the licence texts of those libraries are not included yet.
 
-The licence files of the code linked statically into the native libraries and of Bouncy Castle and OpenSSL, fetched by CI at the tags matching the build's versions, are in `docs/notices/static-licence-texts.txt`. Not included yet: the texts of AndroidX Media3, LLVM libc++ and SQLCipher.
+The licence files of the code linked statically into the native libraries and of Bouncy Castle, AndroidX Media3 and OpenSSL, fetched by CI at the tags matching the build's versions, are in `docs/notices/static-licence-texts.txt`. Not included yet: the texts of LLVM libc++ and SQLCipher.
 
 ## Native components
 

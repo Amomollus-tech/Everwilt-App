@@ -79,6 +79,8 @@ NATIVE_LICENSES = {
 NATIVE_TEXTS = {
     "org.bouncycastle:bcprov-jdk15to18": {"text": "bcgit/bc-java@r1rv79/LICENSE.md",
                                           "text_marker": "The Legion of the Bouncy Castle Inc."},
+    "androidx.media3:media3-exoplayer": {"text": "androidx/media@1.4.1/LICENSE",
+                                         "text_marker": "Version 2.0, January 2004"},
 }
 
 # Components bundled inside an Android library under a licence of their own, which the

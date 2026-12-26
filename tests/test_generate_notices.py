@@ -150,7 +150,9 @@ class Inventory(unittest.TestCase):
     def test_render_groups_and_native(self):
         gradle = {"m-seed": "dependencies {\n  implementation 'androidx.media3:media3-exoplayer:1.4.1'\n"
                             "  testImplementation 'junit:junit:4.13.2'\n}\n"}
-        out = gn.render(make_root(self.tmp, BASE, gradle))
+        t = gn.NATIVE_TEXTS["androidx.media3:media3-exoplayer"]
+        texts = f"# header\n===== AndroidX Media3 1.4.1: {t['text']}\n{t['text_marker']}\n"
+        out = gn.render(make_root(self.tmp, BASE, gradle, texts=texts))
         self.assertIn("| AndroidX Media3 | `androidx.media3:media3-exoplayer:1.4.1` | Apache-2.0 | m-seed |", out)
         self.assertNotIn("junit", out)
         self.assertIn("SQLCipher", out)
@@ -400,6 +402,35 @@ class Inventory(unittest.TestCase):
                 rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, gradle=gradle, texts=texts))
                 self.assertEqual(rc, 2)
                 self.assertIn(msg, err)
+
+    MEDIA3_GRADLE = {"everwilt-seed": "dependencies {\n  implementation 'androidx.media3:media3-exoplayer:1.4.1'\n}\n"}
+
+    def test_media3_text_is_checked(self):
+        t = gn.NATIVE_TEXTS["androidx.media3:media3-exoplayer"]
+        self.assertEqual(t["text"], "androidx/media@1.4.1/LICENSE")
+        good = f"# header\n===== AndroidX Media3 1.4.1: {t['text']}\nApache License\n{t['text_marker']}\n"
+        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, gradle=self.MEDIA3_GRADLE, texts=good))
+        self.assertIn("| AndroidX Media3 | `androidx.media3:media3-exoplayer:1.4.1` |", out)
+        self.assertIn("native libraries and of AndroidX Media3, fetched by CI", out)
+        self.assertNotIn("the texts of AndroidX Media3", out)
+        cases = {
+            "other version declared": (good, {"everwilt-seed": self.MEDIA3_GRADLE["everwilt-seed"].replace("1.4.1", "1.5.0")},
+                                       "is for version 1.4.1"),
+            "phrase gone": (good.replace(t["text_marker"], "Version 3"), self.MEDIA3_GRADLE, "no longer says"),
+            "no entry": ("# header\n", self.MEDIA3_GRADLE, "has no text for androidx/media@1.4.1/LICENSE"),
+        }
+        for name, (texts, gradle, msg) in cases.items():
+            with self.subTest(name):
+                rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, gradle=gradle, texts=texts))
+                self.assertEqual(rc, 2)
+                self.assertIn(msg, err)
+
+    def test_committed_texts_hold_every_native_text(self):
+        texts = gn.parse_static_texts((REPO / gn.STATIC_TEXTS).read_text(encoding="utf-8"))
+        for coord, t in gn.NATIVE_TEXTS.items():
+            with self.subTest(coord):
+                self.assertIn(t["text"], texts)
+                self.assertIn(t["text_marker"], texts[t["text"]][1])
 
     def test_texts_paragraph_names_what_is_missing(self):
         out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=SO_WITH_CRYPTO))
