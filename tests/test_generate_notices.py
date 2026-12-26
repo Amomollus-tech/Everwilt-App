@@ -69,10 +69,31 @@ def so_texts(change: dict | None = None) -> str:
     return "\n".join(out) + "\n"
 
 
+def installed_texts(change: dict | None = None) -> str:
+    """An INSTALLED_TEXTS file with SQLCIPHER's text and the libc++ row's texts; `change` maps a
+    text's key to (version, body) instead, or to None to leave it out."""
+    lcxx = next(c for c in gn.SO_COMPONENTS if "installed" in c)
+    entries = [("SQLCipher", gn.SQLCIPHER["version"], gn.SQLCIPHER["text"], gn.SQLCIPHER["text_marker"])]
+    entries += [(n, lcxx["installed_version"], t["text"], t["text_marker"])
+                for n, t in zip(("LLVM libc++", "LLVM libc++abi"), lcxx["installed"])]
+    out = ["# header"]
+    for name, version, key, marker in entries:
+        if change and key in change:
+            if change[key] is None:
+                continue
+            version, body = change[key]
+        else:
+            body = f"(lines 1-3 of the file)\n\nLicence\n{marker}\nend"
+        out += [f"===== {name} {version}: {key}", body]
+    return "\n".join(out) + "\n"
+
+
 def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: bool = True,
               tree: str | None = TREE, so_list: str | None = SO_LIST, origins: str | None = "auto",
-              bundle: str | None = "# header\nb@2.0.0\n", texts: str | None = "auto") -> Path:
-    """`texts` "auto" writes so_texts() when so_list ships a library of an SO_COMPONENTS row with a text."""
+              bundle: str | None = "# header\nb@2.0.0\n", texts: str | None = "auto",
+              installed: str | None = "auto") -> Path:
+    """`texts` "auto" writes so_texts() when so_list ships a library of an SO_COMPONENTS row with a text.
+    `installed` "auto" writes installed_texts()."""
     (tmp / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     plugins = [["expo-sqlite", {"useSQLCipher": sqlcipher}], "expo-font"]
     (tmp / "app.json").write_text(json.dumps({"expo": {"plugins": plugins}}))
@@ -102,6 +123,11 @@ def make_root(tmp: Path, packages: dict, gradle: dict | None = None, sqlcipher: 
     if texts is not None:
         (tmp / gn.STATIC_TEXTS).parent.mkdir(parents=True, exist_ok=True)
         (tmp / gn.STATIC_TEXTS).write_text(texts)
+    if installed == "auto":
+        installed = installed_texts()
+    if installed is not None:
+        (tmp / gn.INSTALLED_TEXTS).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / gn.INSTALLED_TEXTS).write_text(installed)
     return tmp
 
 
@@ -435,9 +461,73 @@ class Inventory(unittest.TestCase):
     def test_texts_paragraph_names_what_is_missing(self):
         out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, so_list=SO_WITH_CRYPTO))
         self.assertIn("native libraries and of OpenSSL, fetched by CI", out)
-        self.assertIn("Not included yet: the texts of SQLCipher.", out)
-        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, sqlcipher=False))
         self.assertIn("are in `docs/notices/static-licence-texts.txt`.\n", out)
+        self.assertNotIn("Not included yet", out)
+        self.assertIn("The licence texts of SQLCipher, copied by CI from the files the build used", out)
+        self.assertIn("are in `docs/notices/installed-licence-texts.txt` (CI fails when they change).", out)
+        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, sqlcipher=False, installed=None))
+        self.assertIn("are in `docs/notices/static-licence-texts.txt`.\n", out)
+        self.assertNotIn("installed-licence-texts.txt", out)
+
+    def test_sqlcipher_text_is_checked(self):
+        c = gn.SQLCIPHER
+        key = c["text"]
+        out = gn.render(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE))
+        self.assertIn("| SQLCipher Community Edition 4.7.0 (Zetetic LLC), built on SQLite | bundled by "
+                      "expo-sqlite 16.0.10 (`useSQLCipher`) | BSD-3-Clause (Zetetic LLC); SQLite is public "
+                      "domain | encrypted database |", out)
+        cases = {
+            "missing file": (None, "installed-licence-texts.txt is missing"),
+            "no entry": (installed_texts({key: None}), f"installed-licence-texts.txt has no text for {key}"),
+            "other version": (installed_texts({key: ("4.8.0", f"x\n{c['text_marker']}")}),
+                              "installed-licence-texts.txt: " + key + " is for version 4.8.0, SQLCIPHER has 4.7.0"),
+            "phrase gone": (installed_texts({key: ("4.7.0", "Copyright (c) 2008-2025, ZETETIC LLC")}),
+                            "no longer says"),
+        }
+        for name, (installed, msg) in cases.items():
+            with self.subTest(name):
+                rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, installed=installed))
+                self.assertEqual(rc, 2)
+                self.assertIn(msg, err)
+        # Not read without useSQLCipher (and no libc++_shared.so in the APK).
+        rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, sqlcipher=False, installed=None))
+        self.assertEqual(rc, 0, err)
+
+    def test_sqlcipher_version_checked_against_lockfile_and_source(self):
+        pkgs = dict(BASE, **{"node_modules/expo-sqlite": {"version": "16.0.10", "license": "MIT"}})
+        root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), pkgs)
+        self.assertIn("SQLCipher Community Edition 4.7.0", gn.render(root))
+        src = root / gn.SQLCIPHER["source"]
+        src.parent.mkdir(parents=True)
+        for line, ok in (("#define CIPHER_VERSION_NUMBER 4.7.0", True), ("#define  CIPHER_VERSION_NUMBER  4.7.0 ", True),
+                         ("#define CIPHER_VERSION_NUMBER 4.7.01", False), ("#define CIPHER_VERSION_NUMBER 4.8.0", False),
+                         ("// #define CIPHER_VERSION_NUMBER 4.7.0", False)):
+            with self.subTest(line):
+                src.write_text(f"/* x */\n{line}\n#define CIPHER_VERSION_BUILD community\n")
+                rc, err = run(root)
+                self.assertEqual(rc, 0 if ok else 2, err)
+                if not ok:
+                    self.assertIn("doesn't define CIPHER_VERSION_NUMBER 4.7.0", err)
+        src.unlink()
+        moved = dict(pkgs, **{"node_modules/expo-sqlite": {"version": "16.0.11", "license": "MIT"}})
+        rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), moved))
+        self.assertEqual(rc, 2)
+        self.assertIn("package-lock.json has expo-sqlite 16.0.11, SQLCIPHER has 16.0.10", err)
+        with mock.patch.dict(gn.SQLCIPHER, {"expo_sqlite": "16.0.11"}):
+            rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), moved))
+        self.assertEqual(rc, 2)
+        self.assertIn("isn't for expo-sqlite 16.0.11", err)
+
+    def test_committed_installed_texts_hold_every_installed_text(self):
+        texts = gn.parse_static_texts((REPO / gn.INSTALLED_TEXTS).read_text(encoding="utf-8"), gn.INSTALLED_TEXTS)
+        wanted = [(gn.SQLCIPHER["text"], gn.SQLCIPHER["version"], gn.SQLCIPHER["text_marker"])]
+        for c in gn.SO_COMPONENTS:
+            wanted += [(t["text"], c["installed_version"], t["text_marker"]) for t in c.get("installed", [])]
+        self.assertEqual(sorted(texts), sorted(k for k, _, _ in wanted))
+        for key, version, marker in wanted:
+            with self.subTest(key):
+                self.assertEqual(texts[key][0], version)
+                self.assertIn(marker, texts[key][1])
 
     def test_native_libs_file_required_and_parsed_strictly(self):
         rc, err = run(make_root(self.tmp, BASE, so_list=None))
@@ -481,8 +571,38 @@ class Inventory(unittest.TestCase):
                       "built in `node_modules/expo-sqlite/android` |", table)
         self.assertIn("| `libreactnative.so` | arm64-v8a, x86_64 | Android libraries: "
                       "`com.facebook.react:react-android:0.81.5` |", table)
-        self.assertIn("| LLVM libc++ (`libc++_shared.so`, Android NDK r27) | `libc++_shared.so` in the APK | "
-                      "Apache-2.0 WITH LLVM-exception", out)
+        self.assertIn("| LLVM libc++ and libc++abi (`libc++_shared.so`, Android NDK 27.1.12297006) | "
+                      "`libc++_shared.so` in the APK | Apache-2.0 WITH LLVM-exception", out)
+        self.assertIn("The licence texts of SQLCipher and LLVM libc++ with libc++abi, copied by CI", out)
+
+    def test_libcxx_texts_are_checked(self):
+        lcxx = next(c for c in gn.SO_COMPONENTS if c["so"] == "libc++_shared.so")
+        cxx, abi = (t["text"] for t in lcxx["installed"])
+        cases = {
+            "missing file": (None, "installed-licence-texts.txt is missing"),
+            "no libc++": (installed_texts({cxx: None}), f"has no text for {cxx}"),
+            "no libc++abi": (installed_texts({abi: None}), f"has no text for {abi}"),
+            "other NDK": (installed_texts({abi: ("27.0.12077973", "x\nThe libc++abi library is dual licensed")}),
+                          f"{abi} is for version 27.0.12077973, libc++_shared.so in SO_COMPONENTS has 27.1.12297006"),
+            "libc++abi phrase gone": (installed_texts({abi: ("27.1.12297006", "The libc++ library is dual licensed")}),
+                                      "no longer says 'The libc++abi library is dual licensed'"),
+        }
+        for name, (installed, msg) in cases.items():
+            with self.subTest(name):
+                root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), self.PKGS, so_list=self.LIBS,
+                                 origins=origins_for(self.LIBS, self.ORIGINS), sqlcipher=False, installed=installed)
+                rc, err = run(root)
+                self.assertEqual(rc, 2)
+                self.assertIn(msg, err)
+        with mock.patch.dict(lcxx, {"installed_version": "27.0.12077973"}):
+            root = make_root(Path(tempfile.mkdtemp(dir=self.tmp)), self.PKGS, so_list=self.LIBS,
+                             origins=origins_for(self.LIBS, self.ORIGINS))
+            rc, err = run(root)
+        self.assertEqual(rc, 2)
+        self.assertIn("installed_version '27.0.12077973', which its line", err)
+        # Without libc++_shared.so in the APK and without useSQLCipher, the file isn't needed.
+        rc, err = run(make_root(Path(tempfile.mkdtemp(dir=self.tmp)), BASE, sqlcipher=False, installed=None))
+        self.assertEqual(rc, 0, err)
 
     def check_error(self, message: str, so_list: str | None = None, origins: str | None = None,
                     packages: dict | None = None) -> None:

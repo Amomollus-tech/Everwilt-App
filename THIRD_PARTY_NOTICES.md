@@ -8,7 +8,9 @@ The licence texts of the JS packages, copied by CI from each installed package's
 
 The LICENSE and NOTICE files shipped inside the Android libraries' own jars and AARs, copied by CI from the Gradle cache, are in `docs/notices/android-licence-files.txt`. Not complete yet: most libraries ship none (they are listed at the top of that file), and the licence texts of those libraries are not included yet.
 
-The licence files of the code linked statically into the native libraries and of Bouncy Castle, AndroidX Media3 and OpenSSL, fetched by CI at the tags matching the build's versions, are in `docs/notices/static-licence-texts.txt`. Not included yet: the texts of LLVM libc++ and SQLCipher.
+The licence files of the code linked statically into the native libraries and of Bouncy Castle, AndroidX Media3 and OpenSSL, fetched by CI at the tags matching the build's versions, are in `docs/notices/static-licence-texts.txt`.
+
+The licence texts of SQLCipher and LLVM libc++ with libc++abi, copied by CI from the files the build used (the source expo-sqlite vendors; the toolchain NOTICE of the NDK whose `libc++_shared.so` the APK ships), are in `docs/notices/installed-licence-texts.txt` (CI fails when they change).
 
 ## Native components
 
@@ -18,7 +20,7 @@ The licence files of the code linked statically into the native libraries and of
 | AndroidX Media3 | `androidx.media3:media3-exoplayer:1.4.1` | Apache-2.0 | everwilt-seed |
 | The Public Suffix List (OkHttp's `publicsuffixes.gz`) | inside `com.squareup.okhttp3:okhttp:4.9.2` (`okhttp3/internal/publicsuffix/NOTICE`) | MPL-2.0 (as OkHttp's `publicsuffix/NOTICE` states) | OkHttp |
 | OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) | `libcrypto.so` in the APK | Apache-2.0 (OpenSSL 3.x) | expo-sqlite (SQLCipher's crypto) |
-| LLVM libc++ (`libc++_shared.so`, Android NDK r27) | `libc++_shared.so` in the APK | Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE) | React Native, Expo modules, fbjni (C++ standard library) |
+| LLVM libc++ and libc++abi (`libc++_shared.so`, Android NDK 27.1.12297006) | `libc++_shared.so` in the APK | Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE) | React Native, Expo modules, fbjni (C++ standard library) |
 | libjpeg-turbo 2.1.5.1 | linked into `libnative-imagetranscoder.so` | IJG, BSD-3-Clause and Zlib (libjpeg-turbo's LICENSE.md) | Fresco's JPEG transcoder (static `fb_jpegturbo`) |
 | libwebp 1.3.2 | linked into `libstatic-webp.so` | BSD-3-Clause, with Google's patent grant (libwebp's COPYING and PATENTS) | Fresco's WebP support (`webpsupport`) |
 | giflib 5.2.1 | linked into `libgifimage.so` | MIT (giflib's COPYING) | Fresco's animated GIF support (static `gif`) |
@@ -28,7 +30,7 @@ The licence files of the code linked statically into the native libraries and of
 | glog 0.3.5 | linked into `libjsi.so`, `libreactnative.so`; header code in `libhermestooling.so`, `libreact_codegen_safeareacontext.so` | BSD-3-Clause (glog's COPYING, which also has a BSD-style notice for `gettimeofday`) | React Native, folly |
 | fmt 11.0.2 | linked into `libjsi.so`, `libreactnative.so` | MIT, with fmt's optional exception for compiled code | folly (through `folly_runtime`; leaves no marker) |
 | boost (headers) 1_83_0 | linked into `libjsi.so`, `libreactnative.so` | BSL-1.0 | folly (through `folly_runtime`; leaves no marker) |
-| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite (`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |
+| SQLCipher Community Edition 4.7.0 (Zetetic LLC), built on SQLite | bundled by expo-sqlite 16.0.10 (`useSQLCipher`) | BSD-3-Clause (Zetetic LLC); SQLite is public domain | encrypted database |
 
 ## Native libraries in the APK
 
@@ -37,7 +39,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 | Library | ABIs | Listed under |
 |---|---|---|
 | `libappmodules.so` | arm64-v8a, x86_64 | JavaScript packages: react-native 0.81.5 (MIT), built in `android/app`; header code: folly 2024.11.18.00 |
-| `libc++_shared.so` | arm64-v8a, x86_64 | Native components: LLVM libc++ (`libc++_shared.so`, Android NDK r27) |
+| `libc++_shared.so` | arm64-v8a, x86_64 | Native components: LLVM libc++ and libc++abi (`libc++_shared.so`, Android NDK 27.1.12297006) |
 | `libcrypto.so` | arm64-v8a, x86_64 | Native components: OpenSSL `libcrypto` 3.3.2 (prebuilt, `io.github.ronickg:openssl:3.3.2-1`) |
 | `libexpo-modules-core.so` | arm64-v8a, x86_64 | JavaScript packages: expo-modules-core 3.0.30 (MIT), built in `node_modules/expo-modules-core/android`; header code: folly 2024.11.18.00, double-conversion 1.1.6 |
 | `libexpo-sqlite.so` | arm64-v8a, x86_64 | JavaScript packages: expo-sqlite 16.0.10 (MIT), built in `node_modules/expo-sqlite/android` |

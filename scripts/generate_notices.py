@@ -43,6 +43,11 @@ Sources:
     the licence files of that code at the tags matching the build's versions
     (scripts/static_licences.py), both copied from CI. Each STATIC_COMPONENTS row (code
     linked into a shipped .so under its own licence) is checked against both.
+  * docs/notices/installed-licence-texts.txt: the licence texts of SQLCipher (from the source
+    expo-sqlite vendors) and of LLVM libc++ and libc++abi (from the toolchain NOTICE of the NDK
+    whose libc++_shared.so the APK ships), copied by scripts/installed_licences.py from the files
+    the build used, copied from CI. SQLCIPHER and the libc++ SO_COMPONENTS row are checked
+    against it; CI fails the APK job when the build's file differs.
 
   * docs/notices/js-bundle-packages.txt: the npm packages whose code is in the release JS
     bundle, from its source map (scripts/bundle_packages.py), copied from CI. Each must be
@@ -122,16 +127,41 @@ SO_COMPONENTS = [
     # code under LLVM's licence whichever copy is packaged; the NDK's
     # toolchains/llvm/prebuilt/linux-x86_64/NOTICE says "The LLVM Project is under the Apache
     # License v2.0 with LLVM Exceptions" in both NDKs the builds used (CI run 51709287744).
+    # The APK's copy has the build ID of NDK 27.1.12297006's sysroot copy only (CI run
+    # 51891803869), and exports 46 libc++abi symbols (`__cxa_*`, `__gxx_personality*`) and no
+    # unwinder ones on both ABIs (run 51901808488), so libc++abi's block is included with libc++'s.
+    # `installed_version` must appear in `line`; each `installed` text must be in INSTALLED_TEXTS
+    # at that version and contain its phrase.
     {"so": "libc++_shared.so",
      "needed_by": "libreactnative.so",
      "origin": "ndk 27.",
      "source": "node_modules/react-native/gradle/libs.versions.toml",
      "line": 'ndkVersion = "27.1.12297006"',
-     "name": "LLVM libc++",
-     "component": "LLVM libc++ (`libc++_shared.so`, Android NDK r27)",
+     "installed_version": "27.1.12297006",
+     "installed": [
+         {"text": "ndk/libcxx@27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/NOTICE",
+          "text_marker": "The libc++ library is dual licensed"},
+         {"text": "ndk/libcxxabi@27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/NOTICE",
+          "text_marker": "The libc++abi library is dual licensed"},
+     ],
+     "name": "LLVM libc++ with libc++abi",
+     "component": "LLVM libc++ and libc++abi (`libc++_shared.so`, Android NDK 27.1.12297006)",
      "license": "Apache-2.0 WITH LLVM-exception (the NDK's LLVM NOTICE)",
      "used_by": "React Native, Expo modules, fbjni (C++ standard library)"},
 ]
+
+# SQLCipher, built by expo-sqlite from the source it vendors when app.json sets useSQLCipher.
+# CIPHER_VERSION_NUMBER 4.7.0 in vendor/sqlcipher/sqlite3.c of expo-sqlite 16.0.10 (CI run
+# 51882594888). It is an error if package-lock.json has another expo-sqlite version, if the
+# installed sqlite3.c (CI) doesn't define `version`, or if INSTALLED_TEXTS has no text under
+# `text` at `version` containing `text_marker`.
+SQLCIPHER = {
+    "expo_sqlite": "16.0.10",
+    "version": "4.7.0",
+    "source": "node_modules/expo-sqlite/vendor/sqlcipher/sqlite3.c",
+    "text": "npm/expo-sqlite@16.0.10/vendor/sqlcipher/sqlite3.c",
+    "text_marker": "Copyright (c) 2008-2024, ZETETIC LLC",
+}
 
 # Native libraries built in the app's own Gradle project (android/app) from a JS package's
 # sources, recorded by hand from the CMake files CI printed (run 51709287744): React Native's
@@ -244,6 +274,7 @@ NPM_TEXTS = Path("docs") / "notices" / "npm-licence-texts.txt"
 ANDROID_TEXTS = Path("docs") / "notices" / "android-licence-files.txt"
 ANDROID_MARKERS = Path("docs") / "notices" / "android-so-markers.txt"
 STATIC_TEXTS = Path("docs") / "notices" / "static-licence-texts.txt"
+INSTALLED_TEXTS = Path("docs") / "notices" / "installed-licence-texts.txt"
 JS_BUNDLE = Path("docs") / "notices" / "js-bundle-packages.txt"
 RN_VERSIONS = Path("node_modules") / "react-native" / "gradle" / "libs.versions.toml"
 
@@ -541,6 +572,14 @@ def so_components(root: Path, origins: dict[str, dict] | None = None) -> list[di
                                   f"which its line {comp['line']!r} doesn't name")
             check_text(static_texts(root), comp["text"], comp["version"], comp["text_marker"],
                        f"{comp['so']} in SO_COMPONENTS")
+        if "installed" in comp:
+            if comp["installed_version"] not in comp["line"]:
+                raise NoticeError(f"SO_COMPONENTS: {comp['so']} has installed_version "
+                                  f"{comp['installed_version']!r}, which its line {comp['line']!r} doesn't name")
+            texts = installed_texts(root)
+            for t in comp["installed"]:
+                check_text(texts, t["text"], comp["installed_version"], t["text_marker"],
+                           f"{comp['so']} in SO_COMPONENTS", INSTALLED_TEXTS)
         out.append(comp)
     return out
 
@@ -577,8 +616,8 @@ def parse_markers(text: str) -> dict[str, set[str]]:
 STATIC_HEADER = re.compile(r"^===== (?P<comp>.+?) (?P<version>\S+): (?P<key>[\w.-]+/[\w.-]+@[\w./-]+)$")
 
 
-def parse_static_texts(text: str) -> dict[str, tuple[str, str]]:
-    """"<repo>@<tag>/<path>" -> (version, text), from a STATIC_TEXTS file."""
+def parse_static_texts(text: str, name: Path = STATIC_TEXTS) -> dict[str, tuple[str, str]]:
+    """"<repo>@<tag>/<path>" -> (version, text), from a STATIC_TEXTS (or INSTALLED_TEXTS) file."""
     out: dict[str, tuple[str, str]] = {}
     key, version, body = None, "", []
     for ln in text.splitlines() + ["===== end 0: end/end@end"]:
@@ -586,7 +625,7 @@ def parse_static_texts(text: str) -> dict[str, tuple[str, str]]:
         if m:
             if key is not None:
                 if key in out:
-                    raise NoticeError(f"{STATIC_TEXTS}: {key} is listed twice")
+                    raise NoticeError(f"{name}: {key} is listed twice")
                 out[key] = (version, "\n".join(body))
             key, version, body = m["key"], m["version"], []
         elif key is not None:
@@ -601,13 +640,21 @@ def static_texts(root: Path) -> dict[str, tuple[str, str]]:
     return parse_static_texts(path.read_text(encoding="utf-8"))
 
 
-def check_text(texts: dict[str, tuple[str, str]], key: str, version: str, marker: str, what: str) -> None:
-    """The fetched STATIC_TEXTS entry `key` is at `version` and contains `marker`."""
+def installed_texts(root: Path) -> dict[str, tuple[str, str]]:
+    path = root / INSTALLED_TEXTS
+    if not path.is_file():
+        raise NoticeError(f"{INSTALLED_TEXTS} is missing; copy it from the APK job's log")
+    return parse_static_texts(path.read_text(encoding="utf-8"), INSTALLED_TEXTS)
+
+
+def check_text(texts: dict[str, tuple[str, str]], key: str, version: str, marker: str, what: str,
+               name: Path = STATIC_TEXTS) -> None:
+    """The fetched entry `key` of the texts file `name` is at `version` and contains `marker`."""
     found = texts.get(key)
     if found is None or found[1].startswith("(not fetched"):
-        raise NoticeError(f"{STATIC_TEXTS} has no text for {key}; recheck {what}")
+        raise NoticeError(f"{name} has no text for {key}; recheck {what}")
     if found[0] != version:
-        raise NoticeError(f"{STATIC_TEXTS}: {key} is for version {found[0]}, {what} has {version}")
+        raise NoticeError(f"{name}: {key} is for version {found[0]}, {what} has {version}")
     if marker not in found[1]:
         raise NoticeError(f"{key} no longer says {marker!r}; recheck its licence")
 
@@ -763,6 +810,27 @@ def uses_sqlcipher(root: Path) -> bool:
     return False
 
 
+CIPHER_VERSION_LINE = r"^#define +CIPHER_VERSION_NUMBER +{}\s*$"
+
+
+def check_sqlcipher(root: Path, pkgs: list[dict]) -> None:
+    """SQLCIPHER matches the lockfile's expo-sqlite, the installed source (when present) and its text."""
+    c = SQLCIPHER
+    if f"@{c['expo_sqlite']}/" not in c["text"]:
+        raise NoticeError(f"SQLCIPHER: its text {c['text']!r} isn't for expo-sqlite {c['expo_sqlite']}")
+    locked = {p["version"] for p in pkgs if p["name"] == "expo-sqlite"}
+    if locked and locked != {c["expo_sqlite"]}:
+        raise NoticeError(f"package-lock.json has expo-sqlite {', '.join(sorted(locked))}, SQLCIPHER has "
+                          f"{c['expo_sqlite']}; recheck SQLCIPHER")
+    src = root / c["source"]
+    if src.is_file():
+        line = re.compile(CIPHER_VERSION_LINE.format(re.escape(c["version"])), re.MULTILINE)
+        if not line.search(src.read_text(encoding="utf-8", errors="replace")):
+            raise NoticeError(f"{c['source']} doesn't define CIPHER_VERSION_NUMBER {c['version']}; "
+                              "recheck SQLCIPHER")
+    check_text(installed_texts(root), c["text"], c["version"], c["text_marker"], "SQLCIPHER", INSTALLED_TEXTS)
+
+
 def and_list(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
@@ -776,13 +844,15 @@ def render(root: Path) -> str:
     for p in pkgs:
         by_license.setdefault(p["license"], []).append(p)
     sos = so_components(root)
-    with_text, without_text = [], []
+    with_text, without_text, installed = [], [], []
     for n in native:
         (with_text if n["coordinate"].rpartition(":")[0] in NATIVE_TEXTS else without_text).append(n["component"])
     for c in sos:
-        (with_text if "text" in c else without_text).append(c["name"])
-    if uses_sqlcipher(root):
-        without_text.append("SQLCipher")
+        (with_text if "text" in c else installed if "installed" in c else without_text).append(c["name"])
+    sqlcipher = uses_sqlcipher(root)
+    if sqlcipher:
+        check_sqlcipher(root, pkgs)
+        installed.insert(0, "SQLCipher")
 
     lines = [
         "# Third-party notices",
@@ -808,6 +878,15 @@ def render(root: Path) -> str:
         + f", fetched by CI at the tags matching the build's versions, are in `{STATIC_TEXTS.as_posix()}`."
         + (f" Not included yet: the texts of {and_list(without_text)}." if without_text else ""),
         "",
+    ]
+    if installed:
+        lines += [
+            f"The licence texts of {and_list(installed)}, copied by CI from the files the build used "
+            "(the source expo-sqlite vendors; the toolchain NOTICE of the NDK whose `libc++_shared.so` "
+            f"the APK ships), are in `{INSTALLED_TEXTS.as_posix()}` (CI fails when they change).",
+            "",
+        ]
+    lines += [
         "## Native components",
         "",
         "| Component | Artifact | Licence | Used by |",
@@ -829,9 +908,10 @@ def render(root: Path) -> str:
         if inside:
             where += "; header code in " + ", ".join(f"`{so}`" for so in inside)
         lines.append(f"| {c['component']} {c['version']} | linked into {where} | {c['license']} | {c['used_by']} |")
-    if uses_sqlcipher(root):
-        lines.append("| SQLCipher Community Edition (Zetetic LLC), built on SQLite | bundled by expo-sqlite "
-                     "(`useSQLCipher`) | BSD-style; SQLite is public domain | encrypted database |")
+    if sqlcipher:
+        lines.append(f"| SQLCipher Community Edition {SQLCIPHER['version']} (Zetetic LLC), built on SQLite | "
+                     f"bundled by expo-sqlite {SQLCIPHER['expo_sqlite']} (`useSQLCipher`) | "
+                     "BSD-3-Clause (Zetetic LLC); SQLite is public domain | encrypted database |")
     lines += [
         "",
         "## Native libraries in the APK",
