@@ -66,12 +66,19 @@ class Versions(unittest.TestCase):
         self.assertEqual(bc["version"], "1.79")
         self.assertEqual(bc["maven"], "org.bouncycastle:bcprov-jdk15to18")
         self.assertEqual(bc["tag"], "r1rv79")
-        self.assertIn("text_marker", bc)
         ossl = next(s for s in sl.SOURCES if s["component"] == "OpenSSL")
         self.assertEqual(ossl["version"], "3.3.2")
         self.assertEqual(ossl["tag"], "openssl-3.3.2")
-        self.assertIn("text_marker", ossl)
         self.assertNotIn("maven", ossl)  # not in the runtime tree
+        # the phrases are checked where the texts are used (generate_notices.py), not here
+        self.assertNotIn("text_marker", bc)
+        self.assertNotIn("text_marker", ossl)
+
+    def test_bouncy_castle_version_change_is_reported(self):
+        changed = sl.tree_versions(TREE.replace("bcprov-jdk15to18:1.79", "bcprov-jdk15to18:1.80"))
+        problems = sl.check_sources(sl.parse_toml_versions(TOML), changed, sl.marker_labels(MARKERS))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("org.bouncycastle:bcprov-jdk15to18", problems[0])
 
     def test_toml_version_change_is_reported(self):
         problems = sl.check_sources(sl.parse_toml_versions(TOML.replace('fmt="11.0.2"', 'fmt="11.1.0"')),

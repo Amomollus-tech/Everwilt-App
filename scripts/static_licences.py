@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Collect the licence files of third-party C/C++ code linked into the APK's native libraries.
+"""Collect the licence files of third-party code in the APK's native libraries, and of the
+native components (Bouncy Castle, OpenSSL) whose libraries ship none.
 
 Standard library only. `--fetch` needs the network, so it runs in CI only.
 
@@ -92,16 +93,15 @@ SOURCES: list[dict] = [
      "repo": "google/glog", "tag": "v0.3.5", "files": ["COPYING"]},
     {"component": "gflags", "version": "2.2.0", "toml": "gflags",
      "repo": "gflags/gflags", "tag": "v2.2.0", "files": ["COPYING.txt"]},
-    # Bouncy Castle bcprov-jdk15to18 1.79 (org.bouncycastle:bcprov-jdk15to18:1.79 in the Gradle tree).
-    # Licence file at the release tag r1rv79 of bcgit/bc-java.
+    # Bouncy Castle (everwilt-argon2's bcprov-jdk15to18), licence file at the release tag (G68).
     {"component": "Bouncy Castle", "version": "1.79", "maven": "org.bouncycastle:bcprov-jdk15to18",
-     "repo": "bcgit/bc-java", "tag": "r1rv79", "files": ["LICENSE.md"],
-     "text_marker": "Copyright (c) 2000-2024 The Legion of the Bouncy Castle Inc."},
-    # OpenSSL 3.3.2. Not present in the releaseRuntimeClasspath tree (only compileOnly if used).
-    # Licence at tag openssl-3.3.2 of openssl/openssl. Version check proposed separately.
+     "repo": "bcgit/bc-java", "tag": "r1rv79", "files": ["LICENSE.md"]},
+    # OpenSSL's libcrypto.so, prebuilt from io.github.ronickg:openssl:3.3.2-1, which expo-sqlite
+    # takes as compileOnly, so it is not in the Gradle tree (G68). Its version is checked in
+    # generate_notices.py instead: the SO_COMPONENTS row must name it in expo-sqlite's build.gradle
+    # line (checked in CI) and match this text's version.
     {"component": "OpenSSL", "version": "3.3.2",
-     "repo": "openssl/openssl", "tag": "openssl-3.3.2", "files": ["LICENSE.txt"],
-     "text_marker": "Apache License Version 2.0, January 2004"},
+     "repo": "openssl/openssl", "tag": "openssl-3.3.2", "files": ["LICENSE.txt"]},
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
