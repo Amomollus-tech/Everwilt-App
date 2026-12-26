@@ -364,7 +364,7 @@ MAVEN_GROUP_LICENSES = {
     "com.facebook.yoga": "MIT",
     "com.google.code.findbugs": "Apache-2.0",
     "com.google.guava": "Apache-2.0",
-    "com.parse.bolts": "BSD (as the bolts-tasks 1.4.0 POM declares; variant not stated)",
+    "com.parse.bolts": "BSD-3-Clause, with Facebook's patent grant (Bolts-Android's LICENSE and PATENTS)",
     "com.squareup.okhttp3": "Apache-2.0",
     "com.squareup.okio": "Apache-2.0",
     "commons-codec": "Apache-2.0",

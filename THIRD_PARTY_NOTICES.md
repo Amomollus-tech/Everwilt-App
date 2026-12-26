@@ -64,7 +64,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 | Apache-2.0 | 84 |
 | MIT | 28 |
 | MIT (Expo) | 8 |
-| BSD (as the bolts-tasks 1.4.0 POM declares; variant not stated) | 1 |
+| BSD-3-Clause, with Facebook's patent grant (Bolts-Android's LICENSE and PATENTS) | 1 |
 | Bouncy Castle Licence (MIT-style) | 1 |
 
 ### Apache-2.0
@@ -196,7 +196,7 @@ Every native library of the release APK (`docs/notices/android-native-libs.txt`)
 - `host.exp.exponent:expo.modules.screencapture:8.0.10`
 - `host.exp.exponent:expo.modules.securestore:15.0.8`
 
-### BSD (as the bolts-tasks 1.4.0 POM declares; variant not stated)
+### BSD-3-Clause, with Facebook's patent grant (Bolts-Android's LICENSE and PATENTS)
 
 - `com.parse.bolts:bolts-tasks:1.4.0`
 
