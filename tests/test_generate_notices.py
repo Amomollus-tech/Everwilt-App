@@ -116,7 +116,7 @@ def library_texts(change: dict | None = None, drop: tuple = ()) -> str:
         if r["file"] != "static" or r["text"] in drop:
             continue
         version = {"bcgit/bc-java@r1rv79/LICENSE.md": "1.79", "facebook/fresco@v3.6.0/LICENSE": "3.6.0",
-                   "androidx/media@1.4.1/LICENSE": "1.4.1"}[r["text"]]
+                   "androidx/media@1.4.1/LICENSE": "1.4.1"}.get(r["text"]) or LIB_TEXT_VERSIONS[r["prefix"]]
         body = "Licence\n" + "\n".join(r["markers"]) + "\nend"
         if change and r["text"] in change:
             version, body = change[r["text"]]
@@ -841,6 +841,16 @@ class StaticComponents(unittest.TestCase):
         err = self.error(self.root(static_markers(), static_texts(), tree=moved))
         self.assertIn("no longer has com.facebook.fresco:fresco:3.6.0", err)
 
+    def test_texts_key_shared_only_with_the_same_text(self):
+        parsed = gn.parse_static_texts("# h\n===== a 1: x/y@c/L\nMIT\n===== b 2: x/y@c/L\nMIT\n===== c 2: x/y@c/L\nMIT\n")
+        self.assertEqual(parsed, {"x/y@c/L": ("1 2 2", "MIT")})
+        for v in ("1", "2"):
+            gn.check_text(parsed, "x/y@c/L", v, "MIT", "w")
+        with self.assertRaisesRegex(gn.NoticeError, "is for version 1 2 2, w has 3"):
+            gn.check_text(parsed, "x/y@c/L", "3", "MIT", "w")
+        with self.assertRaisesRegex(gn.NoticeError, "x/y@c/L is listed twice with different texts"):
+            gn.parse_static_texts("===== a 1: x/y@c/L\nMIT\n===== b 2: x/y@c/L\n(not fetched: HTTP 503)\n")
+
     def test_texts_body_keeps_lines_until_next_header(self):
         parsed = gn.parse_static_texts("# h\n===== a 1: x/y@1/L\none\n=====\ntwo\n===== b 2: x/z@2/L\nthree\n")
         self.assertEqual(parsed, {"x/y@1/L": ("1", "one\n=====\ntwo"), "x/z@2/L": ("2", "three")})
@@ -931,6 +941,16 @@ LIB_WITHOUT = ("androidx.core:core:1.13.1", "com.facebook.fresco:fresco:3.6.0",
                "com.facebook.react:react-android:0.81.5", "org.bouncycastle:bcprov-jdk15to18:1.79",
                "com.facebook.yoga:proguard-annotations:1.19.0")
 LIB_NO_ARCHIVE = ("org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20",)
+# The versions library_texts() gives the entries of the per-library rules (Hermes, the Expo modules).
+LIB_TEXT_VERSIONS = {"com.facebook.react:hermes-android:": "0.81.5",
+                     "host.exp.exponent:expo.modules.documentpicker:": "14.0.8",
+                     "host.exp.exponent:expo.modules.filesystem:": "19.0.24",
+                     "host.exp.exponent:expo.modules.font:": "14.0.12",
+                     "host.exp.exponent:expo.modules.keepawake:": "15.0.8",
+                     "host.exp.exponent:expo.modules.screencapture:": "8.0.10",
+                     "host.exp.exponent:expo.modules.securestore:": "15.0.8"}
+EXPO_SHARED = ("host.exp.exponent:expo.modules.documentpicker:14.0.8", "host.exp.exponent:expo.modules.keepawake:15.0.8",
+               "host.exp.exponent:expo.modules.securestore:15.0.8", "com.facebook.react:hermes-android:0.81.5")
 RN_LICENSE = ("===== react-native 0.81.5 (MIT): LICENSE\nMIT License\n\n"
               "Copyright (c) Meta Platforms, Inc. and affiliates.\n\nPermission is hereby granted\n")
 
@@ -1044,6 +1064,30 @@ class AndroidLibraryTexts(unittest.TestCase):
         err = self.error(self.root(licence_files(tree, without, no_archive=LIB_NO_ARCHIVE), tree=tree))
         self.assertIn("facebook/fresco@v3.6.0/LICENSE is for version 3.6.0, "
                       "com.facebook.fresco:fresco:3.7.0 in ANDROID_LIBRARY_TEXTS", err)
+
+    def test_expo_modules_sharing_a_commit_share_its_entry(self):
+        tree = LIB_TREE.replace("+--- androidx.core", "".join(f"+--- {c}\n" for c in EXPO_SHARED) + "+--- androidx.core")
+        files = licence_files(tree, (*LIB_WITHOUT, *EXPO_SHARED), no_archive=LIB_NO_ARCHIVE)
+        out = gn.render(self.root(files, tree=tree))
+        para = next(ln for ln in out.splitlines() if ln.startswith("The LICENSE and NOTICE files shipped"))
+        key = "expo/expo@172a69f5f70c1d0e043e1532f924de97210cabc3/LICENSE"
+        for c in EXPO_SHARED[:3]:
+            self.assertIn(f"(entry `{key}` in `docs/notices/static-licence-texts.txt`) for `{c}`", para)
+        self.assertIn("Hermes's `LICENSE` (entry `facebook/hermes@e0fc67142ec0763c6b6153ca2bf96df815539782/LICENSE` "
+                      "in `docs/notices/static-licence-texts.txt`) for `com.facebook.react:hermes-android:0.81.5`", para)
+        moved_tree = tree.replace("securestore:15.0.8", "securestore:15.0.9")
+        moved = licence_files(moved_tree, tuple(c.replace("securestore:15.0.8", "securestore:15.0.9")
+                                                for c in (*LIB_WITHOUT, *EXPO_SHARED)), no_archive=LIB_NO_ARCHIVE)
+        self.assertIn(f"{key} is for version 14.0.8 15.0.8 15.0.8, host.exp.exponent:expo.modules.securestore:15.0.9",
+                      self.error(self.root(moved, tree=moved_tree)))
+        hermes = tree.replace("hermes-android:0.81.5", "hermes-android:0.81.6")
+        hermes_files = licence_files(hermes, tuple(c.replace("hermes-android:0.81.5", "hermes-android:0.81.6")
+                                                   for c in (*LIB_WITHOUT, *EXPO_SHARED)), no_archive=LIB_NO_ARCHIVE)
+        self.assertIn("is for version 0.81.5, com.facebook.react:hermes-android:0.81.6",
+                      self.error(self.root(hermes_files, tree=hermes)))
+        not_fetched = library_texts().replace("===== Expo's `LICENSE` at expo-keep-awake's commit 15.0.8: " + key + "\n",
+                                              "===== x 15.0.8: " + key + "\n(not fetched: HTTP 503)\n")
+        self.assertIn("listed twice with different texts", self.error(self.root(files, tree=tree, texts=not_fetched)))
 
     def test_committed_tables_match_the_repo(self):
         android = gn.android_libraries(REPO)

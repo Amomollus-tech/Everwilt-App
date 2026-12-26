@@ -123,6 +123,26 @@ ANDROID_LIBRARY_TEXTS = [
     {"prefix": "com.facebook.react:react-android:", "file": "npm", "text": "react-native 0.81.5 (MIT): LICENSE",
      "same_version": True, "markers": ["MIT License", "Copyright (c) Meta Platforms, Inc. and affiliates."],
      "name": "React Native's `LICENSE`"},
+    # hermes-android is built from the Hermes commit React Native 0.81.5 names in sdks/.hermesversion;
+    # the text key holds the library's version (static_licences.py checks the commit against it).
+    {"prefix": "com.facebook.react:hermes-android:", "file": "static",
+     "text": "facebook/hermes@e0fc67142ec0763c6b6153ca2bf96df815539782/LICENSE",
+     "same_version": True, "markers": ["MIT License", "Copyright (c) Meta Platforms, Inc. and affiliates."],
+     "name": "Hermes's `LICENSE`"},
+    # The Expo modules' LICENSE at the expo/expo commit each npm package names (gitHead); modules
+    # built from one commit share the entry, which then lists each module's version.
+    *[{"prefix": f"host.exp.exponent:expo.modules.{module}:", "file": "static",
+       "text": f"expo/expo@{head}/LICENSE", "same_version": True,
+       "markers": ["The MIT License (MIT)", "Copyright (c) 2015-present 650 Industries, Inc. (aka Expo)"],
+       "name": f"Expo's `LICENSE` at expo-{package}'s commit"}
+      for module, package, head in [
+          ("documentpicker", "document-picker", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+          ("filesystem", "file-system", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
+          ("font", "font", "45c60e10956764bbac6c62454890eeb25c74bbd6"),
+          ("keepawake", "keep-awake", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+          ("screencapture", "screen-capture", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
+          ("securestore", "secure-store", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+      ]],
     # The whole Apache License 2.0, as AndroidX Media3 ships it; the licence text is the same for
     # every project under it. Whether a project also has a NOTICE file to pass on is not checked here.
     {"license": "Apache-2.0", "file": "static", "text": "androidx/media@1.4.1/LICENSE", "same_version": False,
@@ -136,11 +156,10 @@ ANDROID_LIBRARY_TEXTS = [
 # committed tree.)
 ANDROID_TEXTS_PENDING = [
     "com.facebook.infer.annotation:infer-annotation:",
-    "com.facebook.react:hermes-android:",
     "com.facebook.yoga:proguard-annotations:",
     "com.parse.bolts:bolts-tasks:",
     "expo.modules.asset:",
-    "host.exp.exponent:",
+    "host.exp.exponent:expo.modules.crypto:",
 ]
 
 # Native libraries in the APK that come from a component no other table lists. Recorded by hand
@@ -634,7 +653,7 @@ def android_library_texts(root: Path, android: list[dict]) -> tuple[list[tuple[d
                 check_text(texts, r["text"], coord.rsplit(":", 1)[1], r["markers"][0], f"{coord} in {what}", name)
         for marker in r["markers"]:
             found = texts.get(r["text"])
-            check_text(texts, r["text"], found[0] if found else "", marker, what, name)
+            check_text(texts, r["text"], found[0].split(" ")[0] if found else "", marker, what, name)
         out.append((r, coords))
     only_embedded = sorted(c for c in need if c in with_entries)
     return out, pending, only_embedded
@@ -763,16 +782,22 @@ STATIC_HEADER = re.compile(r"^===== (?P<comp>.+?) (?P<version>\S+): (?P<key>[\w.
 
 
 def parse_static_texts(text: str, name: Path = STATIC_TEXTS) -> dict[str, tuple[str, str]]:
-    """"<repo>@<tag>/<path>" -> (version, text), from a STATIC_TEXTS (or INSTALLED_TEXTS) file."""
+    """"<repo>@<tag>/<path>" -> (version, text), from a STATIC_TEXTS (or INSTALLED_TEXTS) file.
+    Components built from one commit (the Expo modules) name the same file: a key may repeat
+    with the same text, and its version is then their versions joined by spaces, in order."""
     out: dict[str, tuple[str, str]] = {}
     key, version, body = None, "", []
     for ln in text.splitlines() + ["===== end 0: end/end@end"]:
         m = STATIC_HEADER.match(ln)
         if m:
             if key is not None:
+                got = "\n".join(body)
                 if key in out:
-                    raise NoticeError(f"{name}: {key} is listed twice")
-                out[key] = (version, "\n".join(body))
+                    if out[key][1] != got:
+                        raise NoticeError(f"{name}: {key} is listed twice with different texts")
+                    out[key] = (f"{out[key][0]} {version}", got)
+                else:
+                    out[key] = (version, got)
             key, version, body = m["key"], m["version"], []
         elif key is not None:
             body.append(ln)
@@ -795,11 +820,12 @@ def installed_texts(root: Path) -> dict[str, tuple[str, str]]:
 
 def check_text(texts: dict[str, tuple[str, str]], key: str, version: str, marker: str, what: str,
                name: Path = STATIC_TEXTS) -> None:
-    """The fetched entry `key` of the texts file `name` is at `version` and contains `marker`."""
+    """The fetched entry `key` of the texts file `name` is at `version` (one of its versions, for a
+    file several components share) and contains `marker`."""
     found = texts.get(key)
     if found is None or found[1].startswith("(not fetched"):
         raise NoticeError(f"{name} has no text for {key}; recheck {what}")
-    if found[0] != version:
+    if version not in found[0].split(" "):
         raise NoticeError(f"{name}: {key} is for version {found[0]}, {what} has {version}")
     if marker not in found[1]:
         raise NoticeError(f"{key} no longer says {marker!r}; recheck its licence")
