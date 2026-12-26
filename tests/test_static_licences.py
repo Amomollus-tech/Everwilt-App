@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import json
 import tarfile
 import tempfile
 import unittest
@@ -32,6 +33,15 @@ TREE = """releaseRuntimeClasspath - Resolved configuration for runtime for varia
 |    \\--- com.facebook.fresco:fbcore:3.6.0
 +--- org.bouncycastle:bcprov-jdk15to18:1.79
 +--- androidx.media3:media3-exoplayer:1.4.1
++--- expo.modules.asset:expo.modules.asset:12.0.14
++--- host.exp.exponent:expo.modules.crypto:15.0.9
++--- host.exp.exponent:expo.modules.documentpicker:14.0.8
++--- host.exp.exponent:expo.modules.filesystem:19.0.24
++--- host.exp.exponent:expo.modules.font:14.0.12
++--- host.exp.exponent:expo.modules.keepawake:15.0.8
++--- host.exp.exponent:expo.modules.screencapture:8.0.10
++--- host.exp.exponent:expo.modules.securestore:15.0.8
++--- com.facebook.react:hermes-android -> 0.81.5
 \\--- com.example:other:1.0
 """
 MARKERS = """# header
@@ -282,6 +292,115 @@ class Fetch(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(sl.main(["--fetch"]), 2)
             self.assertEqual(sl.main(["--out", "x.txt"]), 2)
+
+
+def stub_node_modules(root: Path, sources=None) -> Path:
+    """A node_modules folder holding exactly what SOURCES' `installed` entries record."""
+    for src in sl.SOURCES if sources is None else sources:
+        for e in src.get("installed", []):
+            f = root / e["file"]
+            f.parent.mkdir(parents=True, exist_ok=True)
+            if "text" in e:
+                f.write_text(e["text"] + "\n")
+            else:
+                f.write_text(json.dumps({"license": "MIT", **e["json"]}))
+    return root
+
+
+class Installed(unittest.TestCase):
+    def src(self, name):
+        return next(s for s in sl.SOURCES if s["component"] == name)
+
+    def test_hermes_and_expo_sources(self):
+        h = self.src("Hermes")
+        self.assertEqual((h["maven"], h["version"], h["repo"]), ("com.facebook.react:hermes-android", "0.81.5", "facebook/hermes"))
+        self.assertTrue(any(e.get("text", "").endswith("-" + h["tag"]) for e in h["installed"]))
+        expo = [s for s in sl.SOURCES if s["component"].startswith("Expo ")]
+        self.assertEqual(len(expo), 8)
+        for s in expo:
+            self.assertEqual((s["repo"], s["files"]), ("expo/expo", ["LICENSE"]))
+            (e,) = s["installed"]
+            self.assertEqual(e["json"]["gitHead"], s["tag"])
+            self.assertEqual(e["json"]["version"], s["version"])
+            self.assertEqual("Expo " + e["json"]["name"], s["component"])
+
+    def test_installed_tree_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nm = stub_node_modules(Path(tmp))
+            self.assertEqual(sl.check_sources(sl.parse_toml_versions(TOML), tree(), sl.marker_labels(MARKERS), nm), [])
+
+    def test_hermes_version_file_change_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nm = stub_node_modules(Path(tmp))
+            (nm / "react-native/sdks/.hermesversion").write_text("hermes-2025-09-01-RNv0.82.0-abc\n")
+            problems = sl.check_sources(None, tree(), None, nm)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("Hermes: react-native/sdks/.hermesversion", problems[0])
+
+    def test_react_native_version_change_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nm = stub_node_modules(Path(tmp))
+            (nm / "react-native/package.json").write_text('{"version": "0.82.0"}')
+            problems = sl.check_sources(None, tree(), None, nm)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("react-native/package.json version is '0.82.0'", problems[0])
+
+    def test_expo_commit_change_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nm = stub_node_modules(Path(tmp))
+            f = nm / "expo/node_modules/expo-keep-awake/package.json"
+            f.write_text(f.read_text().replace("172a69f5", "00000000"))
+            problems = sl.check_sources(None, tree(), None, nm)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn("Expo expo-keep-awake", problems[0])
+            self.assertIn("gitHead", problems[0])
+
+    def test_missing_or_unreadable_package_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nm = stub_node_modules(Path(tmp))
+            (nm / "expo-font/package.json").unlink()
+            (nm / "expo-crypto/package.json").write_text("not json")
+            problems = sl.check_sources(None, tree(), None, nm)
+            self.assertIn("Expo expo-font: expo-font/package.json is not installed", problems)
+            self.assertIn("Expo expo-crypto: expo-crypto/package.json is not JSON", problems)
+            self.assertEqual(len(problems), 2, problems)
+
+    def test_expo_and_hermes_maven_versions_are_checked(self):
+        changed = sl.tree_versions(TREE.replace("expo.modules.font:14.0.12", "expo.modules.font:14.0.13")
+                                   .replace("hermes-android -> 0.81.5", "hermes-android -> 0.81.6"))
+        problems = sl.check_sources(None, changed, None)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(any("host.exp.exponent:expo.modules.font" in p for p in problems))
+        self.assertTrue(any("com.facebook.react:hermes-android" in p for p in problems))
+
+    def test_tag_must_be_one_of_the_installed_values(self):
+        s = dict(self.src("Expo expo-font"), tag="45c60e10956764bbac6c62454890eeb25c74bbd7")
+        self.assertEqual(sl.installed_problems(s, None),
+                         ["Expo expo-font: tag '45c60e10956764bbac6c62454890eeb25c74bbd7' is in none of its installed values"])
+        bad = dict(self.src("Hermes"), installed=[{"file": "../x", "text": "e0fc67142ec0763c6b6153ca2bf96df815539782"}])
+        self.assertEqual(sl.installed_problems(bad, None), ["Hermes: bad installed entry '../x'"])
+        tag = self.src("Hermes")["tag"]
+        for e in ({"file": "x", "text": tag, "json": {"v": tag}}, {"file": "x"}):
+            neither = dict(self.src("Hermes"), installed=[e, {"file": "y", "text": tag}])
+            self.assertEqual(sl.installed_problems(neither, None), ["Hermes: bad installed entry 'x'"])
+
+    def test_main_node_modules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tr = Path(tmp) / "tree.txt"
+            tr.write_text(TREE)
+            nm = stub_node_modules(Path(tmp) / "nm")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(sl.main(["--tree", str(tr), "--node-modules", str(nm)]), 0)
+            self.assertNotIn("installed packages not checked", out.getvalue())
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(sl.main(["--tree", str(tr), "--node-modules", str(Path(tmp) / "none")]), 2)
+                (nm / "expo-secure-store/package.json").unlink()
+                self.assertEqual(sl.main(["--tree", str(tr), "--node-modules", str(nm)]), 1)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(sl.main(["--tree", str(tr)]), 0)
+            self.assertIn("installed packages not checked", out.getvalue())
 
 
 if __name__ == "__main__":

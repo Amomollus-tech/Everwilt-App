@@ -4,11 +4,12 @@ native components (Bouncy Castle, OpenSSL) whose libraries ship none.
 
 Standard library only. `--fetch` needs the network, so it runs in CI only.
 
-  python3 scripts/static_licences.py [--toml FILE] [--markers FILE]
+  python3 scripts/static_licences.py [--toml FILE] [--markers FILE] [--node-modules DIR]
         check SOURCES against the build: each version against React Native's
         gradle/libs.versions.toml (when given), the Gradle tree committed in
-        docs/notices/android-runtime-classpath.txt, and the APK's markers file
-        (scripts/so_markers.py output, when given). A mismatch is an error.
+        docs/notices/android-runtime-classpath.txt, the APK's markers file
+        (scripts/so_markers.py output, when given) and the installed npm packages
+        (`installed`, when DIR is given). A mismatch is an error.
   python3 scripts/static_licences.py ... --fetch --out FILE
         also download every listed licence file at the recorded tag from
         raw.githubusercontent.com (or, for a component with an `archive`, from that
@@ -37,6 +38,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import json
 import re
 import tarfile
 import sys
@@ -58,6 +60,10 @@ TREE = ROOT / "docs" / "notices" / "android-runtime-classpath.txt"
 #   archive: for code not on GitHub, the release archive the vendoring build downloads ("urls",
 #            tried in order) and its "sha256"; "files" are then paths inside that .tar.gz, and
 #            "repo"/"tag" only name the entry ("<repo>@<tag>/<path>")
+#   installed: files under node_modules (checked with --node-modules) that tie the tag to the
+#            installed packages: {"file": path, "json": {field: value}} for a package.json, or
+#            {"file": path, "text": value} for a file holding one value. The tag must occur in one
+#            of the recorded values, so the commit fetched is the one the installed package names.
 SOURCES: list[dict] = [
     {"component": "libjpeg-turbo", "version": "2.1.5.1", "marker": "libjpeg-turbo",
      "repo": "libjpeg-turbo/libjpeg-turbo", "tag": "2.1.5.1", "files": ["LICENSE.md", "README.ijg"]},
@@ -105,6 +111,38 @@ SOURCES: list[dict] = [
     # AndroidX Media3 (everwilt-seed's media3-exoplayer), licence file at the matching tag (G70).
     {"component": "AndroidX Media3", "version": "1.4.1", "maven": "androidx.media3:media3-exoplayer",
      "repo": "androidx/media", "tag": "1.4.1", "files": ["LICENSE"]},
+    # hermes-android 0.81.5 is built from the Hermes commit the installed React Native 0.81.5 names
+    # in sdks/.hermesversion (CI run 51970249462: "hermes-2025-07-07-RNv0.81.0-e0fc6714..."). The
+    # commit is fetched rather than the tag of that name, which the run did not probe.
+    {"component": "Hermes", "version": "0.81.5", "maven": "com.facebook.react:hermes-android",
+     "repo": "facebook/hermes", "tag": "e0fc67142ec0763c6b6153ca2bf96df815539782", "files": ["LICENSE"],
+     "installed": [{"file": "react-native/package.json", "json": {"version": "0.81.5"}},
+                   {"file": "react-native/sdks/.hermesversion",
+                    "text": "hermes-2025-07-07-RNv0.81.0-e0fc67142ec0763c6b6153ca2bf96df815539782"}]},
+    # The Expo modules' npm packages ship no licence file; each names its expo/expo commit
+    # (package.json gitHead), whose root has LICENSE (CI run 51970249462).
+    *[{"component": f"Expo {pkg}", "version": version, "maven": maven,
+       "repo": "expo/expo", "tag": head, "files": ["LICENSE"],
+       "installed": [{"file": f"{folder}/package.json",
+                      "json": {"name": pkg, "version": version, "gitHead": head}}]}
+      for pkg, folder, maven, version, head in [
+          ("expo-asset", "expo/node_modules/expo-asset", "expo.modules.asset:expo.modules.asset",
+           "12.0.14", "12d6ea8d413e5bc80e8808cca52f47b146d44a90"),
+          ("expo-crypto", "expo-crypto", "host.exp.exponent:expo.modules.crypto",
+           "15.0.9", "dd4e87727c4ef32ac5d8a7b5a42fd80da254140f"),
+          ("expo-document-picker", "expo-document-picker", "host.exp.exponent:expo.modules.documentpicker",
+           "14.0.8", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+          ("expo-file-system", "expo-file-system", "host.exp.exponent:expo.modules.filesystem",
+           "19.0.24", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
+          ("expo-font", "expo-font", "host.exp.exponent:expo.modules.font",
+           "14.0.12", "45c60e10956764bbac6c62454890eeb25c74bbd6"),
+          ("expo-keep-awake", "expo/node_modules/expo-keep-awake", "host.exp.exponent:expo.modules.keepawake",
+           "15.0.8", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+          ("expo-screen-capture", "expo-screen-capture", "host.exp.exponent:expo.modules.screencapture",
+           "8.0.10", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
+          ("expo-secure-store", "expo-secure-store", "host.exp.exponent:expo.modules.securestore",
+           "15.0.8", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+      ]],
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -142,11 +180,47 @@ def marker_labels(text: str) -> set[str]:
     return found
 
 
+def installed_problems(s: dict, node_modules: Path | None) -> list[str]:
+    """How a source's `installed` entries disagree with themselves or (when given) with node_modules."""
+    problems = []
+    entries = s.get("installed", [])
+    values = [v for e in entries for v in ([e["text"]] if "text" in e else e.get("json", {}).values())]
+    if entries and not any(s["tag"] in v for v in values):
+        problems.append(f"{s['component']}: tag {s['tag']!r} is in none of its installed values")
+    for e in entries:
+        f = e["file"]
+        if not SAFE.match(f) or ".." in f or ("text" in e) == ("json" in e):
+            problems.append(f"{s['component']}: bad installed entry {f!r}")
+            continue
+        if node_modules is None:
+            continue
+        try:
+            data = (node_modules / f).read_text(encoding="utf-8")
+        except OSError:
+            problems.append(f"{s['component']}: {f} is not installed")
+            continue
+        if "text" in e:
+            if data.strip() != e["text"]:
+                problems.append(f"{s['component']}: {f} is {data.strip()!r}, SOURCES has {e['text']!r}")
+            continue
+        try:
+            got = json.loads(data)
+        except ValueError:
+            problems.append(f"{s['component']}: {f} is not JSON")
+            continue
+        for key, want in e["json"].items():
+            have = got.get(key) if isinstance(got, dict) else None
+            if have != want:
+                problems.append(f"{s['component']}: {f} {key} is {have!r}, SOURCES has {want!r}")
+    return problems
+
+
 def check_sources(toml: dict[str, str] | None, tree: dict[str, set[str]],
-                  markers: set[str] | None) -> list[str]:
+                  markers: set[str] | None, node_modules: Path | None = None) -> list[str]:
     """Every way SOURCES disagrees with the build; empty when it matches."""
     problems = []
     for s in SOURCES:
+        problems += installed_problems(s, node_modules)
         for key in ("repo", "tag", *s["files"]):
             value = s.get(key, key)
             if not SAFE.match(value) or ".." in value:
@@ -260,6 +334,7 @@ def main(argv: list[str] | None = None, fetch: Fetcher = http_fetch) -> int:
     ap.add_argument("--toml", type=Path)
     ap.add_argument("--markers", type=Path)
     ap.add_argument("--tree", type=Path, default=TREE)
+    ap.add_argument("--node-modules", type=Path)
     ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args(argv)
@@ -273,14 +348,18 @@ def main(argv: list[str] | None = None, fetch: Fetcher = http_fetch) -> int:
     except (OSError, NoticeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    problems = check_sources(toml, tree, markers)
+    if args.node_modules is not None and not args.node_modules.is_dir():
+        print(f"error: {args.node_modules} is not a folder", file=sys.stderr)
+        return 2
+    problems = check_sources(toml, tree, markers, args.node_modules)
     for p in problems:
         print(f"error: {p}", file=sys.stderr)
     if problems:
         return 1
     print(f"SOURCES match the build ({len(SOURCES)} components"
           f"{'' if toml is not None else '; libs.versions.toml not checked'}"
-          f"{'' if markers is not None else '; markers not checked'})")
+          f"{'' if markers is not None else '; markers not checked'}"
+          f"{'' if args.node_modules is not None else '; installed packages not checked'})")
     if args.fetch:
         text, missing = collect(fetch)
         args.out.write_text(text, encoding="utf-8")

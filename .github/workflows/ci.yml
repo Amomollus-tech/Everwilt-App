@@ -262,7 +262,7 @@ jobs:
           python3 scripts/so_markers.py --apk "$apk" --out android-so-markers.txt && cat android-so-markers.txt \
             || echo "::warning::so_markers.py failed"
           python3 scripts/static_licences.py --toml node_modules/react-native/gradle/libs.versions.toml \
-            --markers android-so-markers.txt --fetch --out static-licence-texts.txt \
+            --markers android-so-markers.txt --node-modules node_modules --fetch --out static-licence-texts.txt \
             || echo "::warning::static_licences.py failed: SOURCES no longer match the build"
           if test -f static-licence-texts.txt; then grep -nE '^(=====|\(not fetched)' static-licence-texts.txt; fi
           # The SQLCipher source expo-sqlite vendors and builds: files, versions, licence lines (log only).
