@@ -31,6 +31,7 @@ TREE = """releaseRuntimeClasspath - Resolved configuration for runtime for varia
 +--- com.facebook.fresco:fresco:3.6.0
 |    \\--- com.facebook.fresco:fbcore:3.6.0
 +--- org.bouncycastle:bcprov-jdk15to18:1.79
++--- androidx.media3:media3-exoplayer:1.4.1
 \\--- com.example:other:1.0
 """
 MARKERS = """# header
@@ -79,6 +80,12 @@ class Versions(unittest.TestCase):
         problems = sl.check_sources(sl.parse_toml_versions(TOML), changed, sl.marker_labels(MARKERS))
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("org.bouncycastle:bcprov-jdk15to18", problems[0])
+
+    def test_media3_version_change_is_reported(self):
+        changed = sl.tree_versions(TREE.replace("media3-exoplayer:1.4.1", "media3-exoplayer:1.5.0"))
+        problems = sl.check_sources(sl.parse_toml_versions(TOML), changed, sl.marker_labels(MARKERS))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("androidx.media3:media3-exoplayer", problems[0])
 
     def test_toml_version_change_is_reported(self):
         problems = sl.check_sources(sl.parse_toml_versions(TOML.replace('fmt="11.0.2"', 'fmt="11.1.0"')),

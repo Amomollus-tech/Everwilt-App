@@ -102,6 +102,9 @@ SOURCES: list[dict] = [
     # line (checked in CI) and match this text's version.
     {"component": "OpenSSL", "version": "3.3.2",
      "repo": "openssl/openssl", "tag": "openssl-3.3.2", "files": ["LICENSE.txt"]},
+    # AndroidX Media3 (everwilt-seed's media3-exoplayer), licence file at the matching tag (G70).
+    {"component": "AndroidX Media3", "version": "1.4.1", "maven": "androidx.media3:media3-exoplayer",
+     "repo": "androidx/media", "tag": "1.4.1", "files": ["LICENSE"]},
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
