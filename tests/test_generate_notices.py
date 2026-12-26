@@ -117,10 +117,14 @@ def library_texts(change: dict | None = None, drop: tuple = ()) -> str:
             continue
         version = {"bcgit/bc-java@r1rv79/LICENSE.md": "1.79", "facebook/fresco@v3.6.0/LICENSE": "3.6.0",
                    "androidx/media@1.4.1/LICENSE": "1.4.1"}.get(r["text"]) or LIB_TEXT_VERSIONS[r["prefix"]]
-        body = "Licence\n" + "\n".join(r["markers"]) + "\nend"
-        if change and r["text"] in change:
-            version, body = change[r["text"]]
-        out += [f"===== {r['name']} {version}: {r['text']}", body]
+        for part in [r, *r.get("also", [])]:
+            if part["text"] in drop:
+                continue
+            body = "Licence\n" + "\n".join(part["markers"]) + "\nend"
+            v = version
+            if change and part["text"] in change:
+                v, body = change[part["text"]]
+            out += [f"===== {r['name']} {v}: {part['text']}", body]
     return "\n".join(out) + "\n"
 
 
@@ -943,6 +947,11 @@ LIB_WITHOUT = ("androidx.core:core:1.13.1", "com.facebook.fresco:fresco:3.6.0",
 LIB_NO_ARCHIVE = ("org.jetbrains.kotlin:kotlin-stdlib-common:2.1.20",)
 # The versions library_texts() gives the entries of the per-library rules (Hermes, the Expo modules).
 LIB_TEXT_VERSIONS = {"com.facebook.react:hermes-android:": "0.81.5",
+                     "expo.modules.asset:expo.modules.asset:": "12.0.14",
+                     "host.exp.exponent:expo.modules.crypto:": "15.0.9",
+                     "com.facebook.yoga:proguard-annotations:": "1.19.0",
+                     "com.facebook.infer.annotation:infer-annotation:": "0.18.0",
+                     "com.parse.bolts:bolts-tasks:": "1.4.0",
                      "host.exp.exponent:expo.modules.documentpicker:": "14.0.8",
                      "host.exp.exponent:expo.modules.filesystem:": "19.0.24",
                      "host.exp.exponent:expo.modules.font:": "14.0.12",
@@ -992,8 +1001,43 @@ class AndroidLibraryTexts(unittest.TestCase):
         # kotlin-stdlib-common has no archive; documentfile has a file of its own
         self.assertIn("the Apache License 2.0 (entry `androidx/media@1.4.1/LICENSE` in "
                       "`docs/notices/static-licence-texts.txt`) for the 2 Apache-2.0 libraries", para)
-        self.assertIn("Not included yet: the texts of `com.facebook.yoga:proguard-annotations:1.19.0`.", para)
+        self.assertIn("Yoga's `LICENSE` (entry `facebook/yoga@v1.19.0/LICENSE` in "
+                      "`docs/notices/static-licence-texts.txt`) for `com.facebook.yoga:proguard-annotations:1.19.0`", para)
+        self.assertNotIn("Not included yet", para)
         self.assertIn("NOTICE files to pass on is not checked yet", para)
+
+    def test_pending_library_listed(self):
+        tree = LIB_TREE.replace("+--- androidx.core", "+--- com.example.wait:lib:1.0.0\n+--- androidx.core")
+        files = licence_files(tree, (*LIB_WITHOUT, "com.example.wait:lib:1.0.0"), no_archive=LIB_NO_ARCHIVE)
+        with mock.patch.object(gn, "ANDROID_TEXTS_PENDING", ["com.example.wait:"]), \
+                mock.patch.dict(gn.MAVEN_GROUP_LICENSES, {"com.example.wait": "MIT"}):
+            out = gn.render(self.root(files, tree=tree))
+        para = next(ln for ln in out.splitlines() if ln.startswith("The LICENSE and NOTICE files shipped"))
+        self.assertIn("7 libraries ship no licence file of their own", para)
+        self.assertIn("Not included yet: the texts of `com.example.wait:lib:1.0.0`.", para)
+
+    def test_a_rule_with_further_files(self):
+        tree = LIB_TREE.replace("+--- androidx.core", "+--- com.parse.bolts:bolts-tasks:1.4.0\n+--- androidx.core")
+        files = licence_files(tree, (*LIB_WITHOUT, "com.parse.bolts:bolts-tasks:1.4.0"), no_archive=LIB_NO_ARCHIVE)
+        out = gn.render(self.root(files, tree=tree))
+        para = next(ln for ln in out.splitlines() if ln.startswith("The LICENSE and NOTICE files shipped"))
+        self.assertIn("Bolts-Android's `LICENSE` and `PATENTS` (entries `BoltsFramework/Bolts-Android@1.4.0/LICENSE` "
+                      "and `BoltsFramework/Bolts-Android@1.4.0/PATENTS` in `docs/notices/static-licence-texts.txt`) "
+                      "for `com.parse.bolts:bolts-tasks:1.4.0`", para)
+        patents = "BoltsFramework/Bolts-Android@1.4.0/PATENTS"
+        cases = {
+            "PATENTS missing": (library_texts(drop=(patents,)), f"has no text for {patents}"),
+            "PATENTS not fetched": (library_texts({patents: ("1.4.0", "(not fetched: HTTP 503)")}),
+                                    f"has no text for {patents}"),
+            "PATENTS at another version": (library_texts({patents: ("1.3.0", "Additional Grant of Patent Rights "
+                                                         "Version 2\nthe Bolts software distributed by Facebook")}),
+                                           f"{patents} is for version 1.3.0, com.parse.bolts:bolts-tasks:1.4.0"),
+            "PATENTS grant gone": (library_texts({patents: ("1.4.0", "Additional Grant of Patent Rights Version 2")}),
+                                   "no longer says 'the Bolts software distributed by Facebook'"),
+        }
+        for name, (texts, msg) in cases.items():
+            with self.subTest(name):
+                self.assertIn(msg, self.error(self.root(files, tree=tree, texts=texts)))
 
     def test_no_libraries_without_files_no_sentence(self):
         out = gn.render(self.root(android_texts=licence_files(LIB_TREE)))

@@ -112,7 +112,8 @@ EMBEDDED_COMPONENTS = [
 # (`prefix`); the first matching rule wins, prefixes before licences. `file` is "static"
 # (STATIC_TEXTS, keyed "<repo>@<tag>/<path>") or "npm" (NPM_TEXTS, keyed by the entry's heading
 # after "===== "). The text must be there, fetched, containing every `markers` phrase, and with
-# `same_version` at the library's own version.
+# `same_version` at the library's own version. `also` lists further files of the same file kind
+# that go with the text (each {"text", "markers"}), checked the same way.
 ANDROID_LIBRARY_TEXTS = [
     {"prefix": "org.bouncycastle:", "file": "static", "text": "bcgit/bc-java@r1rv79/LICENSE.md",
      "same_version": True, "markers": ["Copyright (c) 2000-2024 The Legion of the Bouncy Castle Inc."],
@@ -131,18 +132,35 @@ ANDROID_LIBRARY_TEXTS = [
      "name": "Hermes's `LICENSE`"},
     # The Expo modules' LICENSE at the expo/expo commit each npm package names (gitHead); modules
     # built from one commit share the entry, which then lists each module's version.
-    *[{"prefix": f"host.exp.exponent:expo.modules.{module}:", "file": "static",
+    *[{"prefix": f"{maven}:", "file": "static",
        "text": f"expo/expo@{head}/LICENSE", "same_version": True,
        "markers": ["The MIT License (MIT)", "Copyright (c) 2015-present 650 Industries, Inc. (aka Expo)"],
        "name": f"Expo's `LICENSE` at expo-{package}'s commit"}
-      for module, package, head in [
-          ("documentpicker", "document-picker", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
-          ("filesystem", "file-system", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
-          ("font", "font", "45c60e10956764bbac6c62454890eeb25c74bbd6"),
-          ("keepawake", "keep-awake", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
-          ("screencapture", "screen-capture", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
-          ("securestore", "secure-store", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+      for maven, package, head in [
+          ("expo.modules.asset:expo.modules.asset", "asset", "12d6ea8d413e5bc80e8808cca52f47b146d44a90"),
+          ("host.exp.exponent:expo.modules.crypto", "crypto", "dd4e87727c4ef32ac5d8a7b5a42fd80da254140f"),
+          ("host.exp.exponent:expo.modules.documentpicker", "document-picker", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+          ("host.exp.exponent:expo.modules.filesystem", "file-system", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
+          ("host.exp.exponent:expo.modules.font", "font", "45c60e10956764bbac6c62454890eeb25c74bbd6"),
+          ("host.exp.exponent:expo.modules.keepawake", "keep-awake", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
+          ("host.exp.exponent:expo.modules.screencapture", "screen-capture", "5b42e3d21e0ac5e086752361ca8a5cb4de53bec1"),
+          ("host.exp.exponent:expo.modules.securestore", "secure-store", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
       ]],
+    # Yoga, Infer and Bolts-Android: the licence files at the tags G80 named (static_licences.py
+    # SOURCES), first fetched by CI run 51991861001. Bolts-Android's PATENTS grant goes with its LICENSE.
+    {"prefix": "com.facebook.yoga:proguard-annotations:", "file": "static", "text": "facebook/yoga@v1.19.0/LICENSE",
+     "same_version": True, "markers": ["MIT License", "Copyright (c) Facebook, Inc. and its affiliates."],
+     "name": "Yoga's `LICENSE`"},
+    {"prefix": "com.facebook.infer.annotation:infer-annotation:", "file": "static",
+     "text": "facebook/infer@infer-annotation-0.18.0/LICENSE", "same_version": True,
+     "markers": ["MIT License", "Copyright (c) Facebook, Inc. and its affiliates."], "name": "Infer's `LICENSE`"},
+    {"prefix": "com.parse.bolts:bolts-tasks:", "file": "static", "text": "BoltsFramework/Bolts-Android@1.4.0/LICENSE",
+     "same_version": True,
+     "markers": ["BSD License", "Copyright (c) 2013-present, Facebook, Inc. All rights reserved.",
+                 "Neither the name Facebook nor the names of its contributors"],
+     "also": [{"text": "BoltsFramework/Bolts-Android@1.4.0/PATENTS",
+               "markers": ["Additional Grant of Patent Rights Version 2", "the Bolts software distributed by Facebook"]}],
+     "name": "Bolts-Android's `LICENSE` and `PATENTS`"},
     # The whole Apache License 2.0, as AndroidX Media3 ships it; the licence text is the same for
     # every project under it. Whether a project also has a NOTICE file to pass on is not checked here.
     {"license": "Apache-2.0", "file": "static", "text": "androidx/media@1.4.1/LICENSE", "same_version": False,
@@ -154,13 +172,7 @@ ANDROID_LIBRARY_TEXTS = [
 # committed yet. A library no rule covers and not listed here is an error, as is a library listed
 # here that a rule covers. (A test checks that each prefix still matches a library of the
 # committed tree.)
-ANDROID_TEXTS_PENDING = [
-    "com.facebook.infer.annotation:infer-annotation:",
-    "com.facebook.yoga:proguard-annotations:",
-    "com.parse.bolts:bolts-tasks:",
-    "expo.modules.asset:",
-    "host.exp.exponent:expo.modules.crypto:",
-]
+ANDROID_TEXTS_PENDING: list[str] = []
 
 # Native libraries in the APK that come from a component no other table lists. Recorded by hand
 # from the APK's native libraries (ANDROID_SO, copied from CI): a row is listed while its `so` is
@@ -648,12 +660,14 @@ def android_library_texts(root: Path, android: list[dict]) -> tuple[list[tuple[d
             loaded[r["file"]] = parse_static_texts(raw) if r["file"] == "static" else parse_npm_texts(raw)
         texts = loaded[r["file"]]
         what = f"ANDROID_LIBRARY_TEXTS ({r['name']})"
-        if r["same_version"]:
-            for coord in coords:
-                check_text(texts, r["text"], coord.rsplit(":", 1)[1], r["markers"][0], f"{coord} in {what}", name)
-        for marker in r["markers"]:
-            found = texts.get(r["text"])
-            check_text(texts, r["text"], found[0].split(" ")[0] if found else "", marker, what, name)
+        for part in [r, *r.get("also", [])]:
+            if r["same_version"]:
+                for coord in coords:
+                    check_text(texts, part["text"], coord.rsplit(":", 1)[1], part["markers"][0],
+                               f"{coord} in {what}", name)
+            for marker in part["markers"]:
+                found = texts.get(part["text"])
+                check_text(texts, part["text"], found[0].split(" ")[0] if found else "", marker, what, name)
         out.append((r, coords))
     only_embedded = sorted(c for c in need if c in with_entries)
     return out, pending, only_embedded
@@ -1028,7 +1042,8 @@ def render(root: Path) -> str:
     embedded = embedded_components(root, android)
     lib_texts, lib_pending, lib_embedded = android_library_texts(root, android)
     n_without = sum(len(c) for _, c in lib_texts) + len(lib_pending)
-    tied = [f"{r['name']} (entry `{r['text']}`"
+    tied = [f"{r['name']} (entr{'ies' if r.get('also') else 'y'} "
+            f"{and_list([f'`{k}`' for k in [r['text'], *(a['text'] for a in r.get('also', []))]])}"
             f"{' in `' + (STATIC_TEXTS if r['file'] == 'static' else NPM_TEXTS).as_posix() + '`'}) for "
             + (f"the {len(c)} {r['license']} libraries" if "license" in r else
                f"`{c[0]}`" if len(c) == 1 else f"the {len(c)} `{r['prefix'].rstrip(':')}` libraries")
