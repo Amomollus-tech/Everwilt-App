@@ -42,6 +42,9 @@ TREE = """releaseRuntimeClasspath - Resolved configuration for runtime for varia
 +--- host.exp.exponent:expo.modules.screencapture:8.0.10
 +--- host.exp.exponent:expo.modules.securestore:15.0.8
 +--- com.facebook.react:hermes-android -> 0.81.5
++--- com.facebook.yoga:proguard-annotations:1.19.0
++--- com.facebook.infer.annotation:infer-annotation:0.18.0
++--- com.parse.bolts:bolts-tasks:1.4.0
 \\--- com.example:other:1.0
 """
 MARKERS = """# header
@@ -157,6 +160,12 @@ def archive_source(data: bytes, urls=("https://a.example/x.tar.gz", "https://b.e
             "archive": {"urls": list(urls), "sha256": hashlib.sha256(data).hexdigest()},
             "files": list(files)}
 
+
+    def test_g80_yoga_infer_bolts_version_change_is_reported(self):
+        changed = tree().copy()
+        changed["com.facebook.yoga:proguard-annotations"] = {"9.9.9"}
+        problems = sl.check_sources(sl.parse_toml_versions(TOML), changed, None)
+        self.assertTrue(any("Yoga proguard-annotations" in p for p in problems))
 
 class Archive(unittest.TestCase):
     def test_member_read_from_matching_archive(self):
@@ -402,6 +411,12 @@ class Installed(unittest.TestCase):
                 self.assertEqual(sl.main(["--tree", str(tr)]), 0)
             self.assertIn("installed packages not checked", out.getvalue())
 
+
+    def test_g80_yoga_infer_bolts_version_change_is_reported(self):
+        changed = tree().copy()
+        changed["com.facebook.yoga:proguard-annotations"] = {"9.9.9"}
+        problems = sl.check_sources(sl.parse_toml_versions(TOML), changed, None)
+        self.assertTrue(any("Yoga proguard-annotations" in p for p in problems))
 
 if __name__ == "__main__":
     unittest.main()
