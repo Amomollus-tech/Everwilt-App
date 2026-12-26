@@ -42,6 +42,9 @@ TREE = """releaseRuntimeClasspath - Resolved configuration for runtime for varia
 +--- host.exp.exponent:expo.modules.screencapture:8.0.10
 +--- host.exp.exponent:expo.modules.securestore:15.0.8
 +--- com.facebook.react:hermes-android -> 0.81.5
++--- com.facebook.yoga:proguard-annotations:1.19.0
++--- com.facebook.infer.annotation:infer-annotation:0.18.0
++--- com.parse.bolts:bolts-tasks:1.4.0
 \\--- com.example:other:1.0
 """
 MARKERS = """# header
@@ -372,6 +375,19 @@ class Installed(unittest.TestCase):
         self.assertEqual(len(problems), 2, problems)
         self.assertTrue(any("host.exp.exponent:expo.modules.font" in p for p in problems))
         self.assertTrue(any("com.facebook.react:hermes-android" in p for p in problems))
+
+    def test_yoga_infer_bolts_maven_versions_are_checked(self):
+        cases = {"Yoga": ("proguard-annotations:1.19.0", "proguard-annotations:1.20.0", "com.facebook.yoga:proguard-annotations"),
+                 "Infer": ("infer-annotation:0.18.0", "infer-annotation:0.19.0", "com.facebook.infer.annotation:infer-annotation"),
+                 "Bolts-Android": ("bolts-tasks:1.4.0", "bolts-tasks:1.4.1", "com.parse.bolts:bolts-tasks")}
+        for comp, (old, new, coord) in cases.items():
+            with self.subTest(comp):
+                problems = sl.check_sources(None, sl.tree_versions(TREE.replace(old, new)), None)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertTrue(problems[0].startswith(f"{comp}: the Gradle tree resolves {coord} to ["), problems)
+        bolts = self.src("Bolts-Android")
+        self.assertEqual((bolts["repo"], bolts["tag"], bolts["files"]),
+                         ("BoltsFramework/Bolts-Android", "1.4.0", ["LICENSE", "PATENTS"]))
 
     def test_tag_must_be_one_of_the_installed_values(self):
         s = dict(self.src("Expo expo-font"), tag="45c60e10956764bbac6c62454890eeb25c74bbd7")
