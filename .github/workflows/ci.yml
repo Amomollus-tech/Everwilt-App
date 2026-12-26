@@ -458,9 +458,40 @@ jobs:
             gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
               2>&1 | head -60 || true
           done
-          # The POMs of the libraries pending a text: their scm, url and licence lines (log only).
+          # AndroidX at the commits its release notes give as the end of each release's log (G89 a):
+          # the commit, the files at the root, and every file named NOTICE in the library's folders
+          # (the folder's whole tree; "truncated" says if GitHub cut it short), log only.
+          for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6; do
+            dir=${spec%@*}; sha=${spec#*@}
+            echo "--- androidx/androidx@$sha (${dir} release): commit"
+            gh api "repos/androidx/androidx/commits/$sha" \
+              --jq '.sha + " " + .commit.committer.date + " " + (.commit.message | split("\n")[0])' 2>&1 | head -3 || true
+            echo "--- androidx/androidx@$sha: files at the root"
+            gh api "repos/androidx/androidx/contents?ref=$sha" --jq '.[] | select(.type == "file") | .name' \
+              2>&1 | head -60 || true
+            tree=$(gh api "repos/androidx/androidx/contents?ref=$sha" \
+              --jq ".[] | select(.type == \"dir\" and .name == \"$dir\") | .sha" 2>/dev/null || true)
+            echo "--- androidx/androidx@$sha: $dir/ tree $tree: entries, truncated, files named NOTICE"
+            if test -n "$tree"; then
+              gh api "repos/androidx/androidx/git/trees/$tree?recursive=1" \
+                --jq '"entries: \(.tree | length) truncated: \(.truncated)", (.tree[] | select(.type == "blob" and (.path | test("(^|/)NOTICE([._-][^/]*)?$"; "i"))) | .path)' \
+                2>&1 | head -40 || true
+            else
+              echo "(no $dir folder at the root)"
+            fi
+          done
+          # Media3 and javax.inject at candidate tags for the build's versions: the files at the root (log only).
+          for spec in androidx/media@1.4.1 javax-inject/javax-inject@1 javax-inject/javax-inject@javax.inject-1; do
+            echo "--- ${spec%@*}@${spec#*@}: files at the root"
+            gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
+              2>&1 | head -60 || true
+          done
+          # The POMs of the libraries whose source has no NOTICE check yet, and of those once pending a
+          # text: their scm, url and licence lines (log only).
           for ga in com.facebook.infer.annotation/infer-annotation/0.18.0 com.facebook.yoga/proguard-annotations/1.19.0 \
-                    com.parse.bolts/bolts-tasks/1.4.0 com.facebook.react/hermes-android/0.81.5; do
+                    com.parse.bolts/bolts-tasks/1.4.0 com.facebook.react/hermes-android/0.81.5 \
+                    com.google.code.findbugs/jsr305/3.0.2 javax.inject/javax.inject/1 \
+                    androidx.appcompat/appcompat/1.7.0 androidx.core/core/1.13.1 androidx.media3/media3-common/1.4.1; do
             echo "--- POM of ${ga}"
             pom=$(find "$HOME/.gradle/caches/modules-2/files-2.1/${ga%%/*}/$(echo "$ga" | cut -d/ -f2)/${ga##*/}" \
               -name '*.pom' 2>/dev/null | head -1)
