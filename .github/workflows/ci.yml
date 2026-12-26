@@ -319,6 +319,20 @@ jobs:
             f="${d}toolchains/llvm/prebuilt/linux-x86_64/AndroidVersion.txt"
             if test -f "$f"; then echo "--- $f"; cat "$f"; fi
           done
+          # Which C++ runtime parts the APK's libc++_shared.so exports: libc++abi (__cxa_*,
+          # __gxx_personality*) and the unwinder (_Unwind_*), counted in its dynamic symbols (log only).
+          for abi in arm64-v8a x86_64; do
+            if test -f "libcxx-$abi.so"; then
+              syms=$(readelf --dyn-syms -W "libcxx-$abi.so" 2>/dev/null || true)
+              echo "--- lib/$abi/libc++_shared.so: $(printf '%s\n' "$syms" | grep -cE ' (__cxa_|__gxx_personality)' || true) libc++abi symbols, $(printf '%s\n' "$syms" | grep -cE ' _Unwind_' || true) unwinder symbols"
+            fi
+          done
+          # SQLCipher's licence comment from the vendored source, and libc++'s and libc++abi's blocks
+          # of the NOTICE of the NDK whose libc++_shared.so (by build ID) the APK ships; printed below.
+          python3 scripts/installed_licences.py --apk "$apk" --sqlcipher "$v" \
+            --expo-sqlite-package node_modules/expo-sqlite/package.json --ndk-root "$ANDROID_HOME/ndk" \
+            --out installed-licence-texts.txt || echo "::warning::installed_licences.py failed"
+          if test -f installed-licence-texts.txt; then grep -nE '^(===== |\(lines )' installed-licence-texts.txt; fi
           # Fresco v3.6.0's native build files that name an image codec (log only).
           echo "--- Fresco v3.6.0: build files naming gif, webp, png or jpeg"
           gh api "repos/facebook/fresco/git/trees/v3.6.0?recursive=1" --jq '"truncated: \(.truncated)", .tree[].path' \
@@ -359,7 +373,8 @@ jobs:
             gflags node_modules/react-native/ReactAndroid 2>/dev/null | head -40 || true
           grep -rnIiq gflags node_modules/react-native/ReactAndroid --include='*.txt' --include='*.cmake' \
             --include='*.h' --include='*.gradle' --include='*.kts' 2>/dev/null || echo "(no mention)"
-          for pair in android-so-markers.txt:ANDROID_SO_MARKERS static-licence-texts.txt:STATIC_LICENCE_TEXTS; do
+          for pair in android-so-markers.txt:ANDROID_SO_MARKERS static-licence-texts.txt:STATIC_LICENCE_TEXTS \
+            installed-licence-texts.txt:INSTALLED_LICENCE_TEXTS; do
             f=${pair%%:*}; tag=${pair##*:}; committed=docs/notices/$f
             if ! test -f "$f"; then echo "(no $f)"; continue; fi
             if test -f "$committed" && cmp -s "$f" "$committed"; then echo "$committed matches the build"; continue; fi
