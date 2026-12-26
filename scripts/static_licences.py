@@ -143,6 +143,13 @@ SOURCES: list[dict] = [
           ("expo-secure-store", "expo-secure-store", "host.exp.exponent:expo.modules.securestore",
            "15.0.8", "172a69f5f70c1d0e043e1532f924de97210cabc3"),
       ]],
+    # Pending libraries whose licence files exist at the tags CI run 51970249462 confirmed (G80).
+    {"component": "Yoga", "version": "1.19.0", "maven": "com.facebook.yoga:proguard-annotations",
+     "repo": "facebook/yoga", "tag": "v1.19.0", "files": ["LICENSE"]},
+    {"component": "Infer", "version": "0.18.0", "maven": "com.facebook.infer.annotation:infer-annotation",
+     "repo": "facebook/infer", "tag": "infer-annotation-0.18.0", "files": ["LICENSE"]},
+    {"component": "Bolts-Android", "version": "1.4.0", "maven": "com.parse.bolts:bolts-tasks",
+     "repo": "BoltsFramework/Bolts-Android", "tag": "1.4.0", "files": ["LICENSE", "PATENTS"]},
 ]
 SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
