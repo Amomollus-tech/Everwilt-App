@@ -622,15 +622,52 @@ jobs:
           # Jul–Oct 2018 that changed buildSrc's LibraryVersions.kt, read back from graphics' commit
           # (Aug 2019) 100 at a time, at most 12 pages, stopping at the first page that reaches
           # back before Jul 2018 (log only; the path's log stops where the file was moved).
+          # Run 52175651835 printed only the first 40 (androidx-1.0-dev among them): now their count,
+          # and those naming 1.0, legacy or one of the fifteen libraries, with each branch's commit.
           echo "--- AOSP frameworks/support: branches naming androidx"
-          gitiles_get --max-time 120 "${gitiles}refs/heads?format=JSON" | sed 1d \
-            | jq -r 'keys[] | select(test("androidx"; "i"))' 2>&1 | head -40 || true
+          heads=$(gitiles_get --max-time 120 "${gitiles}refs/heads?format=JSON" | sed 1d) || true
+          printf '%s\n' "$heads" | jq -r '"branches naming androidx: \([keys[] | select(test("androidx"; "i"))] | length)"' 2>&1 | head -2 || true
+          printf '%s\n' "$heads" \
+            | jq -r 'to_entries[] | select(.key | test("androidx"; "i")) | select(.key | test("1\\.0|legacy|asynclayoutinflater|coordinatorlayout|cursoradapter|customview|drawerlayout|interpolator|loader|localbroadcastmanager|media|print|slidingpanelayout|viewpager"; "i")) | .key + " " + (.value.value // "")' \
+            2>&1 | head -60 || true
+          # androidx-1.0-dev, a lead for the 1.0.0 release (log only): its commit, the files at the
+          # root, buildSrc's LibraryVersions.kt and LibraryGroups.kt lines that set a version or name
+          # a group, and settings.gradle's lines naming the fifteen libraries' projects.
+          b=androidx-1.0-dev
+          echo "--- AOSP frameworks/support@$b: commit"
+          $get --max-time 60 "$gitiles/$b?format=JSON" | sed 1d \
+            | jq -r '.commit + " " + .committer.time + " " + (.message | split("\n")[0])' 2>&1 | head -3 || true
+          echo "--- AOSP frameworks/support@$b: files at the root"
+          $get --max-time 60 "$gitiles/$b/?format=JSON" | sed 1d \
+            | jq -r '.entries[] | select(.type == "blob") | .name' 2>&1 | head -60 || true
+          echo "--- AOSP frameworks/support@$b: buildSrc/ (recursive): LibraryVersions.kt and LibraryGroups.kt"
+          kts=$($get --max-time 120 "$gitiles/$b/buildSrc/?format=JSON&recursive=1" | sed 1d \
+            | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)Library(Versions|Groups)\\.kt$"))) | .name' \
+            2>&1) || true
+          printf '%s\n' "$kts" | head -6 || true
+          printf '%s\n' "$kts" | grep -E '\.kt$' | head -6 | while read -r k; do
+            echo "--- AOSP frameworks/support@$b: buildSrc/$k: lines setting a version or naming a group"
+            $get --max-time 60 "$gitiles/$b/buildSrc/$k?format=TEXT" \
+              | base64 -d 2>&1 | grep -nE 'Version\(|LibraryGroup\(|^ *val ' 2>&1 | head -120 || true
+          done || true
+          echo "--- AOSP frameworks/support@$b: settings.gradle: lines naming the fifteen libraries"
+          $get --max-time 60 "$gitiles/$b/settings.gradle?format=TEXT" \
+            | base64 -d 2>&1 \
+            | grep -nE 'asynclayoutinflater|coordinatorlayout|cursoradapter|customview|drawerlayout|interpolator|legacy|loader|localbroadcastmanager|media|print|slidingpanelayout|viewpager' \
+            2>&1 | head -40 || true
           lv=buildSrc/src/main/kotlin/androidx/build/LibraryVersions.kt
           echo "--- AOSP frameworks/support: log of $lv from 7e807300, Jul–Oct 2018"
           from=7e8073001f8db1bc9e0ff39615c67f390a6a6420; page=0
           while test -n "$from" && test "$page" -lt 12; do
             page=$((page + 1)); sleep 1
-            log=$(gitiles_get --max-time 120 "${gitiles}log/$from/$lv?format=JSON&n=100" | sed 1d) || break
+            raw=$(gitiles_get --max-time 120 "${gitiles}log/$from/$lv?format=JSON&n=100") || break
+            log=$(printf '%s\n' "$raw" | sed 1d)
+            # Run 52175651835: the first page wasn't JSON (jq: "Invalid numeric literal"), so show
+            # what came back instead and stop (log only).
+            if ! printf '%s\n' "$log" | jq -e . >/dev/null 2>&1; then
+              echo "page $page: not JSON ($(printf '%s' "$raw" | wc -c) bytes); the first 400:"
+              printf '%s\n' "$raw" | head -c 400 | cat -v; echo; break
+            fi
             printf '%s\n' "$log" | jq -r --arg p "$page" '"page \($p): \(.log | length) commits, \(.log[0].committer.time) to \(.log[-1].committer.time)"' 2>&1 | head -2 || true
             printf '%s\n' "$log" | jq -r '.log[] | select(.committer.time | test("^\\w+ (Jul|Aug|Sep|Oct) .* 2018 ")) | .commit + " " + .committer.time + " " + (.message | split("\n")[0])' 2>&1 | head -100 || true
             printf '%s\n' "$log" | jq -e '.log[-1].committer.time | test(" 201[0-7] |^\\w+ (Jan|Feb|Mar|Apr|May|Jun) .* 2018 ")' >/dev/null 2>&1 && break
