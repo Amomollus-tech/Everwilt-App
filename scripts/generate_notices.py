@@ -177,8 +177,9 @@ ANDROID_TEXTS_PENDING: list[str] = []
 # The source repositories of Apache-2.0 libraries without a licence file of their own whose files at
 # the root, at the tag (or AOSP commit) of the build's version, CI's informational notices step logs.
 # The lead read those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni
-# in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-R64). A library is counted as checked only when its
-# coordinate starts with `prefix` and its version is `version`; every other Apache-2.0 library without
+# in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-G92-G94, Activity, core and the older Kotlin tags in
+# D-G95-G96). A library is counted as checked only when its coordinate starts with `prefix` (or one of
+# them, when it is a tuple) and its version is `version`; every other Apache-2.0 library without
 # a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
 # when it has none, is still in the CI step, and that each entry matches a library.)
 APACHE_NOTICE_SOURCES = [
@@ -188,6 +189,16 @@ APACHE_NOTICE_SOURCES = [
     {"project": "AppCompat", "source": "platform/frameworks/support@31e0791ed498d528e1ee51f54e0c7cd334729997",
      "probe": "appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997", "prefix": "androidx.appcompat:",
      "version": "1.7.0"},
+    # The end of Activity 1.7.0's release log: ACTIVITY = "1.7.0", an atomic group; activity/ has no
+    # NOTICE (run 52052035274).
+    {"project": "Activity", "source": "platform/frameworks/support@83d3b196775ea26547854fb88000b4ef5c2649fd",
+     "probe": "activity@83d3b196775ea26547854fb88000b4ef5c2649fd", "prefix": "androidx.activity:activity:",
+     "version": "1.7.0"},
+    # The end of Core 1.13.1's release log: CORE = "1.13.1" (not an atomic group), and both modules'
+    # build.gradle set mavenVersion = LibraryVersions.CORE; core/ has no NOTICE (run 52052035274).
+    {"project": "Core", "source": "platform/frameworks/support@3be294a272164cf1920219d3e09cbabfefeb1de6",
+     "probe": "core@3be294a272164cf1920219d3e09cbabfefeb1de6",
+     "prefix": ("androidx.core:core:", "androidx.core:core-ktx:"), "version": "1.13.1"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",
@@ -199,6 +210,10 @@ APACHE_NOTICE_SOURCES = [
     {"project": "Okio", "source": "square/okio@parent-2.9.0", "prefix": "com.squareup.okio:", "version": "2.9.0"},
     {"project": "Kotlin", "source": "JetBrains/kotlin@v2.1.20", "prefix": "org.jetbrains.kotlin:",
      "version": "2.1.20"},
+    {"project": "Kotlin", "source": "JetBrains/kotlin@v1.8.20", "prefix": "org.jetbrains.kotlin:kotlin-stdlib-jdk8:",
+     "version": "1.8.20"},
+    {"project": "Kotlin", "source": "JetBrains/kotlin@v1.3.72",
+     "prefix": "org.jetbrains.kotlin:kotlin-annotations-jvm:", "version": "1.3.72"},
     {"project": "kotlinx.coroutines", "source": "Kotlin/kotlinx.coroutines@1.7.3", "prefix": "org.jetbrains.kotlinx:",
      "version": "1.7.3"},
     {"project": "JetBrains annotations", "source": "JetBrains/java-annotations@23.0.0",
@@ -713,12 +728,18 @@ def apache_notice_sources(coords: list[str]) -> tuple[list[tuple[dict, list[str]
     for coord in sorted(coords):
         version = coord.rsplit(":", 1)[1]
         hit = next((i for i, s in enumerate(APACHE_NOTICE_SOURCES)
-                    if coord.startswith(s["prefix"]) and version == s["version"]), None)
+                    if coord.startswith(_prefixes(s)) and version == s["version"]), None)
         if hit is None:
             unchecked.append(coord)
         else:
             checked.setdefault(hit, []).append(coord)
     return [(APACHE_NOTICE_SOURCES[i], c) for i, c in sorted(checked.items())], unchecked
+
+
+def _prefixes(source: dict) -> tuple[str, ...]:
+    """An APACHE_NOTICE_SOURCES entry's prefixes (`prefix` is a string or a tuple of them)."""
+    p = source["prefix"]
+    return (p,) if isinstance(p, str) else tuple(p)
 
 
 def apache_notice_sentence(coords: list[str]) -> str:
@@ -733,7 +754,7 @@ def apache_notice_sentence(coords: list[str]) -> str:
     if unchecked:
         androidx = [c for c in unchecked if c.startswith("androidx.")]
         rest = [f"`{c}`" for c in unchecked if not c.startswith("androidx.")]
-        other = " other" if any(s["prefix"].startswith("androidx.") for s, _ in checked) else ""
+        other = " other" if any(p.startswith("androidx.") for s, _ in checked for p in _prefixes(s)) else ""
         if len(androidx) > 1:
             rest.insert(0, f"the {len(androidx)}{other} `androidx.*` libraries")
         else:

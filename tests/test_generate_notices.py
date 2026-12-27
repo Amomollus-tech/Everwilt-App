@@ -1005,34 +1005,41 @@ class AndroidLibraryTexts(unittest.TestCase):
         self.assertIn("Yoga's `LICENSE` (entry `facebook/yoga@v1.19.0/LICENSE` in "
                       "`docs/notices/static-licence-texts.txt`) for `com.facebook.yoga:proguard-annotations:1.19.0`", para)
         self.assertNotIn("Not included yet", para)
-        self.assertIn("These Apache-2.0 libraries ship no NOTICE file either. The source repositories of Kotlin "
+        self.assertIn("These Apache-2.0 libraries ship no NOTICE file either. The source repositories of Core "
+                      "(`platform/frameworks/support@3be294a272164cf1920219d3e09cbabfefeb1de6`, 1 library) and Kotlin "
                       "(`JetBrains/kotlin@v2.1.20`, 1 library) have no NOTICE file at the root at those revisions", para)
-        self.assertIn("Whether the source of `androidx.core:core:1.13.1` has a NOTICE file to pass on is not checked yet.",
-                      para)
+        self.assertNotIn("not checked yet", para)
 
     def test_apache_notice_sources_need_prefix_and_version(self):
         coords = ["androidx.media3:media3-common:1.4.1", "androidx.media3:media3-common:1.4.2",
-                  "androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.7.0",
-                  "androidx.appcompat:appcompat-resources:1.2.0", "org.jetbrains.kotlin:kotlin-stdlib:2.1.20", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
+                  "androidx.core:core:1.13.1", "androidx.core:core-ktx:1.13.1", "androidx.core:core-splashscreen:1.13.1",
+                  "androidx.appcompat:appcompat:1.7.0",
+                  "androidx.appcompat:appcompat-resources:1.2.0", "org.jetbrains.kotlin:kotlin-stdlib:2.1.20",
+                  "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20", "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.20",
                   "org.jetbrains:annotations:23.0.0", "org.jetbrains:annotations:13.0"]
         checked, unchecked = gn.apache_notice_sources(coords)
         self.assertEqual([(s["project"], c) for s, c in checked],
                          [("Media3", ["androidx.media3:media3-common:1.4.1"]),
                           ("AppCompat", ["androidx.appcompat:appcompat:1.7.0"]),
+                          ("Core", ["androidx.core:core-ktx:1.13.1", "androidx.core:core:1.13.1"]),
                           ("Kotlin", ["org.jetbrains.kotlin:kotlin-stdlib:2.1.20"]),
+                          ("Kotlin", ["org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20"]),
                           ("JetBrains annotations", ["org.jetbrains:annotations:23.0.0"])])
-        self.assertEqual(unchecked, ["androidx.appcompat:appcompat-resources:1.2.0", "androidx.core:core:1.13.1",
-                                     "androidx.media3:media3-common:1.4.2", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
+        # a module of the group at the same version that the entry doesn't name stays unchecked
+        self.assertEqual(unchecked, ["androidx.appcompat:appcompat-resources:1.2.0",
+                                     "androidx.core:core-splashscreen:1.13.1",
+                                     "androidx.media3:media3-common:1.4.2", "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.20",
                                      "org.jetbrains:annotations:13.0"])
         sentence = gn.apache_notice_sentence(coords)
         self.assertIn("Media3 (`androidx/media@1.4.1`, 1 library), AppCompat "
                       "(`platform/frameworks/support@31e0791ed498d528e1ee51f54e0c7cd334729997`, 1 library), "
-                      "Kotlin (`JetBrains/kotlin@v2.1.20`, 1 library) and "
+                      "Core (`platform/frameworks/support@3be294a272164cf1920219d3e09cbabfefeb1de6`, 2 libraries), "
+                      "Kotlin (`JetBrains/kotlin@v2.1.20`, 1 library), Kotlin (`JetBrains/kotlin@v1.8.20`, 1 library) and "
                       "JetBrains annotations (`JetBrains/java-annotations@23.0.0`, 1 library) have no NOTICE file", sentence)
         self.assertIn("Whether the source of the 3 other `androidx.*` libraries, "
-                      "`org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20` and `org.jetbrains:annotations:13.0` has a "
+                      "`org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.20` and `org.jetbrains:annotations:13.0` has a "
                       "NOTICE file to pass on is not checked yet.", sentence)
-        none = gn.apache_notice_sentence(["androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.2.0"])
+        none = gn.apache_notice_sentence(["androidx.core:core:1.12.0", "androidx.appcompat:appcompat:1.2.0"])
         self.assertNotIn("source repositories of", none)
         self.assertIn("the 2 `androidx.*` libraries has", none)
         everything = gn.apache_notice_sentence(["org.jspecify:jspecify:1.0.0"])
