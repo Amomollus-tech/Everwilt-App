@@ -250,6 +250,12 @@ APACHE_NOTICE_SOURCES = [
     {"project": "Startup", "source": "platform/frameworks/support@8337e0c05174a73ea6db825b680f461c33144bf4",
      "probe": "startup@8337e0c05174a73ea6db825b680f461c33144bf4", "prefix": ("androidx.startup:startup-runtime:",),
      "version": "1.1.1"},
+    # Autofill: the same buildSrc layout (AUTOFILL = Version("1.1.0"), LibraryGroup("androidx.autofill",
+    # LibraryVersions.AUTOFILL), autofill/autofill/build.gradle sets mavenGroup = LibraryGroups.AUTOFILL),
+    # no NOTICE at the root or in autofill/ (run 52132353030).
+    {"project": "Autofill", "source": "platform/frameworks/support@7ef7019a95c1b606a0ccd2856b1ad7b332e3501b",
+     "probe": "autofill@7ef7019a95c1b606a0ccd2856b1ad7b332e3501b", "prefix": ("androidx.autofill:autofill:",),
+     "version": "1.1.0"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",

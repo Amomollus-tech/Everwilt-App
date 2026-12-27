@@ -1050,7 +1050,7 @@ class AndroidLibraryTexts(unittest.TestCase):
         # unchecked, and counts only at 1.4.0, under its own commit; annotation-jvm counts with
         # annotation (its JVM target). Lifecycle names the 7 modules the build uses, so
         # lifecycle-compiler (whose NOTICE lists javapoet) stays unchecked; the buildSrc-era entries
-        # name one module each.
+        # name one module each (so a made-up autofill-ktx stays unchecked).
         coords = ["androidx.annotation:annotation:1.8.1", "androidx.annotation:annotation-jvm:1.8.1",
                   "androidx.annotation:annotation-experimental:1.8.1",
                   "androidx.annotation:annotation-experimental:1.4.0", "androidx.arch.core:core-common:2.2.0",
@@ -1059,6 +1059,8 @@ class AndroidLibraryTexts(unittest.TestCase):
                   "androidx.lifecycle:lifecycle-compiler:2.6.2", "androidx.lifecycle:lifecycle-runtime:2.6.1",
                   "androidx.collection:collection:1.2.0", "androidx.collection:collection-ktx:1.2.0",
                   "androidx.startup:startup-runtime:1.1.1", "androidx.startup:startup-runtime:1.1.0",
+                  "androidx.autofill:autofill:1.1.0", "androidx.autofill:autofill:1.0.0",
+                  "androidx.autofill:autofill-ktx:1.1.0",
                   "com.google.guava:failureaccess:1.0.2", "com.google.guava:failureaccess:1.0.1"]
         checked, unchecked = gn.apache_notice_sources(coords)
         self.assertEqual([(s["project"], s["source"].rsplit("@", 1)[1][:7], c) for s, c in checked],
@@ -1071,9 +1073,12 @@ class AndroidLibraryTexts(unittest.TestCase):
                                                     "androidx.lifecycle:lifecycle-livedata-core:2.6.2"]),
                           ("Collection", "271a55f", ["androidx.collection:collection:1.2.0"]),
                           ("Startup", "8337e0c", ["androidx.startup:startup-runtime:1.1.1"]),
+                          ("Autofill", "7ef7019", ["androidx.autofill:autofill:1.1.0"]),
                           ("Guava failureaccess", "failure", ["com.google.guava:failureaccess:1.0.2"])])
         self.assertEqual(unchecked, ["androidx.annotation:annotation-experimental:1.8.1",
                                      "androidx.arch.core:core-runtime:2.1.0",
+                                     "androidx.autofill:autofill-ktx:1.1.0",
+                                     "androidx.autofill:autofill:1.0.0",
                                      "androidx.collection:collection-ktx:1.2.0",
                                      "androidx.lifecycle:lifecycle-compiler:2.6.2",
                                      "androidx.lifecycle:lifecycle-runtime:2.6.1",
