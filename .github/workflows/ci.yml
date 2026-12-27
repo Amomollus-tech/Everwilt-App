@@ -453,7 +453,7 @@ jobs:
                       BoltsFramework/Bolts-Android@v1.4.0 facebookincubator/fbjni@v0.7.0 facebook/SoLoader@v0.12.1 \
                       square/okhttp@parent-4.9.2 square/okio@parent-2.9.0 google/guava@v33.0.0 \
                       Kotlin/kotlinx.coroutines@1.7.3 JetBrains/kotlin@v2.1.20 jspecify/jspecify@v1.0.0 \
-                      JetBrains/java-annotations@23.0.0; do
+                      JetBrains/java-annotations@23.0.0 JetBrains/kotlin@v1.3.72 JetBrains/kotlin@v1.8.20; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
             gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
               2>&1 | head -60 || true
@@ -464,7 +464,8 @@ jobs:
           # answers start with a ")]}'" line): the commit, the files at the root, and every file
           # named NOTICE in the library's folder (recursive), log only.
           gitiles=https://android.googlesource.com/platform/frameworks/support/+
-          for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6; do
+          for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6 \
+                      activity@83d3b196775ea26547854fb88000b4ef5c2649fd; do
             dir=${spec%@*}; sha=${spec#*@}
             echo "--- AOSP frameworks/support@$sha (${dir} release): commit"
             curl -sS --fail-with-body --max-time 60 "$gitiles/$sha?format=JSON" | sed 1d \
@@ -483,10 +484,33 @@ jobs:
             curl -sS --fail-with-body --max-time 120 "$gitiles/$sha/$dir/?format=JSON&recursive=1" | sed 1d \
               | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)build\\.gradle(\\.kts)?$"))) | .name' \
               2>&1 | head -40 || true
-            echo "--- AOSP frameworks/support@$sha: libraryversions.toml, APPCOMPAT and CORE"
+            echo "--- AOSP frameworks/support@$sha: libraryversions.toml, APPCOMPAT, CORE and ACTIVITY"
             curl -sS --fail-with-body --max-time 60 "$gitiles/$sha/libraryversions.toml?format=TEXT" \
-              | base64 -d 2>&1 | grep -E '^(APPCOMPAT|CORE) *=' 2>&1 | head -5 || true
+              | base64 -d 2>&1 | grep -E '^(APPCOMPAT|CORE|ACTIVITY) *=' 2>&1 | head -8 || true
+            # CORE is not an atomic group, so each module's own build file says which version it
+            # publishes: the mavenVersion and type lines of the modules the build uses (log only).
+            case $dir in
+              appcompat) mods="appcompat appcompat-resources" ;;
+              core) mods="core core-ktx" ;;
+              *) mods=$dir ;;
+            esac
+            for mod in $mods; do
+              for f in build.gradle build.gradle.kts; do
+                echo "--- AOSP frameworks/support@$sha: $dir/$mod/$f: mavenVersion and type lines"
+                curl -sS --fail-with-body --max-time 60 "$gitiles/$sha/$dir/$mod/$f?format=TEXT" \
+                  | base64 -d 2>&1 | grep -nE 'mavenVersion|LibraryType|^ *type *=' 2>&1 | head -10 || true
+              done
+            done
           done
+          # Guava's tags for failureaccess and listenablefuture, and failureaccess's POM at v33.0.0 (G93 a),
+          # log only.
+          for prefix in failureaccess listenablefuture; do
+            echo "--- google/guava: tags starting with $prefix"
+            gh api "repos/google/guava/git/matching-refs/tags/$prefix" --jq '.[].ref' 2>&1 | head -20 || true
+          done
+          echo "--- google/guava@v33.0.0: futures/failureaccess/pom.xml, artifactId and version lines"
+          gh api "repos/google/guava/contents/futures/failureaccess/pom.xml?ref=v33.0.0" --jq '.content' 2>&1 \
+            | base64 -d 2>&1 | grep -nE '<(artifactId|version)>' 2>&1 | head -10 || true
           # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
           for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
