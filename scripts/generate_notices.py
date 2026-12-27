@@ -175,13 +175,19 @@ ANDROID_LIBRARY_TEXTS = [
 ANDROID_TEXTS_PENDING: list[str] = []
 
 # The source repositories of Apache-2.0 libraries without a licence file of their own whose files at
-# the root, at the tag of the build's version, CI's informational notices step logs. The lead read
-# those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni in D-G85-G87,
-# Media3 in D-G90-G91). A library is counted as checked only when its coordinate starts with `prefix` and its
-# version is `version`; every other Apache-2.0 library without a licence file is named as not
-# checked. (A test checks that each `source` is still in the CI step and matches a library.)
+# the root, at the tag (or AOSP commit) of the build's version, CI's informational notices step logs.
+# The lead read those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni
+# in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-R64). A library is counted as checked only when its
+# coordinate starts with `prefix` and its version is `version`; every other Apache-2.0 library without
+# a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
+# when it has none, is still in the CI step, and that each entry matches a library.)
 APACHE_NOTICE_SOURCES = [
     {"project": "Media3", "source": "androidx/media@1.4.1", "prefix": "androidx.media3:", "version": "1.4.1"},
+    # AOSP's frameworks/support at the end of AppCompat 1.7.0's release log: libraryversions.toml
+    # there has APPCOMPAT = "1.7.0", an atomic group, and appcompat/ holds both modules (run 52042971835).
+    {"project": "AppCompat", "source": "platform/frameworks/support@31e0791ed498d528e1ee51f54e0c7cd334729997",
+     "probe": "appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997", "prefix": "androidx.appcompat:",
+     "version": "1.7.0"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",
@@ -723,7 +729,7 @@ def apache_notice_sentence(coords: list[str]) -> str:
         named = [f"{s['project']} (`{s['source']}`, {len(c)} librar{'ies' if len(c) > 1 else 'y'})"
                  for s, c in checked]
         out += (f" The source repositories of {and_list(named)} have no NOTICE file at the root at those "
-                "tags (CI logs the files there; read by hand, see `docs/DECISIONS.md`).")
+                "revisions (CI logs the files there; read by hand, see `docs/DECISIONS.md`).")
     if unchecked:
         androidx = [c for c in unchecked if c.startswith("androidx.")]
         rest = [f"`{c}`" for c in unchecked if not c.startswith("androidx.")]

@@ -1006,30 +1006,33 @@ class AndroidLibraryTexts(unittest.TestCase):
                       "`docs/notices/static-licence-texts.txt`) for `com.facebook.yoga:proguard-annotations:1.19.0`", para)
         self.assertNotIn("Not included yet", para)
         self.assertIn("These Apache-2.0 libraries ship no NOTICE file either. The source repositories of Kotlin "
-                      "(`JetBrains/kotlin@v2.1.20`, 1 library) have no NOTICE file at the root at those tags", para)
+                      "(`JetBrains/kotlin@v2.1.20`, 1 library) have no NOTICE file at the root at those revisions", para)
         self.assertIn("Whether the source of `androidx.core:core:1.13.1` has a NOTICE file to pass on is not checked yet.",
                       para)
 
     def test_apache_notice_sources_need_prefix_and_version(self):
         coords = ["androidx.media3:media3-common:1.4.1", "androidx.media3:media3-common:1.4.2",
                   "androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.7.0",
-                  "org.jetbrains.kotlin:kotlin-stdlib:2.1.20", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
+                  "androidx.appcompat:appcompat-resources:1.2.0", "org.jetbrains.kotlin:kotlin-stdlib:2.1.20", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
                   "org.jetbrains:annotations:23.0.0", "org.jetbrains:annotations:13.0"]
         checked, unchecked = gn.apache_notice_sources(coords)
         self.assertEqual([(s["project"], c) for s, c in checked],
                          [("Media3", ["androidx.media3:media3-common:1.4.1"]),
+                          ("AppCompat", ["androidx.appcompat:appcompat:1.7.0"]),
                           ("Kotlin", ["org.jetbrains.kotlin:kotlin-stdlib:2.1.20"]),
                           ("JetBrains annotations", ["org.jetbrains:annotations:23.0.0"])])
-        self.assertEqual(unchecked, ["androidx.appcompat:appcompat:1.7.0", "androidx.core:core:1.13.1",
+        self.assertEqual(unchecked, ["androidx.appcompat:appcompat-resources:1.2.0", "androidx.core:core:1.13.1",
                                      "androidx.media3:media3-common:1.4.2", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
                                      "org.jetbrains:annotations:13.0"])
         sentence = gn.apache_notice_sentence(coords)
-        self.assertIn("Media3 (`androidx/media@1.4.1`, 1 library), Kotlin (`JetBrains/kotlin@v2.1.20`, 1 library) and "
+        self.assertIn("Media3 (`androidx/media@1.4.1`, 1 library), AppCompat "
+                      "(`platform/frameworks/support@31e0791ed498d528e1ee51f54e0c7cd334729997`, 1 library), "
+                      "Kotlin (`JetBrains/kotlin@v2.1.20`, 1 library) and "
                       "JetBrains annotations (`JetBrains/java-annotations@23.0.0`, 1 library) have no NOTICE file", sentence)
         self.assertIn("Whether the source of the 3 other `androidx.*` libraries, "
                       "`org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20` and `org.jetbrains:annotations:13.0` has a "
                       "NOTICE file to pass on is not checked yet.", sentence)
-        none = gn.apache_notice_sentence(["androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.7.0"])
+        none = gn.apache_notice_sentence(["androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.2.0"])
         self.assertNotIn("source repositories of", none)
         self.assertIn("the 2 `androidx.*` libraries has", none)
         everything = gn.apache_notice_sentence(["org.jspecify:jspecify:1.0.0"])
@@ -1177,8 +1180,9 @@ class AndroidLibraryTexts(unittest.TestCase):
         self.assertEqual(len(checked), len(gn.APACHE_NOTICE_SOURCES), "an APACHE_NOTICE_SOURCES entry covers nothing")
         ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         for s in gn.APACHE_NOTICE_SOURCES:
-            self.assertRegex(ci, r"(?<![\w/.-])" + re.escape(s["source"]) + r"(?![\w.-])",
-                             f"{s['source']} is not probed by the CI notices step")
+            probe = s.get("probe", s["source"])
+            self.assertRegex(ci, r"(?<![\w/.-])" + re.escape(probe) + r"(?![\w.-])",
+                             f"{probe} is not probed by the CI notices step")
 
 
 if __name__ == "__main__":
