@@ -458,30 +458,27 @@ jobs:
             gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
               2>&1 | head -60 || true
           done
-          # AndroidX at the commits its release notes give as the end of each release's log (G89 a):
-          # the commit, the files at the root, and every file named NOTICE in the library's folders
-          # (the folder's whole tree; "truncated" says if GitHub cut it short), log only.
+          # AndroidX at the commits its release notes give as the end of each release's log (G89 a).
+          # Those commits are not on the github.com/androidx/androidx mirror (run 52023407172, G91 a);
+          # the POMs name AOSP's platform/frameworks/support, so read them from its Gitiles (JSON
+          # answers start with a ")]}'" line): the commit, the files at the root, and every file
+          # named NOTICE in the library's folder (recursive), log only.
+          gitiles=https://android.googlesource.com/platform/frameworks/support/+
           for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6; do
             dir=${spec%@*}; sha=${spec#*@}
-            echo "--- androidx/androidx@$sha (${dir} release): commit"
-            gh api "repos/androidx/androidx/commits/$sha" \
-              --jq '.sha + " " + .commit.committer.date + " " + (.commit.message | split("\n")[0])' 2>&1 | head -3 || true
-            echo "--- androidx/androidx@$sha: files at the root"
-            gh api "repos/androidx/androidx/contents?ref=$sha" --jq '.[] | select(.type == "file") | .name' \
-              2>&1 | head -60 || true
-            tree=$(gh api "repos/androidx/androidx/contents?ref=$sha" \
-              --jq ".[] | select(.type == \"dir\" and .name == \"$dir\") | .sha" 2>/dev/null || true)
-            echo "--- androidx/androidx@$sha: $dir/ tree $tree: entries, truncated, files named NOTICE"
-            if test -n "$tree"; then
-              gh api "repos/androidx/androidx/git/trees/$tree?recursive=1" \
-                --jq '"entries: \(.tree | length) truncated: \(.truncated)", (.tree[] | select(.type == "blob" and (.path | test("(^|/)NOTICE([._-][^/]*)?$"; "i"))) | .path)' \
-                2>&1 | head -40 || true
-            else
-              echo "(no $dir folder at the root)"
-            fi
+            echo "--- AOSP frameworks/support@$sha (${dir} release): commit"
+            curl -sS --fail-with-body --max-time 60 "$gitiles/$sha?format=JSON" | sed 1d \
+              | jq -r '.commit + " " + .committer.time + " " + (.message | split("\n")[0])' 2>&1 | head -3 || true
+            echo "--- AOSP frameworks/support@$sha: files at the root"
+            curl -sS --fail-with-body --max-time 60 "$gitiles/$sha/?format=JSON" | sed 1d \
+              | jq -r '.entries[] | select(.type == "blob") | .name' 2>&1 | head -60 || true
+            echo "--- AOSP frameworks/support@$sha: $dir/ (recursive): entries, files named NOTICE"
+            curl -sS --fail-with-body --max-time 120 "$gitiles/$sha/$dir/?format=JSON&recursive=1" | sed 1d \
+              | jq -r '"entries: \(.entries | length)", (.entries[] | select(.type == "blob" and (.name | test("(^|/)NOTICE([._-][^/]*)?$"; "i"))) | .name)' \
+              2>&1 | head -40 || true
           done
-          # Media3 and javax.inject at candidate tags for the build's versions: the files at the root (log only).
-          for spec in androidx/media@1.4.1 javax-inject/javax-inject@1 javax-inject/javax-inject@javax.inject-1; do
+          # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
+          for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
             gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
               2>&1 | head -60 || true
