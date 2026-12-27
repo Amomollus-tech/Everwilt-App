@@ -466,8 +466,28 @@ jobs:
           # named NOTICE in the library's folder (recursive), log only. The commits after activity's
           # are the ends of the release logs G96 quoted (leads only, until this log is read), and
           # autofill's the end of the 1.1.0 log G98 quoted; biometric's, concurrent's and
-          # resourceinspection's are the ends of the logs G102 quoted (leads only).
+          # resourceinspection's are the ends of the logs G102 quoted, and swiperefreshlayout's,
+          # graphics' (vectordrawable and vectordrawable-animated) and versionedparcelable's the ends
+          # of the logs G105 quoted (leads only).
           gitiles=https://android.googlesource.com/platform/frameworks/support/+
+          # Gitiles answers HTTP 429 when read too fast (runs 52061688716 and 52143526236; curl's own
+          # --retry didn't get past it in the second): wait 15, 30 and 60 s and try again, until 240 s
+          # of waiting in all, so the step can't run into the job's timeout. A failed read prints
+          # curl's error (stderr) and nothing on stdout.
+          waited="${RUNNER_TEMP:-/tmp}/gitiles-waited"; echo 0 > "$waited"
+          gitiles_get() {
+            local wait out="${RUNNER_TEMP:-/tmp}/gitiles.out" err="${RUNNER_TEMP:-/tmp}/gitiles.err"
+            for wait in 0 15 30 60; do
+              if test "$wait" -gt 0; then
+                test $(( $(cat "$waited") + wait )) -le 240 || break
+                echo $(( $(cat "$waited") + wait )) > "$waited"; sleep "$wait"
+              fi
+              if curl -sS --fail-with-body "$@" -o "$out" 2>"$err"; then cat "$out"; return 0; fi
+              grep -q 'error: 429' "$err" || break
+            done
+            cat "$err" >&2; return 1
+          }
+          get=gitiles_get
           for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6 \
                       activity@83d3b196775ea26547854fb88000b4ef5c2649fd \
                       annotation@1c31837541924de174f7b1b14106bc9bc29a0080 annotation@d25969e764bee00b0d8bb519bdd1487ef71e94de \
@@ -478,10 +498,12 @@ jobs:
                       startup@8337e0c05174a73ea6db825b680f461c33144bf4 tracing@538750227118fd2cca14f4de7df81bace1f50dd3 \
                       autofill@7ef7019a95c1b606a0ccd2856b1ad7b332e3501b biometric@c70e4a93bc85cc874a265a67336315991aff82e5 \
                       concurrent@a14b33c6c6a435ff5409f18396180e9b61b1425a \
-                      resourceinspection@8ae940536431022e180d2b13f8981184dc60fa74; do
+                      resourceinspection@8ae940536431022e180d2b13f8981184dc60fa74 \
+                      swiperefreshlayout@6b97b146b743340c9d9b6fa54e735404374f2a5f \
+                      graphics@7e8073001f8db1bc9e0ff39615c67f390a6a6420 \
+                      versionedparcelable@9fd278801e06c07a5d230fd7edbb97e16c322949; do
             dir=${spec%@*}; sha=${spec#*@}
-            # Gitiles answers 429 when read too fast (run 52061688716, lifecycle): curl retries it.
-            get="curl -sS --fail-with-body --retry 3 --retry-delay 10"
+            sleep 1
             echo "--- AOSP frameworks/support@$sha (${dir} release): commit"
             $get --max-time 60 "$gitiles/$sha?format=JSON" | sed 1d \
               | jq -r '.commit + " " + .committer.time + " " + (.message | split("\n")[0])' 2>&1 | head -3 || true
@@ -517,9 +539,14 @@ jobs:
               lifecycle) mods="lifecycle-common lifecycle-livedata-core lifecycle-livedata lifecycle-process lifecycle-runtime lifecycle-viewmodel-savedstate lifecycle-viewmodel"
                          keys="LIFECYCLE" ;;
               startup) mods=startup-runtime; keys="STARTUP" ;;
-              # The key names for these two are not known yet: both spellings are looked for.
-              concurrent) mods=concurrent-futures; keys="CONCURRENT|FUTURES" ;;
+              # concurrent-futures' folder is concurrent/futures (run 52143526236: futures/build.gradle
+              # and futures-ktx/build.gradle); its group's version is LibraryVersions.FUTURES.
+              concurrent) mods=futures; keys="CONCURRENT|FUTURES" ;;
               resourceinspection) mods=resourceinspection-annotation; keys="RESOURCEINSPECTION|RESOURCE_INSPECTION" ;;
+              # The folders of these modules at their commits are not known yet: every build file
+              # under the folder outside tests, samples, benchmarks and lint checks is read.
+              swiperefreshlayout|versionedparcelable) mods=auto; keys=$(echo "$dir" | tr '[:lower:]' '[:upper:]') ;;
+              graphics) mods=auto; keys="VECTORDRAWABLE|VECTORDRAWABLE_ANIMATED" ;;
               tracing) mods="tracing tracing-ktx"; keys="TRACING" ;;
               *) mods=$dir; keys=$(echo "$dir" | tr '[:lower:]' '[:upper:]') ;;
             esac
@@ -532,7 +559,7 @@ jobs:
             # biometric 1.1.0 and concurrent-futures 1.1.0 are from the same years, so they are read
             # there too, and resourceinspection in case its commit has no libraryversions.toml).
             case $dir in
-              collection|exifinterface|startup|autofill|biometric|concurrent|resourceinspection)
+              collection|exifinterface|startup|autofill|biometric|concurrent|resourceinspection|swiperefreshlayout|graphics|versionedparcelable)
                 echo "--- AOSP frameworks/support@$sha: buildSrc/ (recursive): LibraryVersions.kt and LibraryGroups.kt"
                 kts=$($get --max-time 120 "$gitiles/$sha/buildSrc/?format=JSON&recursive=1" | sed 1d \
                   | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)Library(Versions|Groups)\\.kt$"))) | .name' \
@@ -547,14 +574,19 @@ jobs:
             # A group that is not atomic (CORE) leaves the version to each module's own build file:
             # the version, group, type and platform lines of the modules the build uses (log only;
             # a jvm() target would publish an `-jvm` artifact, as annotation-jvm).
-            for mod in $mods; do
-              for f in build.gradle build.gradle.kts; do
-                echo "--- AOSP frameworks/support@$sha: $dir/$mod/$f: mavenVersion and type lines"
-                $get --max-time 60 "$gitiles/$sha/$dir/$mod/$f?format=TEXT" \
-                  | base64 -d 2>&1 \
-                  | grep -nE 'mavenVersion|mavenGroup|LibraryType|^ *type *=|^ *publish *=|androidXMultiplatform|jvm *\(' 2>&1 \
-                  | head -16 || true
-              done
+            if test "$mods" = auto; then
+              paths=$(printf '%s\n' "$tree" \
+                | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)build\\.gradle(\\.kts)?$"))) | .name' 2>/dev/null \
+                | grep -viE 'test|sample|benchmark|lint|integration' | head -8) || true
+            else
+              paths=$(for mod in $mods; do echo "$mod/build.gradle"; echo "$mod/build.gradle.kts"; done)
+            fi
+            for p in $paths; do
+              echo "--- AOSP frameworks/support@$sha: $dir/$p: mavenVersion and type lines"
+              $get --max-time 60 "$gitiles/$sha/$dir/$p?format=TEXT" \
+                | base64 -d 2>&1 \
+                | grep -nE 'mavenVersion|mavenGroup|LibraryType|^ *type *=|^ *publish *=|androidXMultiplatform|jvm *\(' 2>&1 \
+                | head -16 || true
             done
           done
           # Guava's tags for failureaccess and listenablefuture, and failureaccess's POM at v33.0.0 (G93 a),
@@ -568,6 +600,15 @@ jobs:
             gh api "repos/google/guava/contents/futures/failureaccess/pom.xml?ref=$ref" --jq '.content' 2>&1 \
               | base64 -d 2>&1 | grep -nE '<(artifactId|version)>' 2>&1 | head -10 || true
           done
+          # listenablefuture's POM at v33.0.0 (G106; Guava has no listenablefuture tag), log only.
+          echo "--- google/guava@v33.0.0: futures/listenablefuture9999/pom.xml, artifactId and version lines"
+          gh api "repos/google/guava/contents/futures/listenablefuture9999/pom.xml?ref=v33.0.0" --jq '.content' 2>&1 \
+            | base64 -d 2>&1 | grep -nE '<(artifactId|version)>' 2>&1 | head -10 || true
+          # The 1.0.0 AndroidX libraries' release notes give no commit (G105): the tags of AOSP's
+          # frameworks/support that name androidx, as a lead (log only).
+          echo "--- AOSP frameworks/support: tags naming androidx"
+          gitiles_get --max-time 120 "${gitiles}refs/tags?format=JSON" | sed 1d \
+            | jq -r 'keys[] | select(test("androidx"; "i"))' 2>&1 | head -40 || true
           # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
           for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
