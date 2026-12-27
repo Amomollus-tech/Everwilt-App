@@ -203,11 +203,12 @@ APACHE_NOTICE_SOURCES = [
     # files, nor anything in the library's folder (recursive), is named NOTICE at these commits.
     # Annotation is not an atomic group: ANNOTATION = "1.8.1" at the first commit and
     # ANNOTATION_EXPERIMENTAL = "1.4.0" at the second, each module's build.gradle setting
-    # mavenVersion = LibraryVersions.<its key>. annotation-jvm stays unchecked: the log doesn't
-    # show that annotation/annotation publishes it.
+    # mavenVersion = LibraryVersions.<its key>. annotation/annotation/build.gradle also declares
+    # androidXMultiplatform { jvm() } (lines 18 and 20, run 52070444957), the target annotation-jvm
+    # is published from.
     {"project": "Annotation", "source": "platform/frameworks/support@1c31837541924de174f7b1b14106bc9bc29a0080",
-     "probe": "annotation@1c31837541924de174f7b1b14106bc9bc29a0080", "prefix": ("androidx.annotation:annotation:",),
-     "version": "1.8.1"},
+     "probe": "annotation@1c31837541924de174f7b1b14106bc9bc29a0080",
+     "prefix": ("androidx.annotation:annotation:", "androidx.annotation:annotation-jvm:"), "version": "1.8.1"},
     {"project": "Annotation", "source": "platform/frameworks/support@d25969e764bee00b0d8bb519bdd1487ef71e94de",
      "probe": "annotation@d25969e764bee00b0d8bb519bdd1487ef71e94de",
      "prefix": ("androidx.annotation:annotation-experimental:",), "version": "1.4.0"},
@@ -228,6 +229,27 @@ APACHE_NOTICE_SOURCES = [
      "version": "1.2.1"},
     {"project": "Tracing", "source": "platform/frameworks/support@538750227118fd2cca14f4de7df81bace1f50dd3",
      "probe": "tracing@538750227118fd2cca14f4de7df81bace1f50dd3", "prefix": "androidx.tracing:", "version": "1.2.0"},
+    # Lifecycle: LIFECYCLE = "2.6.2", an atomic group (run 52070444957). lifecycle/ holds one NOTICE,
+    # lifecycle-compiler/src/main/resources/NOTICE.txt, which lists javapoet bundled in
+    # lifecycle-compiler, a module the build doesn't use; so the entry names the 7 modules it does use.
+    {"project": "Lifecycle", "source": "platform/frameworks/support@7be61b15f970440682c946bd769cc7e3737acd86",
+     "probe": "lifecycle@7be61b15f970440682c946bd769cc7e3737acd86",
+     "prefix": tuple(f"androidx.lifecycle:lifecycle-{m}:" for m in (
+         "common", "livedata", "livedata-core", "process", "runtime", "viewmodel", "viewmodel-savedstate")),
+     "version": "2.6.2"},
+    # Commits from before libraryversions.toml: buildSrc's LibraryVersions.kt gives the version and
+    # LibraryGroups.kt a LibraryGroup with that version, and the module's build.gradle sets
+    # mavenGroup = LibraryGroups.<key> with no mavenVersion of its own (run 52070444957). Each entry
+    # names the one module the build uses.
+    {"project": "Collection", "source": "platform/frameworks/support@271a55ffaa9a85ba4f84c140c435906d088e79a0",
+     "probe": "collection@271a55ffaa9a85ba4f84c140c435906d088e79a0", "prefix": ("androidx.collection:collection:",),
+     "version": "1.2.0"},
+    {"project": "ExifInterface", "source": "platform/frameworks/support@00bc5313008ea35c4c78635d300238697527b76b",
+     "probe": "exifinterface@00bc5313008ea35c4c78635d300238697527b76b",
+     "prefix": ("androidx.exifinterface:exifinterface:",), "version": "1.3.6"},
+    {"project": "Startup", "source": "platform/frameworks/support@8337e0c05174a73ea6db825b680f461c33144bf4",
+     "probe": "startup@8337e0c05174a73ea6db825b680f461c33144bf4", "prefix": ("androidx.startup:startup-runtime:",),
+     "version": "1.1.1"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",

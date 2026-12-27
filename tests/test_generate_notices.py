@@ -1046,25 +1046,38 @@ class AndroidLibraryTexts(unittest.TestCase):
         self.assertNotIn("not checked yet", everything)
 
     def test_apache_notice_sources_androidx_folders(self):
-        # A non-atomic group's entry names its module: annotation-jvm and annotation-experimental at
-        # 1.8.1 stay unchecked, and annotation-experimental counts only at 1.4.0, under its own commit.
+        # A non-atomic group's entry names its modules: annotation-experimental at 1.8.1 stays
+        # unchecked, and counts only at 1.4.0, under its own commit; annotation-jvm counts with
+        # annotation (its JVM target). Lifecycle names the 7 modules the build uses, so
+        # lifecycle-compiler (whose NOTICE lists javapoet) stays unchecked; the buildSrc-era entries
+        # name one module each.
         coords = ["androidx.annotation:annotation:1.8.1", "androidx.annotation:annotation-jvm:1.8.1",
                   "androidx.annotation:annotation-experimental:1.8.1",
                   "androidx.annotation:annotation-experimental:1.4.0", "androidx.arch.core:core-common:2.2.0",
                   "androidx.arch.core:core-runtime:2.1.0", "androidx.tracing:tracing-ktx:1.2.0",
-                  "androidx.lifecycle:lifecycle-common:2.6.2", "com.google.guava:failureaccess:1.0.2",
-                  "com.google.guava:failureaccess:1.0.1"]
+                  "androidx.lifecycle:lifecycle-common:2.6.2", "androidx.lifecycle:lifecycle-livedata-core:2.6.2",
+                  "androidx.lifecycle:lifecycle-compiler:2.6.2", "androidx.lifecycle:lifecycle-runtime:2.6.1",
+                  "androidx.collection:collection:1.2.0", "androidx.collection:collection-ktx:1.2.0",
+                  "androidx.startup:startup-runtime:1.1.1", "androidx.startup:startup-runtime:1.1.0",
+                  "com.google.guava:failureaccess:1.0.2", "com.google.guava:failureaccess:1.0.1"]
         checked, unchecked = gn.apache_notice_sources(coords)
         self.assertEqual([(s["project"], s["source"].rsplit("@", 1)[1][:7], c) for s, c in checked],
-                         [("Annotation", "1c31837", ["androidx.annotation:annotation:1.8.1"]),
+                         [("Annotation", "1c31837", ["androidx.annotation:annotation-jvm:1.8.1",
+                                                     "androidx.annotation:annotation:1.8.1"]),
                           ("Annotation", "d25969e", ["androidx.annotation:annotation-experimental:1.4.0"]),
                           ("Arch Core", "d00300b", ["androidx.arch.core:core-common:2.2.0"]),
                           ("Tracing", "5387502", ["androidx.tracing:tracing-ktx:1.2.0"]),
+                          ("Lifecycle", "7be61b1", ["androidx.lifecycle:lifecycle-common:2.6.2",
+                                                    "androidx.lifecycle:lifecycle-livedata-core:2.6.2"]),
+                          ("Collection", "271a55f", ["androidx.collection:collection:1.2.0"]),
+                          ("Startup", "8337e0c", ["androidx.startup:startup-runtime:1.1.1"]),
                           ("Guava failureaccess", "failure", ["com.google.guava:failureaccess:1.0.2"])])
         self.assertEqual(unchecked, ["androidx.annotation:annotation-experimental:1.8.1",
-                                     "androidx.annotation:annotation-jvm:1.8.1",
                                      "androidx.arch.core:core-runtime:2.1.0",
-                                     "androidx.lifecycle:lifecycle-common:2.6.2",
+                                     "androidx.collection:collection-ktx:1.2.0",
+                                     "androidx.lifecycle:lifecycle-compiler:2.6.2",
+                                     "androidx.lifecycle:lifecycle-runtime:2.6.1",
+                                     "androidx.startup:startup-runtime:1.1.0",
                                      "com.google.guava:failureaccess:1.0.1"])
 
     def test_pending_library_listed(self):
