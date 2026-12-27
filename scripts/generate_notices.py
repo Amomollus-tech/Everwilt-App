@@ -174,6 +174,32 @@ ANDROID_LIBRARY_TEXTS = [
 # committed tree.)
 ANDROID_TEXTS_PENDING: list[str] = []
 
+# The source repositories of Apache-2.0 libraries without a licence file of their own whose files at
+# the root, at the tag of the build's version, CI's informational notices step logs. The lead read
+# those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni in D-G85-G87,
+# Media3 in D-G90-G91). A library is counted as checked only when its coordinate starts with `prefix` and its
+# version is `version`; every other Apache-2.0 library without a licence file is named as not
+# checked. (A test checks that each `source` is still in the CI step and matches a library.)
+APACHE_NOTICE_SOURCES = [
+    {"project": "Media3", "source": "androidx/media@1.4.1", "prefix": "androidx.media3:", "version": "1.4.1"},
+    {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
+     "version": "0.7.0"},
+    {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",
+     "version": "0.12.1"},
+    {"project": "Guava", "source": "google/guava@v33.0.0", "prefix": "com.google.guava:guava:",
+     "version": "33.0.0-android"},
+    {"project": "OkHttp", "source": "square/okhttp@parent-4.9.2", "prefix": "com.squareup.okhttp3:",
+     "version": "4.9.2"},
+    {"project": "Okio", "source": "square/okio@parent-2.9.0", "prefix": "com.squareup.okio:", "version": "2.9.0"},
+    {"project": "Kotlin", "source": "JetBrains/kotlin@v2.1.20", "prefix": "org.jetbrains.kotlin:",
+     "version": "2.1.20"},
+    {"project": "kotlinx.coroutines", "source": "Kotlin/kotlinx.coroutines@1.7.3", "prefix": "org.jetbrains.kotlinx:",
+     "version": "1.7.3"},
+    {"project": "JetBrains annotations", "source": "JetBrains/java-annotations@23.0.0",
+     "prefix": "org.jetbrains:annotations:", "version": "23.0.0"},
+    {"project": "JSpecify", "source": "jspecify/jspecify@v1.0.0", "prefix": "org.jspecify:", "version": "1.0.0"},
+]
+
 # Native libraries in the APK that come from a component no other table lists. Recorded by hand
 # from the APK's native libraries (ANDROID_SO, copied from CI): a row is listed while its `so` is
 # in that file, and it is an error if `needed_by` no longer needs it there, or (`origin`) if
@@ -673,6 +699,43 @@ def android_library_texts(root: Path, android: list[dict]) -> tuple[list[tuple[d
     return out, pending, only_embedded
 
 
+def apache_notice_sources(coords: list[str]) -> tuple[list[tuple[dict, list[str]]], list[str]]:
+    """The APACHE_NOTICE_SOURCES entries with the libraries of `coords` each covers (prefix and version
+    both match), and the libraries none covers."""
+    checked: dict[int, list[str]] = {}
+    unchecked: list[str] = []
+    for coord in sorted(coords):
+        version = coord.rsplit(":", 1)[1]
+        hit = next((i for i, s in enumerate(APACHE_NOTICE_SOURCES)
+                    if coord.startswith(s["prefix"]) and version == s["version"]), None)
+        if hit is None:
+            unchecked.append(coord)
+        else:
+            checked.setdefault(hit, []).append(coord)
+    return [(APACHE_NOTICE_SOURCES[i], c) for i, c in sorted(checked.items())], unchecked
+
+
+def apache_notice_sentence(coords: list[str]) -> str:
+    """What the notices say about NOTICE files for the Apache-2.0 libraries without a licence file."""
+    checked, unchecked = apache_notice_sources(coords)
+    out = " These Apache-2.0 libraries ship no NOTICE file either."
+    if checked:
+        named = [f"{s['project']} (`{s['source']}`, {len(c)} librar{'ies' if len(c) > 1 else 'y'})"
+                 for s, c in checked]
+        out += (f" The source repositories of {and_list(named)} have no NOTICE file at the root at those "
+                "tags (CI logs the files there; read by hand, see `docs/DECISIONS.md`).")
+    if unchecked:
+        androidx = [c for c in unchecked if c.startswith("androidx.")]
+        rest = [f"`{c}`" for c in unchecked if not c.startswith("androidx.")]
+        other = " other" if any(s["prefix"].startswith("androidx.") for s, _ in checked) else ""
+        if len(androidx) > 1:
+            rest.insert(0, f"the {len(androidx)}{other} `androidx.*` libraries")
+        else:
+            rest = [f"`{c}`" for c in androidx] + rest
+        out += f" Whether the source of {and_list(rest)} has a NOTICE file to pass on is not checked yet."
+    return out
+
+
 def parse_native_libs(text: str) -> dict[str, set[str]]:
     """.so name -> the libraries it needs, merged over ABIs ("<abi>/<name>.so: a.so, b.so")."""
     out: dict[str, set[str]] = {}
@@ -1071,8 +1134,7 @@ def render(root: Path) -> str:
                      for c in lib_embedded) + ")." if n_without else "")
         + (f" Their licence texts: {'; '.join(tied)}." if tied else "")
         + (f" Not included yet: the texts of {and_list([f'`{c}`' for c in lib_pending])}." if lib_pending else "")
-        + (" Whether the Apache-2.0 projects have NOTICE files to pass on is not checked yet."
-           if any(r.get("license") == "Apache-2.0" for r, _ in lib_texts) else ""),
+        + "".join(apache_notice_sentence(c) for r, c in lib_texts if r.get("license") == "Apache-2.0"),
         "",
         "The licence files of the code linked statically into the native libraries"
         + (f" and of {and_list(with_text)}" if with_text else "")

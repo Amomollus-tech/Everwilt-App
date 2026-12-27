@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -1004,7 +1005,35 @@ class AndroidLibraryTexts(unittest.TestCase):
         self.assertIn("Yoga's `LICENSE` (entry `facebook/yoga@v1.19.0/LICENSE` in "
                       "`docs/notices/static-licence-texts.txt`) for `com.facebook.yoga:proguard-annotations:1.19.0`", para)
         self.assertNotIn("Not included yet", para)
-        self.assertIn("NOTICE files to pass on is not checked yet", para)
+        self.assertIn("These Apache-2.0 libraries ship no NOTICE file either. The source repositories of Kotlin "
+                      "(`JetBrains/kotlin@v2.1.20`, 1 library) have no NOTICE file at the root at those tags", para)
+        self.assertIn("Whether the source of `androidx.core:core:1.13.1` has a NOTICE file to pass on is not checked yet.",
+                      para)
+
+    def test_apache_notice_sources_need_prefix_and_version(self):
+        coords = ["androidx.media3:media3-common:1.4.1", "androidx.media3:media3-common:1.4.2",
+                  "androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.7.0",
+                  "org.jetbrains.kotlin:kotlin-stdlib:2.1.20", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
+                  "org.jetbrains:annotations:23.0.0", "org.jetbrains:annotations:13.0"]
+        checked, unchecked = gn.apache_notice_sources(coords)
+        self.assertEqual([(s["project"], c) for s, c in checked],
+                         [("Media3", ["androidx.media3:media3-common:1.4.1"]),
+                          ("Kotlin", ["org.jetbrains.kotlin:kotlin-stdlib:2.1.20"]),
+                          ("JetBrains annotations", ["org.jetbrains:annotations:23.0.0"])])
+        self.assertEqual(unchecked, ["androidx.appcompat:appcompat:1.7.0", "androidx.core:core:1.13.1",
+                                     "androidx.media3:media3-common:1.4.2", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20",
+                                     "org.jetbrains:annotations:13.0"])
+        sentence = gn.apache_notice_sentence(coords)
+        self.assertIn("Media3 (`androidx/media@1.4.1`, 1 library), Kotlin (`JetBrains/kotlin@v2.1.20`, 1 library) and "
+                      "JetBrains annotations (`JetBrains/java-annotations@23.0.0`, 1 library) have no NOTICE file", sentence)
+        self.assertIn("Whether the source of the 3 other `androidx.*` libraries, "
+                      "`org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20` and `org.jetbrains:annotations:13.0` has a "
+                      "NOTICE file to pass on is not checked yet.", sentence)
+        none = gn.apache_notice_sentence(["androidx.core:core:1.13.1", "androidx.appcompat:appcompat:1.7.0"])
+        self.assertNotIn("source repositories of", none)
+        self.assertIn("the 2 `androidx.*` libraries has", none)
+        everything = gn.apache_notice_sentence(["org.jspecify:jspecify:1.0.0"])
+        self.assertNotIn("not checked yet", everything)
 
     def test_pending_library_listed(self):
         tree = LIB_TREE.replace("+--- androidx.core", "+--- com.example.wait:lib:1.0.0\n+--- androidx.core")
@@ -1143,6 +1172,13 @@ class AndroidLibraryTexts(unittest.TestCase):
         self.assertIn("com.squareup.okhttp3:okhttp:4.9.2", dict((r["name"], c) for r, c in covered)["the Apache License 2.0"])
         n = sum(len(c) for _, c in covered) + len(pending)
         self.assertEqual(n, len(gn.libraries_without_files((REPO / gn.ANDROID_TEXTS).read_text(encoding="utf-8"))) + 1)
+        apache = dict((r["name"], c) for r, c in covered)["the Apache License 2.0"]
+        checked, _ = gn.apache_notice_sources(apache)
+        self.assertEqual(len(checked), len(gn.APACHE_NOTICE_SOURCES), "an APACHE_NOTICE_SOURCES entry covers nothing")
+        ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        for s in gn.APACHE_NOTICE_SOURCES:
+            self.assertRegex(ci, r"(?<![\w/.-])" + re.escape(s["source"]) + r"(?![\w.-])",
+                             f"{s['source']} is not probed by the CI notices step")
 
 
 if __name__ == "__main__":
