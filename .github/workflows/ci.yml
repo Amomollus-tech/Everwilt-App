@@ -543,10 +543,13 @@ jobs:
               # and futures-ktx/build.gradle); its group's version is LibraryVersions.FUTURES.
               concurrent) mods=futures; keys="CONCURRENT|FUTURES" ;;
               resourceinspection) mods=resourceinspection-annotation; keys="RESOURCEINSPECTION|RESOURCE_INSPECTION" ;;
-              # The folders of these modules at their commits are not known yet: every build file
-              # under the folder outside tests, samples, benchmarks and lint checks is read.
-              swiperefreshlayout|versionedparcelable) mods=auto; keys=$(echo "$dir" | tr '[:lower:]' '[:upper:]') ;;
-              graphics) mods=auto; keys="VECTORDRAWABLE|VECTORDRAWABLE_ANIMATED" ;;
+              # The module folders run 52154245543 listed at these commits (build files
+              # swiperefreshlayout/build.gradle, drawable/static/build.gradle and
+              # drawable/animated/build.gradle, and versionedparcelable/'s own build.gradle, "." here);
+              # versionedparcelable's build.gradle names LibraryVersions.VERSIONED_PARCELABLE.
+              swiperefreshlayout) mods=swiperefreshlayout; keys="SWIPEREFRESHLAYOUT" ;;
+              versionedparcelable) mods=.; keys="VERSIONEDPARCELABLE|VERSIONED_PARCELABLE" ;;
+              graphics) mods="drawable/static drawable/animated"; keys="VECTORDRAWABLE|VECTORDRAWABLE_ANIMATED" ;;
               tracing) mods="tracing tracing-ktx"; keys="TRACING" ;;
               *) mods=$dir; keys=$(echo "$dir" | tr '[:lower:]' '[:upper:]') ;;
             esac
@@ -574,13 +577,19 @@ jobs:
             # A group that is not atomic (CORE) leaves the version to each module's own build file:
             # the version, group, type and platform lines of the modules the build uses (log only;
             # a jvm() target would publish an `-jvm` artifact, as annotation-jvm).
-            if test "$mods" = auto; then
-              paths=$(printf '%s\n' "$tree" \
-                | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)build\\.gradle(\\.kts)?$"))) | .name' 2>/dev/null \
-                | grep -viE 'test|sample|benchmark|lint|integration' | head -8) || true
-            else
-              paths=$(for mod in $mods; do echo "$mod/build.gradle"; echo "$mod/build.gradle.kts"; done)
-            fi
+            paths=$(for mod in $mods; do
+              if test "$mod" = .; then echo build.gradle; echo build.gradle.kts
+              else echo "$mod/build.gradle"; echo "$mod/build.gradle.kts"; fi
+            done)
+            # Where a module's folder is not named after its artifact (concurrent/futures,
+            # graphics/drawable/*), settings.gradle's lines naming the folder give the Gradle
+            # project, whose name the artifact takes (log only).
+            case $dir in
+              concurrent|graphics|versionedparcelable)
+                echo "--- AOSP frameworks/support@$sha: settings.gradle: lines naming $dir"
+                $get --max-time 60 "$gitiles/$sha/settings.gradle?format=TEXT" \
+                  | base64 -d 2>&1 | grep -nE "[\"'/:]$dir([\"'/:]|$)" 2>&1 | head -12 || true ;;
+            esac
             for p in $paths; do
               echo "--- AOSP frameworks/support@$sha: $dir/$p: mavenVersion and type lines"
               $get --max-time 60 "$gitiles/$sha/$dir/$p?format=TEXT" \
