@@ -464,7 +464,8 @@ jobs:
           # the POMs name AOSP's platform/frameworks/support, so read them from its Gitiles (JSON
           # answers start with a ")]}'" line): the commit, the files at the root, and every file
           # named NOTICE in the library's folder (recursive), log only. The commits after activity's
-          # are the ends of the release logs G96 quoted (leads only, until this log is read).
+          # are the ends of the release logs G96 quoted (leads only, until this log is read), and
+          # autofill's the end of the 1.1.0 log G98 quoted (a lead only).
           gitiles=https://android.googlesource.com/platform/frameworks/support/+
           for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6 \
                       activity@83d3b196775ea26547854fb88000b4ef5c2649fd \
@@ -473,7 +474,8 @@ jobs:
                       emoji2@a31add952e44ab4aa0fac28de27e3d2f8a7a726b exifinterface@00bc5313008ea35c4c78635d300238697527b76b \
                       fragment@16c70a04b803a84c147e758bfce0e6d2051f2fa2 lifecycle@7be61b15f970440682c946bd769cc7e3737acd86 \
                       profileinstaller@3305e24b86112613150e9999ff18ea462a5ab76b savedstate@800c80137427602e8e003b8aad0e3051436bdd17 \
-                      startup@8337e0c05174a73ea6db825b680f461c33144bf4 tracing@538750227118fd2cca14f4de7df81bace1f50dd3; do
+                      startup@8337e0c05174a73ea6db825b680f461c33144bf4 tracing@538750227118fd2cca14f4de7df81bace1f50dd3 \
+                      autofill@7ef7019a95c1b606a0ccd2856b1ad7b332e3501b; do
             dir=${spec%@*}; sha=${spec#*@}
             # Gitiles answers 429 when read too fast (run 52061688716, lifecycle): curl retries it.
             get="curl -sS --fail-with-body --retry 3 --retry-delay 10"
@@ -520,9 +522,10 @@ jobs:
               | base64 -d 2>&1 | grep -E "^($keys) *=" 2>&1 | head -8 || true
             # Older commits have no libraryversions.toml (collection, exifinterface, startup in run
             # 52061688716): their versions and groups were in buildSrc's LibraryVersions.kt and
-            # LibraryGroups.kt. The lines naming the keys there (log only).
+            # LibraryGroups.kt. The lines naming the keys there (log only; autofill 1.1.0 is from
+            # the same years, so it is read there too).
             case $dir in
-              collection|exifinterface|startup)
+              collection|exifinterface|startup|autofill)
                 echo "--- AOSP frameworks/support@$sha: buildSrc/ (recursive): LibraryVersions.kt and LibraryGroups.kt"
                 kts=$($get --max-time 120 "$gitiles/$sha/buildSrc/?format=JSON&recursive=1" | sed 1d \
                   | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)Library(Versions|Groups)\\.kt$"))) | .name' \
