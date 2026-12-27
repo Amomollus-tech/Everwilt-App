@@ -476,6 +476,16 @@ jobs:
             curl -sS --fail-with-body --max-time 120 "$gitiles/$sha/$dir/?format=JSON&recursive=1" | sed 1d \
               | jq -r '"entries: \(.entries | length)", (.entries[] | select(.type == "blob" and (.name | test("(^|/)NOTICE([._-][^/]*)?$"; "i"))) | .name)' \
               2>&1 | head -40 || true
+            # Which modules that folder holds (their build files), and the versions the commit
+            # releases (libraryversions.toml; Gitiles' TEXT format is base64), so a library counts
+            # only at the version it was released at (log only).
+            echo "--- AOSP frameworks/support@$sha: $dir/ (recursive): build files"
+            curl -sS --fail-with-body --max-time 120 "$gitiles/$sha/$dir/?format=JSON&recursive=1" | sed 1d \
+              | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)build\\.gradle(\\.kts)?$"))) | .name' \
+              2>&1 | head -40 || true
+            echo "--- AOSP frameworks/support@$sha: libraryversions.toml, APPCOMPAT and CORE"
+            curl -sS --fail-with-body --max-time 60 "$gitiles/$sha/libraryversions.toml?format=TEXT" \
+              | base64 -d 2>&1 | grep -E '^(APPCOMPAT|CORE) *=' 2>&1 | head -5 || true
           done
           # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
           for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
