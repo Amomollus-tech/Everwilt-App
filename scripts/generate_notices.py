@@ -179,7 +179,8 @@ ANDROID_TEXTS_PENDING: list[str] = []
 # The lead read those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni
 # in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-G92-G94, Activity, core and the older Kotlin tags in
 # D-G95-G96, eight more AndroidX folders and failureaccess in D-R66, Biometric, ResourceInspection and
-# SwipeRefreshLayout in D-G107-G108). A library is counted as checked
+# SwipeRefreshLayout in D-G107-G108, Concurrent, VectorDrawable and VersionedParcelable in D-G109-G110).
+# A library is counted as checked
 # only when its coordinate starts with `prefix` (or one of them, when it is a tuple) and its version
 # is `version`; every other Apache-2.0 library without a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
 # when it has none, is still in the CI step, and that each entry matches a library.)
@@ -272,6 +273,26 @@ APACHE_NOTICE_SOURCES = [
      "source": "platform/frameworks/support@6b97b146b743340c9d9b6fa54e735404374f2a5f",
      "probe": "swiperefreshlayout@6b97b146b743340c9d9b6fa54e735404374f2a5f",
      "prefix": ("androidx.swiperefreshlayout:swiperefreshlayout:",), "version": "1.1.0"},
+    # Module folders not named after the artifact, read by run 52165503339: settings.gradle names the
+    # Gradle project for each (includeProject(":concurrent:concurrent-futures", "concurrent/futures"),
+    # (":vectordrawable", "graphics/drawable/static"), (":vectordrawable-animated",
+    # "graphics/drawable/animated"), (":versionedparcelable", "versionedparcelable")), and the artifact
+    # takes the project's name. No NOTICE at the root or in the folder (concurrent/ 70 entries,
+    # graphics/ 268, versionedparcelable/ 50). Concurrent: FUTURES = Version("1.1.0") in a LibraryGroup,
+    # the module with no mavenVersion. VectorDrawable and VersionedParcelable: groups without a version
+    # (LibraryGroup(…, false)); each module sets mavenVersion = LibraryVersions.<key>, and
+    # VECTORDRAWABLE, VECTORDRAWABLE_ANIMATED = Version("1.1.0"), VERSIONED_PARCELABLE = Version("1.1.1").
+    {"project": "Concurrent", "source": "platform/frameworks/support@a14b33c6c6a435ff5409f18396180e9b61b1425a",
+     "probe": "concurrent@a14b33c6c6a435ff5409f18396180e9b61b1425a",
+     "prefix": ("androidx.concurrent:concurrent-futures:",), "version": "1.1.0"},
+    {"project": "VectorDrawable", "source": "platform/frameworks/support@7e8073001f8db1bc9e0ff39615c67f390a6a6420",
+     "probe": "graphics@7e8073001f8db1bc9e0ff39615c67f390a6a6420",
+     "prefix": ("androidx.vectordrawable:vectordrawable:", "androidx.vectordrawable:vectordrawable-animated:"),
+     "version": "1.1.0"},
+    {"project": "VersionedParcelable",
+     "source": "platform/frameworks/support@9fd278801e06c07a5d230fd7edbb97e16c322949",
+     "probe": "versionedparcelable@9fd278801e06c07a5d230fd7edbb97e16c322949",
+     "prefix": ("androidx.versionedparcelable:versionedparcelable:",), "version": "1.1.1"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",

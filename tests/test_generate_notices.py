@@ -1051,7 +1051,10 @@ class AndroidLibraryTexts(unittest.TestCase):
         # annotation (its JVM target). Lifecycle names the 7 modules the build uses, so
         # lifecycle-compiler (whose NOTICE lists javapoet) stays unchecked; the buildSrc-era entries
         # name one module each (so a made-up autofill-ktx, biometric-ktx or resourceinspection-processor
-        # stays unchecked, as does swiperefreshlayout at 1.0.0).
+        # stays unchecked, as does swiperefreshlayout at 1.0.0). Concurrent, VectorDrawable and
+        # VersionedParcelable name the projects settings.gradle gives their folders, so
+        # concurrent-futures-ktx, vectordrawable-seekable, versionedparcelable-annotation and the
+        # older versions stay unchecked.
         coords = ["androidx.annotation:annotation:1.8.1", "androidx.annotation:annotation-jvm:1.8.1",
                   "androidx.annotation:annotation-experimental:1.8.1",
                   "androidx.annotation:annotation-experimental:1.4.0", "androidx.arch.core:core-common:2.2.0",
@@ -1067,6 +1070,15 @@ class AndroidLibraryTexts(unittest.TestCase):
                   "androidx.resourceinspection:resourceinspection-processor:1.0.1",
                   "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
                   "androidx.swiperefreshlayout:swiperefreshlayout:1.0.0",
+                  "androidx.concurrent:concurrent-futures:1.1.0", "androidx.concurrent:concurrent-futures:1.0.0",
+                  "androidx.concurrent:concurrent-futures-ktx:1.1.0",
+                  "androidx.vectordrawable:vectordrawable:1.1.0",
+                  "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+                  "androidx.vectordrawable:vectordrawable-seekable:1.1.0",
+                  "androidx.vectordrawable:vectordrawable:1.0.0",
+                  "androidx.versionedparcelable:versionedparcelable:1.1.1",
+                  "androidx.versionedparcelable:versionedparcelable:1.0.0",
+                  "androidx.versionedparcelable:versionedparcelable-annotation:1.1.1",
                   "com.google.guava:failureaccess:1.0.2", "com.google.guava:failureaccess:1.0.1"]
         checked, unchecked = gn.apache_notice_sources(coords)
         self.assertEqual([(s["project"], s["source"].rsplit("@", 1)[1][:7], c) for s, c in checked],
@@ -1084,6 +1096,11 @@ class AndroidLibraryTexts(unittest.TestCase):
                           ("ResourceInspection", "8ae9405",
                            ["androidx.resourceinspection:resourceinspection-annotation:1.0.1"]),
                           ("SwipeRefreshLayout", "6b97b14", ["androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"]),
+                          ("Concurrent", "a14b33c", ["androidx.concurrent:concurrent-futures:1.1.0"]),
+                          ("VectorDrawable", "7e80730", ["androidx.vectordrawable:vectordrawable-animated:1.1.0",
+                                                         "androidx.vectordrawable:vectordrawable:1.1.0"]),
+                          ("VersionedParcelable", "9fd2788",
+                           ["androidx.versionedparcelable:versionedparcelable:1.1.1"]),
                           ("Guava failureaccess", "failure", ["com.google.guava:failureaccess:1.0.2"])])
         self.assertEqual(unchecked, ["androidx.annotation:annotation-experimental:1.8.1",
                                      "androidx.arch.core:core-runtime:2.1.0",
@@ -1091,11 +1108,17 @@ class AndroidLibraryTexts(unittest.TestCase):
                                      "androidx.autofill:autofill:1.0.0",
                                      "androidx.biometric:biometric-ktx:1.1.0",
                                      "androidx.collection:collection-ktx:1.2.0",
+                                     "androidx.concurrent:concurrent-futures-ktx:1.1.0",
+                                     "androidx.concurrent:concurrent-futures:1.0.0",
                                      "androidx.lifecycle:lifecycle-compiler:2.6.2",
                                      "androidx.lifecycle:lifecycle-runtime:2.6.1",
                                      "androidx.resourceinspection:resourceinspection-processor:1.0.1",
                                      "androidx.startup:startup-runtime:1.1.0",
                                      "androidx.swiperefreshlayout:swiperefreshlayout:1.0.0",
+                                     "androidx.vectordrawable:vectordrawable-seekable:1.1.0",
+                                     "androidx.vectordrawable:vectordrawable:1.0.0",
+                                     "androidx.versionedparcelable:versionedparcelable-annotation:1.1.1",
+                                     "androidx.versionedparcelable:versionedparcelable:1.0.0",
                                      "com.google.guava:failureaccess:1.0.1"])
 
     def test_pending_library_listed(self):
