@@ -178,7 +178,8 @@ ANDROID_TEXTS_PENDING: list[str] = []
 # the root, at the tag (or AOSP commit) of the build's version, CI's informational notices step logs.
 # The lead read those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni
 # in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-G92-G94, Activity, core and the older Kotlin tags in
-# D-G95-G96, eight more AndroidX folders and failureaccess in D-R66). A library is counted as checked
+# D-G95-G96, eight more AndroidX folders and failureaccess in D-R66, Biometric, ResourceInspection and
+# SwipeRefreshLayout in D-G107-G108). A library is counted as checked
 # only when its coordinate starts with `prefix` (or one of them, when it is a tuple) and its version
 # is `version`; every other Apache-2.0 library without a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
 # when it has none, is still in the CI step, and that each entry matches a library.)
@@ -256,6 +257,21 @@ APACHE_NOTICE_SOURCES = [
     {"project": "Autofill", "source": "platform/frameworks/support@7ef7019a95c1b606a0ccd2856b1ad7b332e3501b",
      "probe": "autofill@7ef7019a95c1b606a0ccd2856b1ad7b332e3501b", "prefix": ("androidx.autofill:autofill:",),
      "version": "1.1.0"},
+    # The same layout at the release commits G102 and G105 gave, read by run 52154245543: no NOTICE at
+    # the root or in the folder (biometric/ 170 entries, resourceinspection/ 20, swiperefreshlayout/
+    # 76); LibraryVersions.kt has the version, LibraryGroups.kt a LibraryGroup with it, and the
+    # module's build.gradle sets mavenGroup = LibraryGroups.<key> with no mavenVersion.
+    {"project": "Biometric", "source": "platform/frameworks/support@c70e4a93bc85cc874a265a67336315991aff82e5",
+     "probe": "biometric@c70e4a93bc85cc874a265a67336315991aff82e5", "prefix": ("androidx.biometric:biometric:",),
+     "version": "1.1.0"},
+    {"project": "ResourceInspection",
+     "source": "platform/frameworks/support@8ae940536431022e180d2b13f8981184dc60fa74",
+     "probe": "resourceinspection@8ae940536431022e180d2b13f8981184dc60fa74",
+     "prefix": ("androidx.resourceinspection:resourceinspection-annotation:",), "version": "1.0.1"},
+    {"project": "SwipeRefreshLayout",
+     "source": "platform/frameworks/support@6b97b146b743340c9d9b6fa54e735404374f2a5f",
+     "probe": "swiperefreshlayout@6b97b146b743340c9d9b6fa54e735404374f2a5f",
+     "prefix": ("androidx.swiperefreshlayout:swiperefreshlayout:",), "version": "1.1.0"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",
