@@ -453,7 +453,8 @@ jobs:
                       BoltsFramework/Bolts-Android@v1.4.0 facebookincubator/fbjni@v0.7.0 facebook/SoLoader@v0.12.1 \
                       square/okhttp@parent-4.9.2 square/okio@parent-2.9.0 google/guava@v33.0.0 \
                       Kotlin/kotlinx.coroutines@1.7.3 JetBrains/kotlin@v2.1.20 jspecify/jspecify@v1.0.0 \
-                      JetBrains/java-annotations@23.0.0 JetBrains/kotlin@v1.3.72 JetBrains/kotlin@v1.8.20; do
+                      JetBrains/java-annotations@23.0.0 JetBrains/kotlin@v1.3.72 JetBrains/kotlin@v1.8.20 \
+                      google/guava@failureaccess-v1.0.2; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
             gh api "repos/${spec%@*}/contents?ref=${spec#*@}" --jq '.[] | select(.type == "file") | .name' \
               2>&1 | head -60 || true
@@ -462,10 +463,17 @@ jobs:
           # Those commits are not on the github.com/androidx/androidx mirror (run 52023407172, G91 a);
           # the POMs name AOSP's platform/frameworks/support, so read them from its Gitiles (JSON
           # answers start with a ")]}'" line): the commit, the files at the root, and every file
-          # named NOTICE in the library's folder (recursive), log only.
+          # named NOTICE in the library's folder (recursive), log only. The commits after activity's
+          # are the ends of the release logs G96 quoted (leads only, until this log is read).
           gitiles=https://android.googlesource.com/platform/frameworks/support/+
           for spec in appcompat@31e0791ed498d528e1ee51f54e0c7cd334729997 core@3be294a272164cf1920219d3e09cbabfefeb1de6 \
-                      activity@83d3b196775ea26547854fb88000b4ef5c2649fd; do
+                      activity@83d3b196775ea26547854fb88000b4ef5c2649fd \
+                      annotation@1c31837541924de174f7b1b14106bc9bc29a0080 annotation@d25969e764bee00b0d8bb519bdd1487ef71e94de \
+                      arch/core@d00300b06c00dbf348f871980400948cdf7b10dc collection@271a55ffaa9a85ba4f84c140c435906d088e79a0 \
+                      emoji2@a31add952e44ab4aa0fac28de27e3d2f8a7a726b exifinterface@00bc5313008ea35c4c78635d300238697527b76b \
+                      fragment@16c70a04b803a84c147e758bfce0e6d2051f2fa2 lifecycle@7be61b15f970440682c946bd769cc7e3737acd86 \
+                      profileinstaller@3305e24b86112613150e9999ff18ea462a5ab76b savedstate@800c80137427602e8e003b8aad0e3051436bdd17 \
+                      startup@8337e0c05174a73ea6db825b680f461c33144bf4 tracing@538750227118fd2cca14f4de7df81bace1f50dd3; do
             dir=${spec%@*}; sha=${spec#*@}
             echo "--- AOSP frameworks/support@$sha (${dir} release): commit"
             curl -sS --fail-with-body --max-time 60 "$gitiles/$sha?format=JSON" | sed 1d \
@@ -484,16 +492,25 @@ jobs:
             curl -sS --fail-with-body --max-time 120 "$gitiles/$sha/$dir/?format=JSON&recursive=1" | sed 1d \
               | jq -r '.entries[] | select(.type == "blob" and (.name | test("(^|/)build\\.gradle(\\.kts)?$"))) | .name' \
               2>&1 | head -40 || true
-            echo "--- AOSP frameworks/support@$sha: libraryversions.toml, APPCOMPAT, CORE and ACTIVITY"
-            curl -sS --fail-with-body --max-time 60 "$gitiles/$sha/libraryversions.toml?format=TEXT" \
-              | base64 -d 2>&1 | grep -E '^(APPCOMPAT|CORE|ACTIVITY) *=' 2>&1 | head -8 || true
-            # CORE is not an atomic group, so each module's own build file says which version it
-            # publishes: the mavenVersion and type lines of the modules the build uses (log only).
+            # The modules the build uses from that folder, and their libraryversions.toml keys.
             case $dir in
-              appcompat) mods="appcompat appcompat-resources" ;;
-              core) mods="core core-ktx" ;;
-              *) mods=$dir ;;
+              appcompat) mods="appcompat appcompat-resources"; keys="APPCOMPAT|CORE|ACTIVITY" ;;
+              core) mods="core core-ktx"; keys="APPCOMPAT|CORE|ACTIVITY" ;;
+              activity) mods=activity; keys="APPCOMPAT|CORE|ACTIVITY" ;;
+              annotation) mods="annotation annotation-experimental"; keys="ANNOTATION|ANNOTATION_EXPERIMENTAL" ;;
+              arch/core) mods="core-common core-runtime"; keys="ARCH_CORE" ;;
+              emoji2) mods="emoji2 emoji2-views-helper"; keys="EMOJI2" ;;
+              lifecycle) mods="lifecycle-common lifecycle-livedata-core lifecycle-livedata lifecycle-process lifecycle-runtime lifecycle-viewmodel-savedstate lifecycle-viewmodel"
+                         keys="LIFECYCLE" ;;
+              startup) mods=startup-runtime; keys="STARTUP" ;;
+              tracing) mods="tracing tracing-ktx"; keys="TRACING" ;;
+              *) mods=$dir; keys=$(echo "$dir" | tr '[:lower:]' '[:upper:]') ;;
             esac
+            echo "--- AOSP frameworks/support@$sha: libraryversions.toml, ${keys//|/, }"
+            curl -sS --fail-with-body --max-time 60 "$gitiles/$sha/libraryversions.toml?format=TEXT" \
+              | base64 -d 2>&1 | grep -E "^($keys) *=" 2>&1 | head -8 || true
+            # A group that is not atomic (CORE) leaves the version to each module's own build file:
+            # the mavenVersion and type lines of the modules the build uses (log only).
             for mod in $mods; do
               for f in build.gradle build.gradle.kts; do
                 echo "--- AOSP frameworks/support@$sha: $dir/$mod/$f: mavenVersion and type lines"
