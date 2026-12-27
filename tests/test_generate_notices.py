@@ -1045,6 +1045,28 @@ class AndroidLibraryTexts(unittest.TestCase):
         everything = gn.apache_notice_sentence(["org.jspecify:jspecify:1.0.0"])
         self.assertNotIn("not checked yet", everything)
 
+    def test_apache_notice_sources_androidx_folders(self):
+        # A non-atomic group's entry names its module: annotation-jvm and annotation-experimental at
+        # 1.8.1 stay unchecked, and annotation-experimental counts only at 1.4.0, under its own commit.
+        coords = ["androidx.annotation:annotation:1.8.1", "androidx.annotation:annotation-jvm:1.8.1",
+                  "androidx.annotation:annotation-experimental:1.8.1",
+                  "androidx.annotation:annotation-experimental:1.4.0", "androidx.arch.core:core-common:2.2.0",
+                  "androidx.arch.core:core-runtime:2.1.0", "androidx.tracing:tracing-ktx:1.2.0",
+                  "androidx.lifecycle:lifecycle-common:2.6.2", "com.google.guava:failureaccess:1.0.2",
+                  "com.google.guava:failureaccess:1.0.1"]
+        checked, unchecked = gn.apache_notice_sources(coords)
+        self.assertEqual([(s["project"], s["source"].rsplit("@", 1)[1][:7], c) for s, c in checked],
+                         [("Annotation", "1c31837", ["androidx.annotation:annotation:1.8.1"]),
+                          ("Annotation", "d25969e", ["androidx.annotation:annotation-experimental:1.4.0"]),
+                          ("Arch Core", "d00300b", ["androidx.arch.core:core-common:2.2.0"]),
+                          ("Tracing", "5387502", ["androidx.tracing:tracing-ktx:1.2.0"]),
+                          ("Guava failureaccess", "failure", ["com.google.guava:failureaccess:1.0.2"])])
+        self.assertEqual(unchecked, ["androidx.annotation:annotation-experimental:1.8.1",
+                                     "androidx.annotation:annotation-jvm:1.8.1",
+                                     "androidx.arch.core:core-runtime:2.1.0",
+                                     "androidx.lifecycle:lifecycle-common:2.6.2",
+                                     "com.google.guava:failureaccess:1.0.1"])
+
     def test_pending_library_listed(self):
         tree = LIB_TREE.replace("+--- androidx.core", "+--- com.example.wait:lib:1.0.0\n+--- androidx.core")
         files = licence_files(tree, (*LIB_WITHOUT, "com.example.wait:lib:1.0.0"), no_archive=LIB_NO_ARCHIVE)

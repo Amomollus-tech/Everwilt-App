@@ -178,9 +178,9 @@ ANDROID_TEXTS_PENDING: list[str] = []
 # the root, at the tag (or AOSP commit) of the build's version, CI's informational notices step logs.
 # The lead read those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni
 # in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-G92-G94, Activity, core and the older Kotlin tags in
-# D-G95-G96). A library is counted as checked only when its coordinate starts with `prefix` (or one of
-# them, when it is a tuple) and its version is `version`; every other Apache-2.0 library without
-# a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
+# D-G95-G96, eight more AndroidX folders and failureaccess in D-R66). A library is counted as checked
+# only when its coordinate starts with `prefix` (or one of them, when it is a tuple) and its version
+# is `version`; every other Apache-2.0 library without a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
 # when it has none, is still in the CI step, and that each entry matches a library.)
 APACHE_NOTICE_SOURCES = [
     {"project": "Media3", "source": "androidx/media@1.4.1", "prefix": "androidx.media3:", "version": "1.4.1"},
@@ -199,12 +199,44 @@ APACHE_NOTICE_SOURCES = [
     {"project": "Core", "source": "platform/frameworks/support@3be294a272164cf1920219d3e09cbabfefeb1de6",
      "probe": "core@3be294a272164cf1920219d3e09cbabfefeb1de6",
      "prefix": ("androidx.core:core:", "androidx.core:core-ktx:"), "version": "1.13.1"},
+    # The ends of the release logs G96 quoted, read from Gitiles by run 52061688716. None of the root
+    # files, nor anything in the library's folder (recursive), is named NOTICE at these commits.
+    # Annotation is not an atomic group: ANNOTATION = "1.8.1" at the first commit and
+    # ANNOTATION_EXPERIMENTAL = "1.4.0" at the second, each module's build.gradle setting
+    # mavenVersion = LibraryVersions.<its key>. annotation-jvm stays unchecked: the log doesn't
+    # show that annotation/annotation publishes it.
+    {"project": "Annotation", "source": "platform/frameworks/support@1c31837541924de174f7b1b14106bc9bc29a0080",
+     "probe": "annotation@1c31837541924de174f7b1b14106bc9bc29a0080", "prefix": ("androidx.annotation:annotation:",),
+     "version": "1.8.1"},
+    {"project": "Annotation", "source": "platform/frameworks/support@d25969e764bee00b0d8bb519bdd1487ef71e94de",
+     "probe": "annotation@d25969e764bee00b0d8bb519bdd1487ef71e94de",
+     "prefix": ("androidx.annotation:annotation-experimental:",), "version": "1.4.0"},
+    # Atomic groups at the version the build uses (libraryversions.toml's atomicGroupVersion).
+    {"project": "Arch Core", "source": "platform/frameworks/support@d00300b06c00dbf348f871980400948cdf7b10dc",
+     "probe": "arch/core@d00300b06c00dbf348f871980400948cdf7b10dc", "prefix": "androidx.arch.core:",
+     "version": "2.2.0"},
+    {"project": "Emoji2", "source": "platform/frameworks/support@a31add952e44ab4aa0fac28de27e3d2f8a7a726b",
+     "probe": "emoji2@a31add952e44ab4aa0fac28de27e3d2f8a7a726b", "prefix": "androidx.emoji2:", "version": "1.3.0"},
+    {"project": "Fragment", "source": "platform/frameworks/support@16c70a04b803a84c147e758bfce0e6d2051f2fa2",
+     "probe": "fragment@16c70a04b803a84c147e758bfce0e6d2051f2fa2", "prefix": "androidx.fragment:",
+     "version": "1.5.4"},
+    {"project": "ProfileInstaller", "source": "platform/frameworks/support@3305e24b86112613150e9999ff18ea462a5ab76b",
+     "probe": "profileinstaller@3305e24b86112613150e9999ff18ea462a5ab76b", "prefix": "androidx.profileinstaller:",
+     "version": "1.3.1"},
+    {"project": "SavedState", "source": "platform/frameworks/support@800c80137427602e8e003b8aad0e3051436bdd17",
+     "probe": "savedstate@800c80137427602e8e003b8aad0e3051436bdd17", "prefix": "androidx.savedstate:",
+     "version": "1.2.1"},
+    {"project": "Tracing", "source": "platform/frameworks/support@538750227118fd2cca14f4de7df81bace1f50dd3",
+     "probe": "tracing@538750227118fd2cca14f4de7df81bace1f50dd3", "prefix": "androidx.tracing:", "version": "1.2.0"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",
      "version": "0.12.1"},
     {"project": "Guava", "source": "google/guava@v33.0.0", "prefix": "com.google.guava:guava:",
      "version": "33.0.0-android"},
+    # failureaccess's own release tag; its POM at v33.0.0 has <version>1.0.2</version> (run 52052035274).
+    {"project": "Guava failureaccess", "source": "google/guava@failureaccess-v1.0.2",
+     "prefix": "com.google.guava:failureaccess:", "version": "1.0.2"},
     {"project": "OkHttp", "source": "square/okhttp@parent-4.9.2", "prefix": "com.squareup.okhttp3:",
      "version": "4.9.2"},
     {"project": "Okio", "source": "square/okio@parent-2.9.0", "prefix": "com.squareup.okio:", "version": "2.9.0"},
