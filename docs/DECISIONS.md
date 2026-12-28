@@ -945,3 +945,17 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
   - N5: `start(k)` for a key already running leaves the old canvas in the page (two canvases after start, start).
   - N6 (read only): drops start at r = 1.95 px for the main thread, so the pull is small and the flow crawls; at 40 s the four drops were all within 50 px of the drip point, against a 300 px reach. `reduced` is computed and unused; `destroy()` leaves canvases in the page.
 - No app code, schema, backup or CI change. Docs only.
+
+## D-G125-G126: wheel line review accepted; nectar fixes 90fbf2e fix N2 and N4 only (2026-12-28)
+- **Grok CI `2422c55`:** accepted (fresh clone, Node 22.14.0, `npm ci`, `npx tsc --noEmit` exit 0, `node --experimental-strip-types --test "tests/*.test.ts"` 234 of 234). Grok's run, not GitHub CI.
+- **G125 (review of `ac32c06..2422c55`):** accepted as a read-only review with no findings. Grok ran no part of the WebView path; TalkBack, page-process recovery and the page on a phone stay unverified.
+- **G126, `app/grok/wheel-nectar-fixes` @ `90fbf2e`** (on `67aac5d`): not integrated. Lead review, run under Node's `vm` with a stubbed DOM and canvas, a simulated clock and a counting `requestAnimationFrame` (session scripts, not committed), each at `67aac5d` and `90fbf2e`:
+  - N1 **not fixed:** `live` is still true whenever `f.run` is, and a flow runs until `stop()`. In the 60 s after both threads settle, 3600 frames still run at 60 fps, and `arc` calls went from 49,183 (`67aac5d`) to 610,293 (`90fbf2e`): settled threads keep stepping their drops and pushing trail points every frame.
+  - N2 fixed: a drop in flight at settle (y 49.4) now reaches the end within 10 s.
+  - N3 partly fixed: trail alpha now falls per second, but the trail is still capped at 80 points pushed per frame, so it spans 1.32 s at 60 fps and 0.66 s at 120 fps.
+  - N4 fixed: with drops A (y 299), B (y 200) and C (y 299.9, v 28) and reach 300, one 0.04 s step leaves A and B (at `67aac5d`, only A).
+  - N5 **not fixed:** `start(k)` calls `stop(k)` and then replaces the map entry, so the old flow leaves the map before its fade and its canvas is never removed: 2 canvases right after start, start, and still 2 after 2 s.
+  - N6 not addressed. G126 says it wasn't detailed; Round 84 detailed it (r = 1.95 px start radius and the crawl, `reduced` unused, `destroy()` leaving canvases). `destroy()` still leaves both canvases.
+  - `tests/nectar.test.js` passes at `90fbf2e` (run by the lead: "N5 basic: ok"), but it asserts only that start, start doesn't throw, so it also passes at `67aac5d`, and it isn't a `tests/*.test.ts` file, so the suite doesn't run it.
+- Lead runs: the suite at `90fbf2e` 205 tests, 202 pass (the 3 @noble backup suites run only in CI); at `fad3068` 181, 178 pass. GitHub CI run 52387526474 on `90fbf2e` passed (quick checks only).
+- No owner feedback on r272 yet; the wheel page's nectar still doesn't change without him (D-WHEEL-1). Docs only; no app code, schema, backup or CI change.
