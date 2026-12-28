@@ -627,39 +627,14 @@ jobs:
           printf '%s\n' "$heads" \
             | jq -r 'to_entries[] | select(.key | test("androidx"; "i")) | select(.key | test("1\\.0|legacy|asynclayoutinflater|coordinatorlayout|cursoradapter|customview|drawerlayout|interpolator|loader|localbroadcastmanager|media|print|slidingpanelayout|viewpager"; "i")) | .key + " " + (.value.value // "")' \
             2>&1 | head -60 || true
-          # Run 52208120211 read androidx/androidx@50a39caa (Sep 21 2018, "Updated version numbers to
-          # match release versions"): thirteen of the fifteen 1.0.0 libraries are counted at it
-          # (D-G117-G118). Still read at it: the files at the root, and legacy/core-ui/NOTICES.md, the one
-          # NOTICE-named file in the fifteen folders, its first 60 lines (log only).
-          lv=buildSrc/src/main/kotlin/androidx/build/LibraryVersions.kt
+          # androidx/androidx@50a39caa (Sep 21 2018, "Updated version numbers to match release versions"):
+          # fourteen of the fifteen 1.0.0 libraries are counted at it (D-G117-G118, D-G119-G120). Its root
+          # is still read (log only). legacy/core-ui/NOTICES.md (a change log) and the history of
+          # coordinatorlayout/build.gradle up to it were read in run 52218791936; they are no longer read.
           rel=50a39caa72955aae0c75225fd9805ab537cbf049
           echo "--- androidx/androidx@$rel: files at the root"
           gh api "repos/androidx/androidx/contents?ref=$rel" --jq '.[] | select(.type == "file") | .name' \
             2>&1 | head -60 || true
-          for f in legacy/core-ui/NOTICES.md; do
-            echo "--- androidx/androidx@$rel: $f, first 60 lines"
-            c=$(gh api "repos/androidx/androidx/contents/$f?ref=$rel" --jq '.content' 2>&1) \
-              || { printf '%s\n' "$c" | head -3; continue; }
-            printf '%s\n' "$c" | base64 -d 2>&1 | head -60 | cat -v || true
-          done
-          # coordinatorlayout's build.gradle sets mavenVersion = LibraryVersions.COORDINATORLAYOUT there
-          # (1.1.0-alpha01). The mirror's commits up to 50a39caa that changed that file since 2018-04-01:
-          # their count, SHA, date and first line, and at each (up to 15) the file's mavenVersion line and
-          # LibraryVersions.kt's SUPPORT_LIBRARY and COORDINATORLAYOUT lines, as a lead (log only).
-          echo "--- androidx/androidx: commits up to $rel changing coordinatorlayout/build.gradle since 2018-04-01"
-          cl=$(gh api "repos/androidx/androidx/commits?sha=$rel&path=coordinatorlayout/build.gradle&since=2018-04-01T00:00:00Z&per_page=100" \
-            --jq '.[] | .sha + " " + .commit.committer.date + " " + (.commit.message | split("\n")[0])' 2>&1) \
-            || { printf '%s\n' "$cl" | head -3; cl=""; }
-          echo "commits: $(printf '%s\n' "$cl" | grep -cE '^[0-9a-f]{40} ' || true)"
-          printf '%s\n' "$cl" | grep -E '^[0-9a-f]{40} ' | head -100 || true
-          printf '%s\n' "$cl" | grep -oE '^[0-9a-f]{40}' | head -15 | while read -r sha; do
-            echo "--- androidx/androidx@$sha: coordinatorlayout/build.gradle's mavenVersion, $lv's SUPPORT_LIBRARY and COORDINATORLAYOUT"
-            for f in coordinatorlayout/build.gradle $lv; do
-              c=$(gh api "repos/androidx/androidx/contents/$f?ref=$sha" --jq '.content' 2>&1) \
-                || { printf '%s\n' "$c" | head -3; continue; }
-              printf '%s\n' "$c" | base64 -d 2>&1 | grep -nE 'mavenVersion|val (SUPPORT_LIBRARY|COORDINATORLAYOUT) =' 2>&1 | head -4 || true
-            done
-          done || true
           # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
           for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
