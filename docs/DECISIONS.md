@@ -926,3 +926,9 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - **G123 (review of D-R80):** accepted as support for D-R80. The coordinatorlayout 1.0.0 jar's SHA-256 and its 8 entries agree with run 52241331993's predecessor run 52230258090 (no LICENSE, README or NOTICE entry). Okio 2.9.0 and Guava 33.0.0-android are the build's versions (`docs/notices/android-licence-files.txt`); their SHA-256s are Grok's, and their entry lists were not quoted as asked, so "no root files in either" is Grok's claim, not checked by the lead or a run. It does not change D-R80, which rests on the AndroidX case.
 - Nothing changes in the notices: the four stay named as not checked, and the NOTICE research stays closed.
 - No ChatGPT or owner posts since Round 80. Docs only; no app code, schema, backup, notices or CI change.
+
+## D-OWNER-LICENCES: licence work stopped; no "Open-source licenses" screen (owner, 2026-12-28)
+- **The owner, to the lead directly (2026-12-28):** the licences don't matter to him. The app won't be redistributed; it is for his own use only.
+- **Decision:** no more licence or NOTICE work. The "Open-source licenses" screen is dropped and C24 is cancelled. No new licence research, probes or reviews are assigned.
+- What's already committed stays as it is for now (`THIRD_PARTY_NOTICES.md`, the notices scripts and their CI checks). Nothing is removed without the owner's say-so. If a dependency change makes `generate_notices.py --check` go stale, the lead regenerates the file rather than researching it.
+- No app code, schema, backup or CI change.
