@@ -635,24 +635,6 @@ jobs:
           echo "--- androidx/androidx@$rel: files at the root"
           gh api "repos/androidx/androidx/contents?ref=$rel" --jq '.[] | select(.type == "file") | .name' \
             2>&1 | head -60 || true
-          # The four libraries whose source has no NOTICE check (D-G119-G120): the sources jar published
-          # next to each in its Maven repository, as a lead (log only): HTTP status, size, SHA-256,
-          # entry count, and every entry named NOTICE, LICENSE/LICENCE or COPYING.
-          srcjar="${RUNNER_TEMP:-/tmp}/sources.jar"
-          for u in https://dl.google.com/android/maven2/androidx/coordinatorlayout/coordinatorlayout/1.0.0/coordinatorlayout-1.0.0-sources.jar \
-                   https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2-sources.jar \
-                   https://repo.maven.apache.org/maven2/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava-sources.jar \
-                   https://repo.maven.apache.org/maven2/javax/inject/javax.inject/1/javax.inject-1-sources.jar; do
-            echo "--- sources jar: $u"
-            rm -f "$srcjar"
-            code=$(curl -sS -L --retry 2 --max-time 60 -o "$srcjar" -w '%{http_code}' "$u" 2>&1) || true
-            echo "HTTP: $code"
-            test "$code" = 200 && test -s "$srcjar" || continue
-            echo "bytes: $(wc -c < "$srcjar"), sha256: $(sha256sum "$srcjar" | cut -d' ' -f1)"
-            entries=$(unzip -Z1 "$srcjar" 2>&1) || { printf '%s\n' "$entries" | head -3; continue; }
-            echo "entries: $(printf '%s\n' "$entries" | grep -c . || true)"
-            printf '%s\n' "$entries" | grep -iE '(^|/)(notice|licen[cs]e|copying)[^/]*$' | head -20 || true
-          done
           # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
           for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
