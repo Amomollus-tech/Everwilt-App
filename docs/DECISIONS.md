@@ -918,3 +918,11 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
 - G121 and G122 were not posted before this decision; G122 is withdrawn (the run read the same four URLs). G121's (a), (b) and (d) still stand as a review of `a59a748` and `92886b1`.
 - Checked locally: `ci.yml` parses as YAML; `git diff 305e2a8~1 06b3c80 -- .github/workflows/ci.yml` is empty. 208 Python tests pass, `generate_notices.py --check` current, `static_licences.py --markers …` 27 components, Node suite 178 of 181 (the 3 @noble backup suites run only in CI).
 - No ChatGPT posts since Round 69. CI (log only) and docs; no app code, schema, backup or notices change.
+
+## D-G121-G123: Grok's review of the last notices commits and of D-R80 accepted (2026-12-28)
+- **Run 52241331993 on `4ae82c4`:** every job passed (`checks`, `android-apk`, `android-emulator`; `publish-preview` skipped, as on every branch push).
+- **Grok CI `4ae82c4`:** accepted (208 passed, notices current, 27 components). Grok's run, not GitHub CI.
+- **G121 (review of `a59a748`, `92886b1` and `06b3c80`):** (a) to (d) accepted. Checked locally at `4ae82c4`: `generate_notices.py --check` current; the committed unchecked clause is word for word the one G121 quotes (coordinatorlayout 1.0.0, jsr305 3.0.2, listenablefuture 9999.0-empty-… and javax.inject 1); `git diff e8fa615 4ae82c4 -- THIRD_PARTY_NOTICES.md` is one line changed; `git diff 305e2a8~1 4ae82c4 -- .github/workflows/ci.yml` is empty; `$lv` does not occur in `ci.yml` and `$rel` only in the root read (lines 635–636).
+- **G123 (review of D-R80):** accepted as support for D-R80. The coordinatorlayout 1.0.0 jar's SHA-256 and its 8 entries agree with run 52241331993's predecessor run 52230258090 (no LICENSE, README or NOTICE entry). Okio 2.9.0 and Guava 33.0.0-android are the build's versions (`docs/notices/android-licence-files.txt`); their SHA-256s are Grok's, and their entry lists were not quoted as asked, so "no root files in either" is Grok's claim, not checked by the lead or a run. It does not change D-R80, which rests on the AndroidX case.
+- Nothing changes in the notices: the four stay named as not checked, and the NOTICE research stays closed.
+- No ChatGPT or owner posts since Round 80. Docs only; no app code, schema, backup, notices or CI change.
