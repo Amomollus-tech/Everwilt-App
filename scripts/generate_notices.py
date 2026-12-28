@@ -179,7 +179,8 @@ ANDROID_TEXTS_PENDING: list[str] = []
 # The lead read those logs: none has a file named NOTICE at the root (docs/DECISIONS.md: D-R58, fbjni
 # in D-G85-G87, Media3 in D-G90-G91, AppCompat in D-G92-G94, Activity, core and the older Kotlin tags in
 # D-G95-G96, eight more AndroidX folders and failureaccess in D-R66, Biometric, ResourceInspection and
-# SwipeRefreshLayout in D-G107-G108, Concurrent, VectorDrawable and VersionedParcelable in D-G109-G110).
+# SwipeRefreshLayout in D-G107-G108, Concurrent, VectorDrawable and VersionedParcelable in D-G109-G110,
+# thirteen 1.0.0 libraries in D-G117-G118).
 # A library is counted as checked
 # only when its coordinate starts with `prefix` (or one of them, when it is a tuple) and its version
 # is `version`; every other Apache-2.0 library without a licence file is named as not checked. (A test checks that each entry's `probe`, or its `source`
@@ -293,6 +294,24 @@ APACHE_NOTICE_SOURCES = [
      "source": "platform/frameworks/support@9fd278801e06c07a5d230fd7edbb97e16c322949",
      "probe": "versionedparcelable@9fd278801e06c07a5d230fd7edbb97e16c322949",
      "prefix": ("androidx.versionedparcelable:versionedparcelable:",), "version": "1.1.1"},
+    # Thirteen of the fifteen 1.0.0 libraries, at the master commit on the androidx/androidx mirror
+    # that set the release versions (run 52208120211): LibraryVersions.kt line 26
+    # SUPPORT_LIBRARY = Version("1.0.0") (1.0.0-rc01 at its parent ffa834054dfa…), each project's
+    # build.gradle sets mavenVersion = LibraryVersions.SUPPORT_LIBRARY (settings.gradle names the
+    # folders; the legacy ones are under legacy/), and no NOTICE at the root or in the folders, none
+    # truncated. It is not the release build commit, so the notices say what it is (`note`).
+    # coordinatorlayout (mavenVersion = LibraryVersions.COORDINATORLAYOUT, 1.1.0-alpha01 there) and
+    # legacy-support-core-ui (legacy/core-ui/NOTICES.md, not read yet) are not counted.
+    {"project": "AndroidX 1.0.0", "source": "androidx/androidx@50a39caa72955aae0c75225fd9805ab537cbf049",
+     "note": "the commit that set the 1.0.0 versions, not the release build commit",
+     "probe": "50a39caa72955aae0c75225fd9805ab537cbf049",
+     "prefix": tuple(f"androidx.{g}:{a}:" for g, a in (
+         ("asynclayoutinflater", "asynclayoutinflater"), ("cursoradapter", "cursoradapter"),
+         ("customview", "customview"), ("drawerlayout", "drawerlayout"), ("interpolator", "interpolator"),
+         ("legacy", "legacy-support-core-utils"), ("legacy", "legacy-support-v4"), ("loader", "loader"),
+         ("localbroadcastmanager", "localbroadcastmanager"), ("media", "media"), ("print", "print"),
+         ("slidingpanelayout", "slidingpanelayout"), ("viewpager", "viewpager"))),
+     "version": "1.0.0"},
     {"project": "fbjni", "source": "facebookincubator/fbjni@v0.7.0", "prefix": "com.facebook.fbjni:",
      "version": "0.7.0"},
     {"project": "SoLoader", "source": "facebook/SoLoader@v0.12.1", "prefix": "com.facebook.soloader:",
@@ -844,8 +863,8 @@ def apache_notice_sentence(coords: list[str]) -> str:
     checked, unchecked = apache_notice_sources(coords)
     out = " These Apache-2.0 libraries ship no NOTICE file either."
     if checked:
-        named = [f"{s['project']} (`{s['source']}`, {len(c)} librar{'ies' if len(c) > 1 else 'y'})"
-                 for s, c in checked]
+        named = [f"{s['project']} (`{s['source']}`{', ' + s['note'] if s.get('note') else ''}, "
+                 f"{len(c)} librar{'ies' if len(c) > 1 else 'y'})" for s, c in checked]
         out += (f" The source repositories of {and_list(named)} have no NOTICE file at the root at those "
                 "revisions (CI logs the files there; read by hand, see `docs/DECISIONS.md`).")
     if unchecked:
