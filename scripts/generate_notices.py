@@ -294,21 +294,24 @@ APACHE_NOTICE_SOURCES = [
      "source": "platform/frameworks/support@9fd278801e06c07a5d230fd7edbb97e16c322949",
      "probe": "versionedparcelable@9fd278801e06c07a5d230fd7edbb97e16c322949",
      "prefix": ("androidx.versionedparcelable:versionedparcelable:",), "version": "1.1.1"},
-    # Thirteen of the fifteen 1.0.0 libraries, at the master commit on the androidx/androidx mirror
+    # Fourteen of the fifteen 1.0.0 libraries, at the master commit on the androidx/androidx mirror
     # that set the release versions (run 52208120211): LibraryVersions.kt line 26
     # SUPPORT_LIBRARY = Version("1.0.0") (1.0.0-rc01 at its parent ffa834054dfa…), each project's
     # build.gradle sets mavenVersion = LibraryVersions.SUPPORT_LIBRARY (settings.gradle names the
     # folders; the legacy ones are under legacy/), and no NOTICE at the root or in the folders, none
-    # truncated. It is not the release build commit, so the notices say what it is (`note`).
-    # coordinatorlayout (mavenVersion = LibraryVersions.COORDINATORLAYOUT, 1.1.0-alpha01 there) and
-    # legacy-support-core-ui (legacy/core-ui/NOTICES.md, not read yet) are not counted.
+    # truncated. The one NOTICE-named file, legacy/core-ui/NOTICES.md, is a change log of the 23.0.1
+    # support library (run 52218791936), not a notice to pass on. It is not the release build commit,
+    # so the notices say what it is (`note`). coordinatorlayout is not counted: its build.gradle
+    # switched from SUPPORT_LIBRARY (1.0.0-rc01) to its own COORDINATORLAYOUT 1.1.0-alpha01 at
+    # 0d2ca8e388ed… (Aug 30 2018), and none of the mirror's commits up to 50a39caa gives it 1.0.0.
     {"project": "AndroidX 1.0.0", "source": "androidx/androidx@50a39caa72955aae0c75225fd9805ab537cbf049",
      "note": "the commit that set the 1.0.0 versions, not the release build commit",
      "probe": "50a39caa72955aae0c75225fd9805ab537cbf049",
      "prefix": tuple(f"androidx.{g}:{a}:" for g, a in (
          ("asynclayoutinflater", "asynclayoutinflater"), ("cursoradapter", "cursoradapter"),
          ("customview", "customview"), ("drawerlayout", "drawerlayout"), ("interpolator", "interpolator"),
-         ("legacy", "legacy-support-core-utils"), ("legacy", "legacy-support-v4"), ("loader", "loader"),
+         ("legacy", "legacy-support-core-ui"), ("legacy", "legacy-support-core-utils"),
+        ("legacy", "legacy-support-v4"), ("loader", "loader"),
          ("localbroadcastmanager", "localbroadcastmanager"), ("media", "media"), ("print", "print"),
          ("slidingpanelayout", "slidingpanelayout"), ("viewpager", "viewpager"))),
      "version": "1.0.0"},

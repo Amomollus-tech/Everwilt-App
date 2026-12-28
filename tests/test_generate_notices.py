@@ -1122,25 +1122,26 @@ class AndroidLibraryTexts(unittest.TestCase):
                                      "com.google.guava:failureaccess:1.0.1"])
 
     def test_apache_notice_sources_androidx_1_0_0(self):
-        # The 1.0.0 entry names thirteen modules: coordinatorlayout (its own 1.1.0-alpha01 constant at
-        # that commit) and legacy-support-core-ui (a NOTICES.md not read yet) stay unchecked, as do
-        # other versions and a made-up module of a counted group. Its note is in the sentence.
+        # The 1.0.0 entry names fourteen modules (legacy-support-core-ui's NOTICES.md is a change log):
+        # coordinatorlayout (its own 1.1.0-alpha01 constant at that commit) stays unchecked, as do
+        # other versions and made-up modules of counted groups. Its note is in the sentence.
         counted = ["androidx.asynclayoutinflater:asynclayoutinflater:1.0.0", "androidx.cursoradapter:cursoradapter:1.0.0",
                    "androidx.customview:customview:1.0.0", "androidx.drawerlayout:drawerlayout:1.0.0",
-                   "androidx.interpolator:interpolator:1.0.0", "androidx.legacy:legacy-support-core-utils:1.0.0",
+                   "androidx.interpolator:interpolator:1.0.0", "androidx.legacy:legacy-support-core-ui:1.0.0",
+                   "androidx.legacy:legacy-support-core-utils:1.0.0",
                    "androidx.legacy:legacy-support-v4:1.0.0", "androidx.loader:loader:1.0.0",
                    "androidx.localbroadcastmanager:localbroadcastmanager:1.0.0", "androidx.media:media:1.0.0",
                    "androidx.print:print:1.0.0", "androidx.slidingpanelayout:slidingpanelayout:1.0.0",
                    "androidx.viewpager:viewpager:1.0.0"]
         left = ["androidx.coordinatorlayout:coordinatorlayout:1.0.0", "androidx.customview:customview:1.1.0",
-                "androidx.legacy:legacy-support-core-ui:1.0.0", "androidx.media:media-widget:1.0.0",
+                "androidx.legacy:legacy-support-core:1.0.0", "androidx.media:media-widget:1.0.0",
                 "androidx.media:media:1.0.1"]
         checked, unchecked = gn.apache_notice_sources(counted + left)
         self.assertEqual([(s["project"], c) for s, c in checked], [("AndroidX 1.0.0", sorted(counted))])
         self.assertEqual(unchecked, sorted(left))
         sentence = gn.apache_notice_sentence(counted + left)
         self.assertIn("AndroidX 1.0.0 (`androidx/androidx@50a39caa72955aae0c75225fd9805ab537cbf049`, the commit "
-                      "that set the 1.0.0 versions, not the release build commit, 13 libraries) have no NOTICE", sentence)
+                      "that set the 1.0.0 versions, not the release build commit, 14 libraries) have no NOTICE", sentence)
         self.assertIn("Whether the source of the 5 other `androidx.*` libraries has", sentence)
 
     def test_pending_library_listed(self):
