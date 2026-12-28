@@ -59,8 +59,8 @@ test('wheel: settings survive a restart, and damaged ones fall back to on', asyn
 });
 
 test('wheel: the bundled page loads nothing from outside', () => {
-  const dir = new URL('../modules/everwilt-wheel/android/src/main/assets/wheel/', import.meta.url);
-  const page = readFileSync(new URL('index.html', dir), 'utf8') + readFileSync(new URL('wheel.js', dir), 'utf8');
+  const dir = 'modules/everwilt-wheel/android/src/main/assets/wheel/';
+  const page = readFileSync(`${dir}index.html`, 'utf8') + readFileSync(`${dir}wheel.js`, 'utf8');
   const urls = [...page.matchAll(/https?:\/\/[^\s"'`)]+/g)].map(m => m[0]).filter(u => u !== 'http://www.w3.org/2000/svg');
   assert.deepEqual(urls, []);
   assert.doesNotMatch(page, /\bfetch\(|XMLHttpRequest|WebSocket|localStorage/);
