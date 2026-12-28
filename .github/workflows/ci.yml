@@ -627,52 +627,39 @@ jobs:
           printf '%s\n' "$heads" \
             | jq -r 'to_entries[] | select(.key | test("androidx"; "i")) | select(.key | test("1\\.0|legacy|asynclayoutinflater|coordinatorlayout|cursoradapter|customview|drawerlayout|interpolator|loader|localbroadcastmanager|media|print|slidingpanelayout|viewpager"; "i")) | .key + " " + (.value.value // "")' \
             2>&1 | head -60 || true
-          # G116 named androidx/androidx@50a39caa (Sep 21 2018, "Updated version numbers to match
-          # release versions"); run 52196687864 listed it 56th among the Jul–Oct 2018 commits that
-          # changed LibraryVersions.kt (the list stopped at its cap of 100), but read the file only at
-          # the 40 newest. Here, at 50a39caa and at its first parent: the commit line and the file's
-          # SUPPORT_LIBRARY lines and those of the fifteen 1.0.0 libraries. At 50a39caa: the files at
-          # the root, settings.gradle's lines for the fifteen projects, and for each project's folder
-          # its build.gradle version lines, its entry count and every path in it named NOTICE (log only).
+          # Run 52208120211 read androidx/androidx@50a39caa (Sep 21 2018, "Updated version numbers to
+          # match release versions"): thirteen of the fifteen 1.0.0 libraries are counted at it
+          # (D-G117-G118). Still read at it: the files at the root, and legacy/core-ui/NOTICES.md, the one
+          # NOTICE-named file in the fifteen folders, its first 60 lines (log only).
           lv=buildSrc/src/main/kotlin/androidx/build/LibraryVersions.kt
           rel=50a39caa72955aae0c75225fd9805ab537cbf049
-          consts='SUPPORT_LIBRARY|ASYNCLAYOUTINFLATER|COORDINATORLAYOUT|CURSORADAPTER|CUSTOMVIEW|DRAWERLAYOUT|INTERPOLATOR|LEGACY|LOADER|LOCALBROADCASTMANAGER|MEDIA|PRINT|SLIDINGPANELAYOUT|VIEWPAGER'
-          projects='asynclayoutinflater|coordinatorlayout|cursoradapter|customview|drawerlayout|interpolator|legacy-support-core-ui|legacy-support-core-utils|legacy-support-v4|loader|localbroadcastmanager|media|print|slidingpanelayout|viewpager'
-          parent=$(gh api "repos/androidx/androidx/commits/$rel" --jq '.parents[0].sha' 2>&1) || true
-          printf '%s\n' "$parent" | grep -qE '^[0-9a-f]{40}$' || { echo "--- parent of $rel: $parent" | head -3; parent=""; }
-          for sha in $rel $parent; do
-            echo "--- androidx/androidx@$sha: commit"
-            gh api "repos/androidx/androidx/commits/$sha" \
-              --jq '.sha + " " + .commit.committer.date + " " + (.commit.message | split("\n")[0]) + " (parents: " + ([.parents[].sha] | join(" ")) + ")"' \
-              2>&1 | head -3 || true
-            echo "--- androidx/androidx@$sha: $lv: SUPPORT_LIBRARY and the fifteen libraries' lines"
-            c=$(gh api "repos/androidx/androidx/contents/$lv?ref=$sha" --jq '.content' 2>&1) \
-              || { printf '%s\n' "$c" | head -3; continue; }
-            printf '%s\n' "$c" | base64 -d 2>&1 | grep -nE "val ($consts)[A-Z0-9_]* =" 2>&1 | head -40 || true
-          done
           echo "--- androidx/androidx@$rel: files at the root"
           gh api "repos/androidx/androidx/contents?ref=$rel" --jq '.[] | select(.type == "file") | .name' \
             2>&1 | head -60 || true
-          echo "--- androidx/androidx@$rel: settings.gradle, the fifteen projects"
-          sg=$(gh api "repos/androidx/androidx/contents/settings.gradle?ref=$rel" --jq '.content' 2>&1) \
-            || { printf '%s\n' "$sg" | head -3; sg=""; }
-          sg=$(printf '%s\n' "$sg" | base64 -d 2>/dev/null | grep -nE "includeProject\(\":($projects)\"") || true
-          printf '%s\n' "$sg" | head -30
-          printf '%s\n' "$sg" | sed -nE 's/.*includeProject\(":[^"]*", *"([^"]*)".*/\1/p' | head -15 | while read -r dir; do
-            echo "--- androidx/androidx@$rel: $dir/build.gradle, version lines"
-            gh api "repos/androidx/androidx/contents/$dir/build.gradle?ref=$rel" --jq '.content' 2>&1 | base64 -d 2>&1 \
-              | grep -nE 'mavenVersion|mavenGroup|LibraryVersions|LibraryGroups|publish' 2>&1 | head -10 || true
-            up=$(dirname "$dir"); name=$(basename "$dir")
-            if test "$up" = "."; then url="repos/androidx/androidx/contents?ref=$rel"; else url="repos/androidx/androidx/contents/$up?ref=$rel"; fi
-            tree=$(gh api "$url" --jq ".[] | select(.name == \"$name\" and .type == \"dir\") | .sha" 2>&1) || true
-            if ! printf '%s\n' "$tree" | grep -qE '^[0-9a-f]{40}$'; then
-              echo "--- $dir: no folder sha: $(printf '%s\n' "$tree" | head -2)"; continue
-            fi
-            echo "--- androidx/androidx@$rel: $dir/ (recursive, tree $tree): entries and NOTICE paths"
-            gh api "repos/androidx/androidx/git/trees/$tree?recursive=1" \
-              --jq '"entries: \(.tree | length), truncated: \(.truncated)", (.tree[] | select(.path | test("(^|/)NOTICE[^/]*$"; "i")) | "NOTICE: " + .path)' \
-              2>&1 | head -20 || true
+          for f in legacy/core-ui/NOTICES.md; do
+            echo "--- androidx/androidx@$rel: $f, first 60 lines"
+            c=$(gh api "repos/androidx/androidx/contents/$f?ref=$rel" --jq '.content' 2>&1) \
+              || { printf '%s\n' "$c" | head -3; continue; }
+            printf '%s\n' "$c" | base64 -d 2>&1 | head -60 | cat -v || true
           done
+          # coordinatorlayout's build.gradle sets mavenVersion = LibraryVersions.COORDINATORLAYOUT there
+          # (1.1.0-alpha01). The mirror's commits up to 50a39caa that changed that file since 2018-04-01:
+          # their count, SHA, date and first line, and at each (up to 15) the file's mavenVersion line and
+          # LibraryVersions.kt's SUPPORT_LIBRARY and COORDINATORLAYOUT lines, as a lead (log only).
+          echo "--- androidx/androidx: commits up to $rel changing coordinatorlayout/build.gradle since 2018-04-01"
+          cl=$(gh api "repos/androidx/androidx/commits?sha=$rel&path=coordinatorlayout/build.gradle&since=2018-04-01T00:00:00Z&per_page=100" \
+            --jq '.[] | .sha + " " + .commit.committer.date + " " + (.commit.message | split("\n")[0])' 2>&1) \
+            || { printf '%s\n' "$cl" | head -3; cl=""; }
+          echo "commits: $(printf '%s\n' "$cl" | grep -cE '^[0-9a-f]{40} ' || true)"
+          printf '%s\n' "$cl" | grep -E '^[0-9a-f]{40} ' | head -100 || true
+          printf '%s\n' "$cl" | grep -oE '^[0-9a-f]{40}' | head -15 | while read -r sha; do
+            echo "--- androidx/androidx@$sha: coordinatorlayout/build.gradle's mavenVersion, $lv's SUPPORT_LIBRARY and COORDINATORLAYOUT"
+            for f in coordinatorlayout/build.gradle $lv; do
+              c=$(gh api "repos/androidx/androidx/contents/$f?ref=$sha" --jq '.content' 2>&1) \
+                || { printf '%s\n' "$c" | head -3; continue; }
+              printf '%s\n' "$c" | base64 -d 2>&1 | grep -nE 'mavenVersion|val (SUPPORT_LIBRARY|COORDINATORLAYOUT) =' 2>&1 | head -4 || true
+            done
+          done || true
           # Media3 and javax.inject at the tags for the build's versions: the files at the root (log only).
           for spec in androidx/media@1.4.1 javax-inject/javax-inject@1; do
             echo "--- ${spec%@*}@${spec#*@}: files at the root"
