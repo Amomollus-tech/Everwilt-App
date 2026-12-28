@@ -10,6 +10,8 @@ import { onBack, tabLabel, tabs, homeTab, type TabId } from './src/navigation';
 import { defaults, type Preferences } from './src/preferences';
 import { CorruptPreferencesError } from './src/preferencesStore';
 import { UnsupportedSchemaError } from './src/schema';
+import { closeWheelPage, hasWheel, WheelHome } from './src/home/WheelHome';
+import { BackupReminderBanner } from './src/screens/BackupReminder';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { PlaceholderScreen } from './src/screens/PlaceholderScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -48,7 +50,7 @@ function Screen() {
   const [storageLine, setStorageLine] = useState('');
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [recoverable, setRecoverable] = useState(false);
-  const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery' | 'wiltglass'>(null);
+  const [sub, setSub] = useState<null | 'backup' | 'restore' | 'recovery' | 'wiltglass' | 'rituals'>(null);
   useEffect(() => {
     if (sub === null && restoredInSub.current) { restoredInSub.current = false; setDataEpoch(e => e + 1); }
   }, [sub]);
@@ -192,6 +194,7 @@ function Screen() {
         if (!subBusy.current) setSub(null);
         return true;
       }
+      if (tab === 'dashboard' && closeWheelPage()) return true;
       const r = onBack(tab);
       if (r.handled) setTab(r.next);
       return r.handled;
@@ -209,13 +212,19 @@ function Screen() {
   const renderMain = !cover || everUnlocked.current;
   const needsPrefs = tab === 'dashboard' || tab === 'settings';
   const closeSub = () => { if (!subBusy.current) setSub(null); };
+  // The wheel is the Dashboard. The earlier cards (practice game, agenda, Wiltglass, library) are its Rituals
+  // page, and stand in for the whole Dashboard if the wheel can't be shown or something needs attention.
+  const wheelReady = hasWheel && prefs !== null;
+  const onWheel = wheelReady && tab === 'dashboard' && sub === null && !error;
+  const cards = prefs ? <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} lastBackup={lastBackup} openBackup={() => setSub('backup')} /> : null;
   let body: React.ReactNode;
   if (sub === 'backup') body = <BackupScreen onClose={() => { closeSub(); void load(); }} setBusy={setSubBusy} />;
   else if (sub === 'restore' || sub === 'recovery') body = <RestoreScreen recovery={sub === 'recovery'} onClose={closeSub} onRestored={() => { setSubBusy(false); restoredInSub.current = true; void load(); }} onBackupFirst={() => setSub('backup')} setBusy={setSubBusy} />;
+  else if (sub === 'rituals') body = cards;
   else if (tab === 'calendar') body = <CalendarScreen />;
   else if (tab === 'library') body = <LibraryTab />;
   else if (!prefs) body = <View>{busy && <ActivityIndicator accessibilityLabel="Loading settings" color={colors.accent} />}</View>;
-  else if (tab === 'dashboard') body = <DashboardScreen prefs={prefs} openWiltglass={() => setSub('wiltglass')} refreshKey={tabVisits} lastBackup={lastBackup} openBackup={() => setSub('backup')} />;
+  else if (tab === 'dashboard') body = cards;
   else body = <SettingsScreen prefs={prefs} busy={busy} storageLine={storageLine} lastBackup={lastBackup} update={next => void update(next)} openBackup={() => setSub('backup')} openRestore={() => setSub('restore')} lockChanged={(on, t) => { setLockOn(on); setLockTimeoutState(t); }} />;
 
   return (
@@ -226,11 +235,19 @@ function Screen() {
         // Never view-flattened, so locking changes only display and accessibility props on one stable
         // native view (a Fabric "Unable to find viewState" crash was seen once on relock, CI run 51138839852).
         collapsable={false} style={[styles.fill, cover && styles.hidden]} importantForAccessibility={cover || openingNow ? 'no-hide-descendants' : 'auto'} pointerEvents={cover || openingNow ? 'none' : 'auto'}>
+      {wheelReady ? (
+        // Kept mounted, so awake drawings stay awake when you come back from a tab. Invisible and paused elsewhere.
+        <View collapsable={false} style={onWheel ? styles.fill : styles.wheelAway} pointerEvents={onWheel ? 'auto' : 'none'} importantForAccessibility={onWheel ? 'auto' : 'no-hide-descendants'}>
+          <BackupReminderBanner lastBackup={lastBackup} refreshKey={tabVisits} onBackup={() => setSub('backup')} />
+          <WheelHome active={onWheel && !cover} epoch={dataEpoch} onOpen={to => { if (to === 'wiltglass' || to === 'rituals') setSub(to); else setTab(to); }} />
+        </View>
+      ) : null}
       {sub === 'wiltglass' ? <WiltglassScreen key={dataEpoch} onClose={closeSub} covered={cover} /> : (<>
+      {onWheel ? null : (<>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>EVERWILT · PREVIEW</Text>
-          <Text accessibilityRole="header" style={styles.heading}>{sub ? 'Data & backups' : tabLabel(tab)}</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{sub === 'rituals' ? 'Rituals' : sub ? 'Data & backups' : tabLabel(tab)}</Text>
         </View>
       </View>
       <Page>
@@ -248,6 +265,7 @@ function Screen() {
         <React.Fragment key={dataEpoch}>{body}</React.Fragment>
       </ScrollView>
       </Page>
+      </>)}
       <View accessibilityRole="tablist" style={styles.nav}>
         {ornaments ? <View style={styles.navFinial} pointerEvents="none"><Ornament name="tab" height={30} /></View> : null}
         {tabs.map(t => (
@@ -322,6 +340,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: shell.outer },
   fill: { flex: 1 },
   hidden: { display: 'none' },
+  wheelAway: { ...StyleSheet.absoluteFillObject, opacity: 0 },
   cover: { ...StyleSheet.absoluteFillObject, backgroundColor: shell.outer },
   header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs, gap: space.xxs },
   eyebrow: { color: shell.accent, ...font.eyebrow },
