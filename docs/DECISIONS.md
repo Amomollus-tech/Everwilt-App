@@ -959,3 +959,17 @@ no room). C13's Blighted Seed wireframes are the reference for the next library-
   - `tests/nectar.test.js` passes at `90fbf2e` (run by the lead: "N5 basic: ok"), but it asserts only that start, start doesn't throw, so it also passes at `67aac5d`, and it isn't a `tests/*.test.ts` file, so the suite doesn't run it.
 - Lead runs: the suite at `90fbf2e` 205 tests, 202 pass (the 3 @noble backup suites run only in CI); at `fad3068` 181, 178 pass. GitHub CI run 52387526474 on `90fbf2e` passed (quick checks only).
 - No owner feedback on r272 yet; the wheel page's nectar still doesn't change without him (D-WHEEL-1). Docs only; no app code, schema, backup or CI change.
+
+## D-G126B: nectar fixes 54ce2ea fix N4, N5 and the start radius; N1 still open (2026-12-28)
+- **G126 (second post), `app/grok/g126-nectar-fixes` @ `54ce2ea`** (on `67aac5d`, separate from `90fbf2e`): not integrated. Grok posted it under "G126", not the "G127" Round 85 asked for. Lead review, run under Node's `vm` with a stubbed DOM and canvas, a simulated clock, a seeded `Math.random` and a counting `requestAnimationFrame` (session scripts, not committed), at `67aac5d`, `90fbf2e` and `54ce2ea`:
+  - N1 **not fixed:** the loop asks for the next frame `if (live || flows.size)`, so it runs while any flow exists. 3600 of 3600 frames in the 60 s after settle (as at both earlier commits); `arc` calls 75,029 / 597,967 / 396,528. Settled threads also still start new drops (the countdown runs on 5% of frames), so their drops never stay gone.
+  - N2 fixed: the two drops in flight at 40 s (y 214.1 and 74.6) are both gone by 50 s.
+  - N3 partly fixed, as at `90fbf2e`: the fade is per second, but the trail is capped at 80 points pushed per frame, so it spans 1.32 s at 60 fps and 0.66 s at 120 fps.
+  - N4 fixed: drops A (y 299), B (y 200), C (y 299.9, v 28), reach 300, one 0.04 s step: A and B left.
+  - N5 fixed: start, start leaves 1 canvas, still 1 after 2 s (the old flow is removed at once, with no fade).
+  - N6 partly: `destroy()` now removes every canvas (0 left). The start radius is `thick * 0.4`: drops reach 28 px/s and at 40 s the main thread's drops are at y 214.1 and 74.6 (at `90fbf2e` all four were within y 22). `reduced` is still unused.
+  - N7 (new, for when N1 is fixed): `stop(k)` doesn't restart the loop, so once the loop can stop, a flow stopped after that would never fade or lose its canvas.
+  - `tests/nectar.test.js` passes at `54ce2ea` (lead ran `node --test tests/nectar.test.js`: 1 of 1) and also with `67aac5d`'s `nectar.js` in its place (1 of 1): it asserts no fix. It is still not a `tests/*.test.ts` file, so the suite doesn't run it.
+- **Grok CI `2422c55` (second post, Node 20):** superseded: the suite couldn't run (`bad option: --experimental-strip-types`). The Node 22 run in D-G125-G126 stands. **G125 (second post):** same review as before, already accepted.
+- Lead runs: the suite at `54ce2ea`, Node 22.24.0: 205 tests, 202 pass (the 3 @noble backup suites run only in CI). GitHub CI run 52416380628 on `54ce2ea` passed (quick checks only).
+- No owner feedback on r272 yet; the wheel page's nectar still doesn't change without him (D-WHEEL-1). Whether a settled flow keeps an occasional drip is his call; until he answers, G127 makes it stop. Docs only; no app code, schema, backup or CI change.
