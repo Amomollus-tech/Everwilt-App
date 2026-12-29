@@ -7,7 +7,8 @@
   const MAIN = 300, SEC = 130;
   const SETTLE = 40;
   const FADE = 600;
-  const TRAIL_MAX_AGE = 1.5; // seconds; N3: time-based trail length independent of fps
+  const TRAIL_MAX_AGE = 1500; // ms (loop time is in ms); trail length in time, the same at any frame rate
+  const TRAIL_STEP = 15; // ms, at least, between trail points of one drop: about one a frame at 60 fps, and no more at 90 or 120 fps
 
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flows = new Map();
@@ -44,7 +45,7 @@
     if (!this.settled) {
       this.next -= dt;
       if (this.next <= 0) {
-        this.drops.push({ x: this.ox * scale, y: this.oy * scale, r: this.thick * 0.4, v: 0.8, wet: 0 });
+        this.drops.push({ x: this.ox * scale, y: this.oy * scale, r: this.thick * 0.4, v: 0.8, wet: 0, tt: -Infinity });
         this.next = 2.2 + Math.random() * 2 + this.drops.length * 0.3;
       }
     }
@@ -60,7 +61,10 @@
       d.x += (Math.sin(d.y * 0.07 + this.seed) * 0.9 + Math.sin(d.y * 0.17 + this.seed * 2) * 0.4) * dt;
       d.r = Math.max(1.1, d.r - dt * 0.07 * (1 - wet * 0.55));
       d.wet = Math.min(1, d.wet + dt * 0.35);
-      this.trail.push({ x: d.x, y: d.y, r: d.r * 0.6, a: 0.6, t: now });
+      if (now - d.tt >= TRAIL_STEP) {
+        this.trail.push({ x: d.x, y: d.y, r: d.r * 0.6, a: 0.6, t: now });
+        d.tt = now;
+      }
       if (d.y > this.reach) {
         this.drops.splice(i, 1);
         continue;
@@ -74,7 +78,7 @@
       }
       i++;
     }
-    // N3: prune trail by age
+    // N3: prune trail by age (ms)
     const cutoff = now - TRAIL_MAX_AGE;
     while (this.trail.length && this.trail[0].t < cutoff) this.trail.shift();
   };
@@ -165,7 +169,8 @@
         flows.delete(k);
         return;
       }
-      const moving = f.threads.some(t => !t.settled || t.drops.length > 0);
+      // keep drawing until the trail has faded too, so the last frame on the canvas is empty
+      const moving = f.threads.some(t => !t.settled || t.drops.length > 0 || t.trail.length > 0);
       if (moving || !f.run) live = true;
       f.threads.forEach(t => t.step(dt, 1, now));
       f.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
