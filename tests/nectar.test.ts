@@ -408,3 +408,32 @@ test('a frame timestamp earlier than the last one does not run the flow backward
   });
   h.api.destroy();
 });
+
+test('stop on a key that was never started does nothing; destroy during a fade removes the canvas', () => {
+  const h = load();
+  h.api.stop(42); // never started
+  assert.equal(h.flows.size, 0);
+  assert.ok(!h.pending());
+  h.api.start(0, el(), SPEC);
+  for (let n = 0; n < 100; n++) h.frame(1000 / 60);
+  h.api.stop(0);
+  for (let n = 0; n < 10; n++) h.frame(1000 / 60); // mid-fade
+  assert.ok(h.flows.has(0));
+  h.api.destroy();
+  assert.equal(liveCanvases(h), 0);
+  assert.equal(h.flows.size, 0);
+  assert.ok(!h.pending());
+});
+
+test('start with an element that has no .pic creates no canvas', () => {
+  const h = load();
+  const noPic = {
+    querySelector: () => null,
+    appendChild() {},
+  };
+  h.api.start(0, noPic, SPEC);
+  assert.equal(h.canvases.length, 0);
+  assert.equal(h.flows.size, 0);
+  assert.ok(!h.pending());
+  h.api.destroy();
+});
