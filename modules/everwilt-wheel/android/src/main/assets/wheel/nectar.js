@@ -159,7 +159,9 @@
 
   function loop(now) {
     now = now || performance.now();
-    const dt = Math.min(0.04, (now - last) / 1000 || 0.016);
+    // A frame's timestamp can be earlier than a performance.now() read just before it
+    // (start or stop from an event in the same frame): never step backwards.
+    const dt = Math.max(0, Math.min(0.04, (now - last) / 1000 || 0.016));
     last = now;
     let live = false;
     flows.forEach((f, k) => {
