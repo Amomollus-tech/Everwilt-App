@@ -54,8 +54,12 @@ interface Harness {
   flows: Map<number, FlowLike>;
   Thread: new (seed: number, reach: number, thick: number, ox: number, oy: number) => ThreadLike;
   canvases: FakeCanvas[];
-  /** Advance the clock by ms and run the queued frame, if any. Returns whether one ran. */
-  frame: (ms: number) => boolean;
+  /**
+   * Advance the clock by ms and run the queued frame, if any. Returns whether one ran.
+   * The frame gets the clock as its timestamp, or `stamp` if given (a browser's frame
+   * timestamp can be earlier than a performance.now() read just before it).
+   */
+  frame: (ms: number, stamp?: number) => boolean;
   pending: () => boolean;
   now: () => number;
   /** Arcs drawn since the last reset. */
@@ -137,12 +141,12 @@ function load(reduced = false): Harness {
     flows: win.__nectarTest.flows,
     Thread: win.__nectarTest.Thread,
     canvases,
-    frame(ms) {
+    frame(ms, stamp) {
       clock += ms;
       const fn = queued;
       queued = null;
       if (!fn) return false;
-      fn(clock);
+      fn(stamp ?? clock);
       return true;
     },
     pending: () => queued !== null,
@@ -322,4 +326,85 @@ test('destroy removes every canvas and cancels the queued frame', () => {
   assert.equal(liveCanvases(h), 0);
   assert.ok(!h.pending());
   assert.equal(h.flows.size, 0);
+});
+
+test('start while the loop is idle animates the new flow and leaves the idle one alone', () => {
+  const h = load();
+  h.api.start(0, el(), SPEC);
+  runUntilIdle(h, 1000 / 60, 6000);
+  assert.ok(!h.pending(), 'first flow went idle');
+  h.frame(60_000); // a minute with nothing queued
+  h.api.start(1, el(), SPEC);
+  assert.ok(h.pending(), 'start on an idle loop queued a frame');
+  const second = h.flows.get(1);
+  assert.ok(second);
+  for (const t of second.threads) assert.ok((t as unknown as { age: number }).age <= 0.04, 'the idle minute leaked into the new flow');
+  const ran = runUntilIdle(h, 1000 / 60, 6000);
+  assert.ok(!h.pending(), `second flow still animating after ${ran} frames`);
+  assert.equal(liveCanvases(h), 2, 'both canvases stay (neither flow was stopped)');
+  h.api.destroy();
+});
+
+test('stopping one of two running flows fades only that one', () => {
+  const h = load();
+  h.api.start(0, el(), SPEC);
+  h.api.start(1, el(), SPEC);
+  for (let n = 0; n < 300; n++) h.frame(1000 / 60);
+  h.api.stop(0);
+  let n = 0;
+  while (h.flows.has(0) && n < 120) {
+    h.frame(1000 / 60);
+    n++;
+  }
+  assert.ok(!h.flows.has(0), 'stopped flow still there 2 s later');
+  assert.ok(n * (1000 / 60) <= 700, `fade took ${(n * 1000) / 60} ms`);
+  assert.ok(h.flows.has(1), 'the other flow was removed too');
+  assert.equal(liveCanvases(h), 1);
+  assert.ok(h.pending(), 'the other flow stopped animating');
+  h.api.destroy();
+});
+
+test('a second stop during the fade does not restart it; a start during the fade replaces the flow', () => {
+  const h = load();
+  h.api.start(0, el(), SPEC);
+  for (let n = 0; n < 300; n++) h.frame(1000 / 60);
+  h.api.stop(0);
+  for (let n = 0; n < 18; n++) h.frame(1000 / 60); // 300 ms into the 600 ms fade
+  h.api.stop(0);
+  let n = 18;
+  while (h.flows.has(0) && n < 120) {
+    h.frame(1000 / 60);
+    n++;
+  }
+  assert.ok(n * (1000 / 60) <= 700, `flow removed ${(n * 1000) / 60} ms after the first stop`);
+
+  const g = load();
+  const e = el();
+  g.api.start(0, e, SPEC);
+  for (let m = 0; m < 300; m++) g.frame(1000 / 60);
+  g.api.stop(0);
+  for (let m = 0; m < 18; m++) g.frame(1000 / 60);
+  g.api.start(0, e, SPEC);
+  for (let m = 0; m < 120; m++) g.frame(1000 / 60);
+  assert.equal(liveCanvases(g), 1, 'one canvas after start during the fade');
+  assert.ok(g.flows.has(0), 'the new flow was faded out with the old one');
+  g.api.destroy();
+});
+
+test('a frame timestamp earlier than the last one does not run the flow backwards', () => {
+  const h = load();
+  h.api.start(0, el(), SPEC); // runs one frame at performance.now()
+  for (let n = 0; n < 300; n++) h.frame(1000 / 60);
+  const flow = h.flows.get(0);
+  assert.ok(flow);
+  const t = flow.threads[0] as unknown as { age: number; drops: Drop[] };
+  const age = t.age;
+  const ys = t.drops.map((d) => d.y);
+  assert.ok(ys.length > 0, 'no drop to watch');
+  h.frame(0, h.now() - 8); // 8 ms before the previous frame
+  assert.ok(t.age >= age, `age went from ${age} to ${t.age}`);
+  t.drops.forEach((d, i) => {
+    if (ys[i] !== undefined) assert.ok(d.y >= ys[i], `drop ${i} moved up from ${ys[i]} to ${d.y}`);
+  });
+  h.api.destroy();
 });
