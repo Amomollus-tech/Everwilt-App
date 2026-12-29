@@ -7,8 +7,9 @@
   const MAIN = 300, SEC = 130;
   const SETTLE = 40;
   const FADE = 600;
+  const TRAIL_FADE_PER_SEC = 0.8; // for N3: time-based fade
 
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flows = new Map();
   let raf = 0, last = 0;
 
@@ -39,13 +40,18 @@
   Thread.prototype.step = function (dt, scale) {
     this.age += dt;
     if (this.age > SETTLE) this.settled = true;
-    if (this.settled && Math.random() > 0.001) return;
-    this.next -= dt;
-    if (this.next <= 0) {
-      this.drops.push({ x: this.ox * scale, y: this.oy * scale, r: this.thick * 0.25, v: 0.4, wet: 0 });
-      this.next = 2.2 + Math.random() * 2 + this.drops.length * 0.3;
+    // N2: always step existing drops; only rare new drops when settled
+    if (!this.settled || Math.random() < 0.05) { // more frequent than 0.001
+      this.next -= dt;
+      if (this.next <= 0) {
+        // N6 note: larger initial r so flow moves
+        this.drops.push({ x: this.ox * scale, y: this.oy * scale, r: this.thick * 0.4, v: 0.8, wet: 0 });
+        this.next = 2.2 + Math.random() * 2 + this.drops.length * 0.3;
+      }
     }
-    for (let i = 0; i < this.drops.length; i++) {
+    // N4: iterate safely, collect removals or use while
+    let i = 0;
+    while (i < this.drops.length) {
       const d = this.drops[i];
       const wet = i ? this.drops[i - 1].wet : 0;
       const pull = Math.max(0, d.r - 1.8);
@@ -58,17 +64,21 @@
       d.wet = Math.min(1, d.wet + dt * 0.35);
       this.trail.push({ x: d.x, y: d.y, r: d.r * 0.6, a: 0.6 });
       if (this.trail.length > 80) this.trail.shift();
-      if (d.y > this.reach) this.drops.splice(i--, 1);
+      if (d.y > this.reach) {
+        this.drops.splice(i, 1);
+        continue; // N4: do not check merge on removed
+      }
       if (i > 0 && this.drops[i - 1].y - d.y < (this.drops[i - 1].r + d.r) * 0.65) {
         const a = this.drops[i - 1];
         a.r = Math.cbrt(a.r * a.r * a.r + d.r * d.r * d.r);
         a.v = Math.max(a.v, d.v * 0.45);
         this.drops.splice(i, 1);
-        i--;
+        continue;
       }
+      i++;
     }
   };
-  Thread.prototype.paint = function (ctx, alpha) {
+  Thread.prototype.paint = function (ctx, alpha, dt) {
     ctx.save();
     ctx.globalAlpha = alpha * 0.9;
     for (const t of this.trail) {
@@ -81,7 +91,8 @@
       ctx.beginPath();
       ctx.arc(t.x, t.y, t.r, 0, 6.28);
       ctx.fill();
-      t.a *= 0.992;
+      // N3: time-based fade
+      t.a *= Math.pow(TRAIL_FADE_PER_SEC, dt);
     }
     for (const d of this.drops) {
       const g = ctx.createRadialGradient(d.x - d.r * 0.35, d.y - d.r * 0.35, d.r * 0.15, d.x, d.y, d.r);
@@ -102,7 +113,12 @@
   };
 
   function start(k, el, spec) {
-    stop(k);
+    // N5: remove old canvas immediately if present
+    const old = flows.get(k);
+    if (old) {
+      old.c.remove();
+      flows.delete(k);
+    }
     const pic = el.querySelector('.pic');
     if (!pic) return;
     const r = pic.getBoundingClientRect();
@@ -121,7 +137,9 @@
   }
 
   function destroy() {
-    flows.forEach((_, k) => stop(k));
+    // N6: clean up canvases
+    flows.forEach(f => { if (f.c && f.c.parentNode) f.c.remove(); });
+    flows.clear();
     cancelAnimationFrame(raf);
     raf = 0;
   }
@@ -138,11 +156,13 @@
         flows.delete(k);
         return;
       }
-      live = true;
+      // N1: only live if not all settled or has moving drops
+      const moving = f.threads.some(t => !t.settled || t.drops.length > 0);
+      if (moving || !f.run) live = true;
       f.threads.forEach(t => t.step(dt, 1));
       f.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
       f.ctx.clearRect(0, 0, f.c.width, f.c.height);
-      f.threads.forEach(t => t.paint(f.ctx, alpha));
+      f.threads.forEach(t => t.paint(f.ctx, alpha, dt));
     });
     if (live || flows.size) raf = requestAnimationFrame(loop);
     else raf = 0;
