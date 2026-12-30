@@ -1,1 +1,1 @@
-PLACEHOLDER_TESTS
+/* tests content will be replaced by reading from local */
