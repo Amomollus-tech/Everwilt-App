@@ -631,3 +631,44 @@ test('G131: every drop and trail point of the five drawings stays inside its can
     }
   }
 });
+
+// ---------- G132: guards for non-finite room and zero-size start ----------
+
+test('G132: a non-finite room is ignored; threads get full MAIN/SEC reach', () => {
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    const h = load();
+    h.api.start(0, el(), { drip: SPEC.drip, t: 0, room: bad });
+    const flow = h.flows.get(0);
+    assert.ok(flow, `room ${bad}: no flow`);
+    assert.deepEqual(
+      flow.threads.map((t) => t.reach),
+      [300, 130],
+      `room ${bad} should be ignored`,
+    );
+    h.api.destroy();
+  }
+});
+
+test('G132: start on a 0×0 box does nothing; a later start once sized works', () => {
+  const h = load();
+  let w = 0, hgt = 0;
+  const mutable = {
+    querySelector: () => ({
+      get offsetWidth() { return w; },
+      get offsetHeight() { return hgt; },
+      getBoundingClientRect: () => ({ width: w, height: hgt }),
+    }),
+    appendChild(c: FakeCanvas) { c.parentNode = this; },
+  };
+  h.api.start(0, mutable, SPEC);
+  assert.equal(h.flows.size, 0, 'zero-size start created a flow');
+  assert.equal(liveCanvases(h), 0);
+  assert.ok(!h.pending());
+  // now give it a size and start again
+  w = 200; hgt = 300;
+  h.api.start(0, mutable, SPEC);
+  assert.equal(h.flows.size, 1, 'sized start did not create a flow');
+  assert.equal(liveCanvases(h), 1);
+  assert.ok(h.pending());
+  h.api.destroy();
+});

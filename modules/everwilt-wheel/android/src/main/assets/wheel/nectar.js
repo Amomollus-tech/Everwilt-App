@@ -138,7 +138,7 @@
       const x = w / 2 + X * Math.cos(a) - Y * Math.sin(a);
       const y = h / 2 + X * Math.sin(a) + Y * Math.cos(a);
       let reach = n ? SEC : MAIN;
-      if (room != null) reach = Math.max(60, Math.min(reach, room - y - 40));
+      if (room != null && Number.isFinite(room)) reach = Math.max(60, Math.min(reach, room - y - 40));
       return { x, y, reach };
     });
     if (positions.length === 0) return;
