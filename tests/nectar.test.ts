@@ -27,6 +27,7 @@ interface ThreadLike {
   trail: object[];
   settled: boolean;
   next: number;
+  reach: number;
   step: (dt: number, scale: number, now: number) => void;
 }
 
@@ -35,7 +36,11 @@ interface FlowLike {
 }
 
 interface NectarApi {
-  start: (k: number, el: unknown, spec: { drip: Array<[number, number]> }) => void;
+  start: (
+    k: number,
+    el: unknown,
+    spec: { drip: Array<[number, number]>; t?: number; room?: number },
+  ) => void;
   stop: (k: number) => void;
   destroy: () => void;
 }
@@ -160,7 +165,11 @@ function load(reduced = false): Harness {
 
 function el() {
   return {
-    querySelector: () => ({ getBoundingClientRect: () => ({ width: 200, height: 300 }) }),
+    querySelector: () => ({
+      offsetWidth: 200,
+      offsetHeight: 300,
+      getBoundingClientRect: () => ({ width: 200, height: 300 }),
+    }),
     appendChild(c: FakeCanvas) {
       c.parentNode = this;
     },
@@ -436,4 +445,189 @@ test('start with an element that has no .pic creates no canvas', () => {
   assert.equal(h.flows.size, 0);
   assert.ok(!h.pending());
   h.api.destroy();
+});
+
+// ---------- G131: geometry, compared with the wheel page's own drip placement ----------
+// The page (wheel.js, startFlow) sizes from the layout box (offsetWidth/offsetHeight),
+// rotates each drip point by the drawing's --t about the box centre, measures a thread's
+// length from its drip and clamps it to the room left on the page:
+//   X=(u-.5)*w, Y=(v-.5)*h, x=w/2+X*cos(a)-Y*sin(a), y=h/2+X*sin(a)+Y*cos(a)
+//   length = max(60, min(full, room-y-40))
+
+interface Drawing {
+  name: string;
+  k: number;
+  w: number;
+  art: [number, number];
+  t: number;
+  drip: Array<[number, number]>;
+}
+
+// As in wheel.js SPEC (widths, --t, drips) and the art sizes of n-*.webp.
+const DRAWINGS: Drawing[] = [
+  { name: 'home', k: 3, w: 116, art: [416, 620], t: -9, drip: [[0.64, 0.86], [0.46, 0.945]] },
+  { name: 'wiltglass', k: 0, w: 124, art: [451, 620], t: 8, drip: [[0.14, 0.52], [0.42, 0.4]] },
+  { name: 'calendar', k: 1, w: 168, art: [583, 620], t: -7, drip: [[0.1, 0.45], [0.1, 0.68]] },
+  { name: 'settings', k: 4, w: 172, art: [502, 620], t: 6, drip: [[0.395, 0.795], [0.485, 0.728]] },
+  { name: 'library', k: 2, w: 156, art: [464, 620], t: -4, drip: [[0.625, 0.735], [0.775, 0.885]] },
+];
+
+function boxOf(d: Drawing): { w: number; h: number } {
+  return { w: d.w, h: (d.w * d.art[1]) / d.art[0] };
+}
+
+function pagePoint(d: Drawing, n: number): { x: number; y: number } {
+  const { w, h } = boxOf(d);
+  const a = (d.t * Math.PI) / 180;
+  const [u, v] = d.drip[n];
+  const X = (u - 0.5) * w;
+  const Y = (v - 0.5) * h;
+  return { x: w / 2 + X * Math.cos(a) - Y * Math.sin(a), y: h / 2 + X * Math.sin(a) + Y * Math.cos(a) };
+}
+
+/** A drawing's element: layout box w×h; its bounding box is the rotated box, times `scale`. */
+function drawingEl(d: Drawing, scale = 1) {
+  const { w, h } = boxOf(d);
+  const a = (d.t * Math.PI) / 180;
+  const bw = scale * (w * Math.abs(Math.cos(a)) + h * Math.abs(Math.sin(a)));
+  const bh = scale * (w * Math.abs(Math.sin(a)) + h * Math.abs(Math.cos(a)));
+  return {
+    querySelector: () => ({
+      offsetWidth: w,
+      offsetHeight: h,
+      getBoundingClientRect: () => ({ width: bw, height: bh }),
+    }),
+    appendChild(c: FakeCanvas) {
+      c.parentNode = this;
+    },
+  };
+}
+
+/** The canvas's position in the drawing's box: style.left/top, or the cssText of older versions. */
+function origin(c: FakeCanvas): { left: number; top: number } {
+  const css = c.style.cssText ?? '';
+  const read = (k: 'left' | 'top'): number => {
+    if (c.style[k] !== undefined) return parseFloat(c.style[k]);
+    const m = new RegExp(`(?:^|;)\\s*${k}\\s*:\\s*(-?[\\d.]+)px`).exec(css);
+    return m ? parseFloat(m[1]) : 0;
+  };
+  return { left: read('left'), top: read('top') };
+}
+
+/** Where each thread's first drop appears, in the drawing's box. At most 400 frames (6.7 s). */
+function firstDrops(d: Drawing, scale = 1, room?: number): Array<{ x: number; y: number }> {
+  const h = load();
+  h.api.start(d.k, drawingEl(d, scale), { drip: d.drip, t: d.t, room });
+  const flow = h.flows.get(d.k);
+  assert.ok(flow, `${d.name}: no flow`);
+  const c = h.canvases[h.canvases.length - 1];
+  const o = origin(c);
+  const got: Array<{ x: number; y: number } | undefined> = flow.threads.map(() => undefined);
+  const take = () =>
+    flow.threads.forEach((t, n) => {
+      if (got[n] === undefined && t.drops.length > 0) got[n] = { x: o.left + t.drops[0].x, y: o.top + t.drops[0].y };
+    });
+  take(); // start runs one frame itself
+  for (let m = 0; m < 400 && got.some((g) => g === undefined); m++) {
+    h.frame(1000 / 60);
+    take();
+  }
+  h.api.destroy();
+  return got.map((g, n) => {
+    assert.ok(g, `${d.name}: thread ${n} made no drop in 400 frames`);
+    return g;
+  });
+}
+
+test('G131: each thread of the five drawings starts within 0.5 px of the page\'s drip point', () => {
+  for (const d of DRAWINGS) {
+    firstDrops(d).forEach((g, n) => {
+      const p = pagePoint(d, n);
+      const off = Math.hypot(g.x - p.x, g.y - p.y);
+      assert.ok(
+        off <= 0.5,
+        `${d.name} thread ${n}: first drop at (${g.x.toFixed(1)}, ${g.y.toFixed(1)}), page point (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`,
+      );
+    });
+  }
+});
+
+test('G131: a scaled bounding box (the rouse animation) does not move the drips', () => {
+  for (const d of DRAWINGS) {
+    const rest = firstDrops(d, 1);
+    const big = firstDrops(d, 1.05);
+    rest.forEach((g, n) => {
+      const off = Math.hypot(big[n].x - g.x, big[n].y - g.y);
+      assert.ok(off <= 0.01, `${d.name} thread ${n}: moved ${off.toFixed(2)} px at 1.05 scale`);
+    });
+  }
+});
+
+test('G131: a drop is removed once it passes its drip y + reach, not the canvas top + reach', () => {
+  const h = load();
+  const t = new h.Thread(1, 100, 7.8, 10, 50); // drip at y 50, reach 100: the end is y 150
+  t.settled = true; // no new drops
+  t.drops.push({ x: 10, y: 149.5, r: 2, v: 28, wet: 0, tt: -Infinity });
+  t.step(0.04, 1, 0); // y 150.6: past the end
+  assert.equal(t.drops.length, 0, 'a drop past drip y + reach stays');
+  const u = new h.Thread(1, 100, 7.8, 10, 50);
+  u.settled = true;
+  u.drops.push({ x: 10, y: 140, r: 2, v: 28, wet: 0, tt: -Infinity });
+  u.step(0.04, 1, 0); // y 141.1: past the canvas top + reach (100), short of the end (150)
+  assert.equal(u.drops.length, 1, 'a drop short of drip y + reach was removed');
+});
+
+test('G131: room clamps each thread the way the page does, never below 60 px', () => {
+  // Box 200×300, no rotation: drips at y 60 and 180.
+  const cases: Array<[number | undefined, number, number]> = [
+    [undefined, 300, 130], // no room: full lengths
+    [1000, 300, 130], // plenty of room
+    [300, 200, 80], // 300-60-40, 300-180-40
+    [200, 100, 60], // 200-60-40; 200-180-40 is -20, so 60
+    [50, 60, 60],
+  ];
+  for (const [room, main, sec] of cases) {
+    const h = load();
+    h.api.start(0, el(), { drip: SPEC.drip, t: 0, room });
+    const flow = h.flows.get(0);
+    assert.ok(flow);
+    assert.deepEqual(
+      flow.threads.map((t) => t.reach),
+      [main, sec],
+      `room ${room}`,
+    );
+    h.api.destroy();
+  }
+});
+
+test('G131: every drop and trail point of the five drawings stays inside its canvas', () => {
+  for (const d of DRAWINGS) {
+    for (const room of [undefined, 260]) {
+      const h = load();
+      h.api.start(d.k, drawingEl(d), { drip: d.drip, t: d.t, room });
+      const flow = h.flows.get(d.k);
+      assert.ok(flow);
+      const threads: ThreadLike[] = flow.threads;
+      const c = h.canvases[h.canvases.length - 1];
+      const cw = parseFloat(c.style.width);
+      const ch = parseFloat(c.style.height);
+      let seen = 0;
+      // 100 s at 60 fps at most; a flow settles at 40 s and empties soon after.
+      for (let m = 0; m < 6000; m++) {
+        for (const t of threads) {
+          const pts: Drop[] = [...t.drops, ...(t.trail as Drop[])];
+          for (const p of pts) {
+            seen++;
+            assert.ok(
+              p.x - p.r >= 0 && p.x + p.r <= cw && p.y - p.r >= 0 && p.y + p.r <= ch,
+              `${d.name} (room ${room}): point (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) r ${p.r.toFixed(1)} outside ${cw.toFixed(1)}×${ch.toFixed(1)}`,
+            );
+          }
+        }
+        if (!h.frame(1000 / 60)) break;
+      }
+      assert.ok(seen > 0, `${d.name}: no drops drawn`);
+      h.api.destroy();
+    }
+  }
 });
