@@ -9,14 +9,17 @@
   const FADE = 600;
   const TRAIL_MAX_AGE = 1500; // ms (loop time is in ms); trail length in time, the same at any frame rate
   const TRAIL_STEP = 15; // ms, at least, between trail points of one drop: about one a frame at 60 fps, and no more at 90 or 120 fps
+  const PAD = 20;
 
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flows = new Map();
   let raf = 0, last = 0;
 
-  function canvasFor(el, w, h) {
+  function canvasFor(el, left, top, w, h) {
     const c = document.createElement('canvas');
-    c.style.cssText = 'position:absolute;pointer-events:none;z-index:2;left:0;top:0;';
+    c.style.cssText = 'position:absolute;pointer-events:none;z-index:2;';
+    c.style.left = left + 'px';
+    c.style.top = top + 'px';
     const dpr = Math.min(devicePixelRatio || 1, MAX_DPR);
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
@@ -65,7 +68,8 @@
         this.trail.push({ x: d.x, y: d.y, r: d.r * 0.6, a: 0.6, t: now });
         d.tt = now;
       }
-      if (d.y > this.reach) {
+      // reach measured from the drip
+      if (d.y > this.oy + this.reach) {
         this.drops.splice(i, 1);
         continue;
       }
@@ -123,12 +127,37 @@
     }
     const pic = el.querySelector('.pic');
     if (!pic) return;
-    const r = pic.getBoundingClientRect();
-    const w = r.width + 30;
-    const h = MAIN + 50;
-    const { c, dpr } = canvasFor(el, w, h);
+    const w = pic.offsetWidth || 0;
+    const h = pic.offsetHeight || 0;
+    if (w <= 0 || h <= 0) return;
+    const a = ((spec.t || 0) * Math.PI) / 180;
+    const room = spec.room;
+    const positions = spec.drip.map(([u, v], n) => {
+      const X = (u - 0.5) * w;
+      const Y = (v - 0.5) * h;
+      const x = w / 2 + X * Math.cos(a) - Y * Math.sin(a);
+      const y = h / 2 + X * Math.sin(a) + Y * Math.cos(a);
+      let reach = n ? SEC : MAIN;
+      if (room != null) reach = Math.max(60, Math.min(reach, room - y - 40));
+      return { x, y, reach };
+    });
+    if (positions.length === 0) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of positions) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y + p.reach);
+    }
+    minX -= PAD;
+    minY -= PAD;
+    maxX += PAD;
+    maxY += PAD;
+    const cw = Math.max(1, maxX - minX);
+    const ch = Math.max(1, maxY - minY);
+    const { c, dpr } = canvasFor(el, minX, minY, cw, ch);
     const ctx = c.getContext('2d');
-    const threads = spec.drip.map(([u, v], n) => new Thread(k * 2.7 + n * 1.4, n ? SEC : MAIN, n ? 5.5 : 7.8, u * r.width, v * r.height * 0.25));
+    const threads = positions.map((p, n) => new Thread(k * 2.7 + n * 1.4, p.reach, n ? 5.5 : 7.8, p.x - minX, p.y - minY));
     const f = { el, c, ctx, dpr, threads, run: true };
     flows.set(k, f);
     if (reduced) {
