@@ -580,8 +580,8 @@ test('G131: a drop is removed once it passes its drip y + reach, not the canvas 
 test('G131: room clamps each thread the way the page does, never below 60 px', () => {
   // Box 200×300, no rotation: drips at y 60 and 180.
   const cases: Array<[number | undefined, number, number]> = [
-    [undefined, 300, 130], // no room: full lengths
-    [1000, 300, 130], // plenty of room
+    [undefined, 300, 150], // no room: full lengths
+    [1000, 300, 150], // plenty of room
     [300, 200, 80], // 300-60-40, 300-180-40
     [200, 100, 60], // 200-60-40; 200-180-40 is -20, so 60
     [50, 60, 60],
@@ -642,7 +642,7 @@ test('G132: a non-finite room is ignored; threads get full MAIN/SEC reach', () =
     assert.ok(flow, `room ${bad}: no flow`);
     assert.deepEqual(
       flow.threads.map((t) => t.reach),
-      [300, 130],
+      [300, 150],
       `room ${bad} should be ignored`,
     );
     h.api.destroy();
@@ -670,5 +670,27 @@ test('G132: start on a 0×0 box does nothing; a later start once sized works', (
   assert.equal(h.flows.size, 1, 'sized start did not create a flow');
   assert.equal(liveCanvases(h), 1);
   assert.ok(h.pending());
+  h.api.destroy();
+});
+
+// ---------- Lead, Round 93: full reaches match the page ----------
+
+test('full reaches match the wheel page (main and second thread)', () => {
+  // The page's startFlow clamps each thread with Math.min(n?SEC:MAIN,room-y-40).
+  const page = readFileSync(
+    'modules/everwilt-wheel/android/src/main/assets/wheel/wheel.js',
+    'utf8',
+  );
+  const m = /Math\.min\(n\?(\d+):(\d+),room-y-40\)/.exec(page);
+  assert.ok(m, "the page's reach clamp was not found in wheel.js");
+  const h = load();
+  h.api.start(0, el(), { drip: SPEC.drip, t: 0 });
+  const flow = h.flows.get(0);
+  assert.ok(flow);
+  assert.deepEqual(
+    flow.threads.map((t) => t.reach),
+    [Number(m[2]), Number(m[1])],
+    'nectar.js full reaches differ from the page',
+  );
   h.api.destroy();
 });

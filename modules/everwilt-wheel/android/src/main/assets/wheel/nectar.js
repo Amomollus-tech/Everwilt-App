@@ -4,7 +4,7 @@
 
 (function () {
   const MAX_DPR = 2;
-  const MAIN = 300, SEC = 130;
+  const MAIN = 300, SEC = 150;
   const SETTLE = 40;
   const FADE = 600;
   const TRAIL_MAX_AGE = 1500; // ms (loop time is in ms); trail length in time, the same at any frame rate
